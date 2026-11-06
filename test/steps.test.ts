@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   PRESETS,
+  SPLIT_CUBEMAP_SCRIPT,
   inputFileName,
   isPreset,
   outputFileName,
@@ -50,10 +51,23 @@ describe("planSteps", () => {
     expect(planSteps("exr-bc6h-dds", "normal")[0]?.tool).toBe("ctt");
   });
 
-  it("projects a panorama with ctt before basisu encodes the cubemap", () => {
+  it("projects a panorama with ctt, splits the faces, then basisu encodes the cubemap", () => {
     const steps = planSteps("equirect-astchdr6x6-cubemap-ktx2", "normal");
-    expect(steps.map((s) => s.tool)).toEqual(["ctt", "basisu"]);
-    expect(steps[1]?.args).toContain("-cubemap");
+    expect(steps.map((s) => s.tool)).toEqual(["ctt", "node", "basisu"]);
+    expect(steps[1]?.args).toEqual([SPLIT_CUBEMAP_SCRIPT, "cube.dds", "face"]);
+    expect(steps[2]?.args).toEqual(
+      expect.arrayContaining(["-cubemap", "face_0.dds", "face_5.dds"]),
+    );
+  });
+
+  it("only ever runs our own script with node", () => {
+    for (const preset of PRESETS) {
+      for (const step of planSteps(preset, "normal", { frameCount: 2 })) {
+        if (step.tool === "node") {
+          expect(step.args[0]).toBe(SPLIT_CUBEMAP_SCRIPT);
+        }
+      }
+    }
   });
 
   it("extracts every animation frame, then builds one texture array", () => {

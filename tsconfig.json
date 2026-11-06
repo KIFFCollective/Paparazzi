@@ -11,5 +11,15 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["routes", "middleware", "crons", "queues", "db", "server", "test", "scripts"]
+  "include": [
+    "container/tools",
+    "routes",
+    "middleware",
+    "crons",
+    "queues",
+    "db",
+    "server",
+    "test",
+    "scripts"
+  ]
 }

@@ -65,3 +65,10 @@ One short entry per non-obvious choice. Newest at the bottom.
   so flags can be checked without building the image.
 - 2026-11-05: basisu rejects ctt's uncompressed cubemap DDS. ASTC HDR cubemaps from
   panorama, cross or strip inputs are on hold until a decision (SPEC 3.3, 11).
+- 2026-11-06: ASTC HDR cubemaps from panorama, cross or strip inputs use a small face
+  splitter of our own (`container/tools/`, run with the image's Node, no dependencies)
+  between ctt and basisu. Chosen over accepting only six separate face files. It only
+  rewrites DDS headers and copies bytes, and rejects anything but one cube, one mip
+  level and an uncompressed float format. Tested end to end on a real panorama.
+- 2026-11-06: `container/tools` is type-checked and unit tested with the rest of the
+  project (added to `tsconfig.json` include).

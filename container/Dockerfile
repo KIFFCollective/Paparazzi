@@ -56,11 +56,16 @@ COPY --from=basisu /opt/basisu/bin/basisu /usr/local/bin/basisu
 # Compare with node_modules/void/sandbox.Dockerfile on every Void upgrade.
 COPY --from=docker.io/cloudflare/sandbox:1.0.2 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 
+# Our own small helpers, run with Node's built-in TypeScript support. The cubemap
+# splitter feeds ctt's cubemap faces to basisu (docs/SPEC.md 3.3).
+COPY tools/ /opt/paparazzi/tools/
+
 # Block every libvips loader marked untrusted. We only pass formats we have sniffed.
 ENV VIPS_BLOCK_UNTRUSTED=1
 
 # Fail the build early if a tool is missing or cannot start.
-RUN ctt --version && vips --version && djxl --version && test -x /usr/local/bin/basisu
+RUN ctt --version && vips --version && djxl --version && test -x /usr/local/bin/basisu \
+ && node /opt/paparazzi/tools/split-cubemap-dds.ts 2>/dev/null; test $? -eq 2
 
 WORKDIR /workspace
 # The sandbox must not run a server; Void drives it through the helper.

@@ -201,27 +201,37 @@ Container rules
 
 ### 3.3 Routing table
 
-| Input                        | Output                     | Chain                                       |
-| ---------------------------- | -------------------------- | ------------------------------------------- |
-| SDR still                    | any BC, ETC, EAC, ASTC LDR | ctt                                         |
-| SDR still                    | Basis Universal LDR        | basisu                                      |
-| SDR still                    | BC6H, ASTC HDR, UASTC HDR  | rejected (section 3.4)                      |
-| Animated GIF or WebP         | any SDR format             | libvips (frames to PNG), then ctt           |
-| AVIF                         | any SDR format             | libvips (to PNG), then ctt                  |
-| JPEG XL                      | any SDR format             | djxl (to PNG), then ctt                     |
-| EXR or HDR                   | BC6H (DDS or KTX2)         | ctt                                         |
-| EXR or HDR                   | ASTC HDR 4x4 or 6x6        | basisu                                      |
-| EXR or HDR                   | UASTC HDR 6x6 intermediate | basisu                                      |
-| HDR cross, strip or panorama | ASTC HDR                   | ctt (slice to float faces), then basisu [?] |
-| Existing DDS or KTX2         | any format ctt writes      | ctt                                         |
-| any output, opt-in           | Crunch, LZMA               | crunch or xz after the main chain           |
+| Input                        | Output                     | Chain                                 |
+| ---------------------------- | -------------------------- | ------------------------------------- |
+| SDR still                    | any BC, ETC, EAC, ASTC LDR | ctt                                   |
+| SDR still                    | Basis Universal LDR        | basisu                                |
+| SDR still                    | BC6H, ASTC HDR, UASTC HDR  | rejected (section 3.4)                |
+| Animated GIF or WebP         | any SDR format             | libvips (frames to PNG), then ctt     |
+| AVIF                         | any SDR format             | libvips (to PNG), then ctt            |
+| JPEG XL                      | any SDR format             | djxl (to PNG), then ctt               |
+| EXR or HDR                   | BC6H (DDS or KTX2)         | ctt                                   |
+| EXR or HDR                   | ASTC HDR 4x4 or 6x6        | basisu                                |
+| EXR or HDR                   | UASTC HDR 6x6 intermediate | basisu                                |
+| HDR cross, strip or panorama | ASTC HDR                   | ctt (float cubemap), splitter, basisu |
+| Existing DDS or KTX2         | any format ctt writes      | ctt                                   |
+| any output, opt-in           | Crunch, LZMA               | crunch or xz after the main chain     |
 
-HDR cubemaps for basisu: the plan was for ctt to write an uncompressed
-`rgba16float` cubemap DDS for basisu to read. **Tested 2026-11-05: basisu
-rejects it** ("Unsupported DDS texture type"; it reads 2D DDS only). The old
-fallback does not work either: libvips cannot read DDS, and its Radiance
-loader is blocked. [?] Decision open (section 11). Six separate HDR face
-files from the caller do work, and so does BC6H for every layout (ctt).
+HDR cubemaps for basisu: basisu takes six separate 2D faces and rejects a
+cubemap DDS ("Unsupported DDS texture type", tested 2026-11-05). libvips
+cannot help either (no DDS loader, Radiance loader blocked). So the chain is:
+
+1. ctt projects the panorama, cross or strip into an uncompressed
+   `rgba16float` cubemap DDS (`cube.dds`).
+2. Our splitter (`container/tools/split-cubemap-dds.ts`, run with the
+   image's Node) cuts it into six 2D DDS files, `face_0.dds` to `face_5.dds`
+   in +X, -X, +Y, -Y, +Z, -Z order. It only rewrites headers and copies
+   bytes; it accepts one cube, one mip level, half or full float, and
+   rejects anything else.
+3. basisu encodes the six faces with `-cubemap` into one KTX2 cubemap.
+
+Tested 2026-11-06: a 1k panorama gives a 256x256 ASTC HDR 6x6 cubemap with
+6 faces and 9 mip levels. Six separate HDR face files from the caller skip
+steps 1 and 2.
 
 Animated inputs: `frames: "array" | "first"`, **default `array`**: a 2D
 texture array with one layer per frame (libvips writes the frames, ctt
@@ -591,8 +601,6 @@ Open decisions
 - [?] Several outputs per job.
 - [?] Frame cap for animated inputs.
 - [?] Retention periods for the two buckets.
-- [?] ASTC HDR cubemaps from panorama, cross or strip inputs (section 3.3):
-  basisu rejects ctt's cubemap DDS.
 
 To test in M0
 

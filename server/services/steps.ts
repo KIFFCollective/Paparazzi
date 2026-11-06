@@ -4,7 +4,10 @@
 // M0 only knows a fixed set of presets that exercise every tool chain from the routing
 // table in docs/SPEC.md section 3.3. M1 replaces presets with validated job options.
 
-export type Tool = "ctt" | "basisu" | "vips" | "vipsheader" | "djxl";
+export type Tool = "ctt" | "basisu" | "vips" | "vipsheader" | "djxl" | "node";
+
+/** Our cubemap splitter, copied into the image from container/tools/. */
+export const SPLIT_CUBEMAP_SCRIPT = "/opt/paparazzi/tools/split-cubemap-dds.ts";
 
 /** One command. Always an argument array: never a shell string, never `sh -c`. */
 export type Step = { tool: Tool; args: string[] };
@@ -154,17 +157,19 @@ export function planSteps(preset: Preset, quality: Quality, info: PlanInfo = {})
         ]),
       ];
 
-    case "equirect-astchdr6x6-cubemap-ktx2":
-      // basisu only takes six separate faces, so ctt projects the panorama into an
-      // uncompressed half-float cubemap first (docs/SPEC.md 3.3). M0 tests whether
-      // basisu accepts that cubemap DDS as cubemap input.
+    case "equirect-astchdr6x6-cubemap-ktx2": {
+      // Only ctt understands panorama, cross and strip layouts, and basisu only takes
+      // six separate 2D faces (it rejects a cubemap DDS). So: ctt projects the panorama
+      // into an uncompressed half-float cubemap, our splitter cuts it into six 2D DDS
+      // files, and basisu encodes those as one cubemap (docs/SPEC.md 3.3).
+      const faces = Array.from({ length: 6 }, (_, i) => `face_${i}.dds`);
       return [
         {
           tool: "ctt",
           args: [
             input,
             "-o",
-            "faces.dds",
+            "cube.dds",
             "-f",
             "rgba16float",
             "--cubemap",
@@ -172,6 +177,7 @@ export function planSteps(preset: Preset, quality: Quality, info: PlanInfo = {})
             "equirectangular",
           ],
         },
+        { tool: "node", args: [SPLIT_CUBEMAP_SCRIPT, "cube.dds", "face"] },
         {
           tool: "basisu",
           args: [
@@ -180,12 +186,13 @@ export function planSteps(preset: Preset, quality: Quality, info: PlanInfo = {})
             BASISU_HDR6X6_LEVEL[quality],
             "-cubemap",
             "-mipmap",
-            "faces.dds",
+            ...faces,
             "-output_file",
             output,
           ],
         },
       ];
+    }
 
     case "webp-anim-bc7-array-dds": {
       const frameCount = info.frameCount;
