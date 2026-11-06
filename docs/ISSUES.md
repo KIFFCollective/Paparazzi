@@ -50,6 +50,12 @@ Ask: either create declared R2 buckets the way D1 and queues are created, or say
 `guide/deployment.md` that R2 buckets must exist before the first deploy. It would also
 help to check this before migrations are applied.
 
+Duplicate check (2026-11-06, GitHub search of voidzero-dev/void issues and PRs): no
+existing issue. Related: #273 (merged July 2026) says `--provision` creates "the
+inferred D1 / KV / R2 / Queues" resources. Our buckets are declared explicitly under
+`cloudflare.r2_buckets`, not inferred, which may be why they are skipped. Worth asking
+whether that difference is intended.
+
 ## Draft: no way to use the Sandbox SDK's `S3Mount` through `getSandbox()`
 
 - **Goes to:** Void
@@ -78,3 +84,6 @@ Ask: a mount option on `getSandbox()` (or a `sandbox.mount()` method) that takes
 binding or S3 credentials from server env, with Void wiring up `S3Gateway`. Otherwise,
 say in the sandboxes guide that mounts are not supported yet, and drop "mount helpers"
 from the API reference until they work.
+
+Duplicate check (2026-11-06): no existing issue or PR mentions `S3Mount`, `S3Gateway`
+or mounting R2 in a sandbox. #433 (unfinished advertised features) does not cover it.
