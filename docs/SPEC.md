@@ -332,9 +332,9 @@ Options per sandbox [VOID]
   instanceType: 'standard-4' }`. [VOID]
 - `container/Dockerfile`, three stages:
   - Rust 1.90+: `cargo install ctt-cli@0.6.1 --locked`.
-  - C++17 + CMake: basisu at a pinned commit, without `-DBASISU_SSE` for now.
-    M0 found SSE 4.1 and AVX2 on a Cloudflare host (2026-11-06, section 11);
-    turning the option on is an open roadmap item. [CF]
+  - C++17 + CMake: basisu at a pinned commit, with `-DBASISU_SSE=TRUE`. M0
+    found SSE 4.1 and AVX2 on a Cloudflare host (2026-11-06, section 11);
+    outputs are unchanged by the option (DECISIONS). [CF]
   - Runtime `FROM node:26.12.1-trixie-slim`:
     `apt-get install --no-install-recommends libvips-tools libjxl-tools xz-utils`, the
     two binaries, the Sandbox helper, `ENV VIPS_BLOCK_UNTRUSTED=1`.
@@ -625,6 +625,9 @@ To test in M0
   deployed Worker reports `temporal: missing` (2026-11-06, compatibility date
   2026-11-01), the same as local workerd. Job timestamps stay in SQLite
   (DECISIONS 2026-11-05).
+
+To test in M1 (moved from M0 on 2026-11-06, DECISIONS)
+
 - [?] Cubemap face orientation inside ctt's cross and strip slicing.
 - [?] basisu HDR mipmap filtering (not documented).
 - [?] Edge padding inside ctt's encoder kernels.

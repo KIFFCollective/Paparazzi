@@ -110,3 +110,15 @@ One short entry per non-obvious choice. Newest at the bottom.
   Worker entrypoints. Building it on those internals was rejected as fragile. Option B
   is proven to 150 MiB each way. Revisit if Void adds mount support (issue drafted in
   `docs/ISSUES.md`). The R2 key pair secrets stay declared in `env.ts` but are unused.
+- 2026-11-06: The probe route stays after M0 as a regression check on the deployed
+  container, at the maintainer's request (this replaces "remove at the end of M0" in the
+  entry above). It is retired when it stops being useful (`docs/TODO.md`).
+- 2026-11-06: basisu is built with `-DBASISU_SSE=TRUE`. All 30 smoke outputs (11 presets,
+  three quality levels) are byte-identical with and without it, and the HDR presets show
+  no speed change (`high` UASTC HDR 4x4 on a 2k EXR: about 6.0 s either way). basisu's SSE
+  code targets its LDR encoders, so the gain would come with Basis Universal outputs
+  (M2). Kept because outputs are unchanged and Cloudflare hosts have SSE 4.1.
+- 2026-11-06: Three SPEC 11 items listed under "To test in M0" (cubemap face orientation
+  in ctt's cross and strip slicing, basisu HDR mipmap filtering, ctt edge padding) moved
+  to M1. They are quality questions for the routing table, not foundation checks, and no
+  M0 checklist item covered them.

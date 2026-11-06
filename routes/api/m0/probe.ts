@@ -3,8 +3,9 @@ import { env } from "void/env";
 import { PROBES, isProbe, tokensMatch } from "../../../server/services/probe-checks.ts";
 import { runProbe } from "../../../server/services/probes.ts";
 
-// Temporary M0 route for measurements on a deployed container (DECISIONS 2026-11-06).
-// Remove at the end of M0, with server/services/probes.ts, probe-checks.ts and M0_PROBE_TOKEN.
+// Probe route for checks on a deployed container (DECISIONS 2026-11-06). Built in M0 and
+// kept as a regression check while features are added. Remove it, with probes.ts,
+// probe-checks.ts and M0_PROBE_TOKEN, once it stops being useful.
 //
 // POST /api/m0/probe?test=cpuinfo|coldstart|bigwrite
 // Header: Authorization: Bearer <M0_PROBE_TOKEN>

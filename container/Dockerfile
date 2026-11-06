@@ -27,8 +27,9 @@ RUN apt-get update \
 RUN git init /src \
  && git -C /src fetch --depth 1 https://github.com/BinomialLLC/basis_universal.git ${BASISU_COMMIT} \
  && git -C /src checkout FETCH_HEAD
-# SSE 4.1 is left off until M0 confirms Cloudflare hosts support it (docs/SPEC.md 5.2).
-RUN cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release \
+# SSE 4.1 on: M0 found SSE 4.1 and AVX2 on Cloudflare container hosts (docs/SPEC.md 11).
+# CMake leaves BASISU_SSE off by default on Linux.
+RUN cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release -DBASISU_SSE=TRUE \
  && cmake --build /build -j"$(nproc)"
 # VERIFY in M0: where the CMake build puts the binary. Search both likely places.
 RUN install -D "$(find /build /src/bin -type f -name basisu -perm -u+x 2>/dev/null | head -n 1)" /opt/basisu/bin/basisu

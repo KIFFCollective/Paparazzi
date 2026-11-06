@@ -1,5 +1,5 @@
 // Pure helpers for the M0 probes (no Void runtime imports, so unit tests can load them).
-// Remove together with probes.ts and routes/api/m0/probe.ts at the end of M0.
+// Kept as a regression check; see routes/api/m0/probe.ts for when to remove it.
 
 export const PROBES = ["cpuinfo", "coldstart", "bigwrite"] as const;
 export type Probe = (typeof PROBES)[number];

@@ -1,9 +1,9 @@
 import { getSandbox } from "void/sandbox";
 import { type CpuInfo, type Probe, parseCpuInfo } from "./probe-checks.ts";
 
-// M0 measurements that need a real Cloudflare container (roadmap v1, "Deployed").
+// Checks that need a real Cloudflare container (first used in M0, roadmap v1 "Deployed").
 // Each probe uses its own fresh sandbox and destroys it afterwards.
-// Remove this file together with probe-checks.ts and routes/api/m0/probe.ts at the end of M0.
+// Kept as a regression check; see routes/api/m0/probe.ts for when to remove it.
 
 const MIB = 1024 * 1024;
 const BIG_FILE_BYTES = 150 * MIB; // above the 100 MiB Worker-to-container body limit
