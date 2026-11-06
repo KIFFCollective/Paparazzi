@@ -4,7 +4,8 @@ A texture conversion service for your own Cloudflare account. Send an image, get
 a GPU-compressed texture (BC1 to BC7, BC6H, ASTC, ETC) as DDS or KTX2. Works over an
 HTTP API and as an MCP server for AI clients. Free software under AGPL-3.0-or-later.
 
-**Status:** planning done, M0 (the Test shot) about to start. Nothing converts yet.
+**Status:** M0 (the Test shot) in progress. Every conversion chain works locally; the
+Cloudflare deploy is next.
 See `docs/SPEC.md` for the design and `docs/roadmap/v1.md` for the plan.
 
 ## Requirements
@@ -20,6 +21,28 @@ npm install
 npm run dev        # http://localhost:5173
 npm run check      # format, lint, and type checks (Vite+)
 npm test           # unit tests
+```
+
+### On Windows
+
+Void runs the sandbox locally only in WSL. Install Ubuntu in WSL with Node 24.21+
+(nvm works), `build-essential` and `rsync`, and turn on Docker Desktop's WSL
+integration for it. Then run commands through the sync helper, which keeps a
+WSL-native copy in `~/paparazzi`:
+
+```sh
+MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh 'npm ci'
+MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh 'npx vp dev'
+```
+
+The dev server is reachable from Windows at http://localhost:5173.
+
+## Test the converter
+
+```sh
+node scripts/fetch-fixtures.ts            # CC0 test images into test/fixtures/
+node scripts/smoke-image.ts               # tool chains in the image, plain Docker
+node scripts/smoke-convert.ts             # the same through the running app's sandbox
 ```
 
 ## How it works

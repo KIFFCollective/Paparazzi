@@ -72,3 +72,13 @@ One short entry per non-obvious choice. Newest at the bottom.
   level and an uncompressed float format. Tested end to end on a real panorama.
 - 2026-11-06: `container/tools` is type-checked and unit tested with the rest of the
   project (added to `tsconfig.json` include).
+- 2026-11-06: Local development on Windows runs in WSL (Ubuntu, Node via nvm,
+  build-essential) through `scripts/wsl-run.sh`, which syncs the Windows checkout into
+  `~/paparazzi` and keeps separate Linux `node_modules`. Editing, git and `vp check` stay
+  on Windows. Chosen over working from `/mnt/x` directly, because a WSL `npm install`
+  there would replace the Windows native binaries and the 9p mount is slow.
+- 2026-11-06: `nodejs_compat` removed from `void.config.ts`. Void appends it to the
+  Worker config itself (checked in `node_modules/void/dist/index.mjs`), and the sandbox
+  works without our flag.
+- 2026-11-06: The full M0 chain runs locally through `getSandbox()`: dev route (sync and
+  queue modes), queue consumer, both buckets, D1. All 11 presets pass.

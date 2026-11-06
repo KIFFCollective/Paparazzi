@@ -3,10 +3,8 @@ import { defineConfig } from "void/config";
 export default defineConfig({
   worker: {
     compatibility_date: "2026-11-01",
-    // Cloudflare's Sandbox SDK docs require nodejs_compat. Void's sandbox docs do not
-    // say whether Void adds it, so it is set here explicitly. Remove it in M0 if Void
-    // turns out to set it already. See docs/DECISIONS.md.
-    compatibility_flags: ["nodejs_compat"],
+    // No compatibility flags needed: Void adds nodejs_compat (which the Sandbox SDK
+    // requires) on its own. Checked in M0, see docs/DECISIONS.md.
   },
 
   // The converter image: ctt, basisu and libvips in one sandbox (docs/SPEC.md 4 and 5).

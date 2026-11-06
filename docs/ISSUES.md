@@ -15,3 +15,8 @@ None yet. Candidates to watch in M0:
 - Void / wrangler Vite plugin: local container development fails on Windows with
   "Local development with containers is currently not supported on Windows". Void's
   sandbox guide does not mention this; worth a line in the docs.
+- Local dev (wrangler / workerd): every sandbox run leaves a `cloudflare/proxy-everything`
+  sidecar container running until the dev server stops, even after `sandbox.destroy()`.
+  Local only; stopping the dev server removes them.
+- better-sqlite3 13.0.3 (pulled in by Void's database tooling) has no prebuilt binary for
+  Node 26 on Linux, so `npm ci` needs `make` and a C++ compiler there.

@@ -609,9 +609,10 @@ To test in M0
   work?
 - [?] SSE 4.1 and AVX2 on Cloudflare container hosts (undocumented). The
   local desktop has both, which says nothing about Cloudflare.
-- [?] Cold start time for the three-tool image.
-- [?] The whole chain through Void's `getSandbox()`. Void's local container
-  development does not run on Windows; needs WSL or a deploy.
+- [?] Cold start time for the three-tool image on Cloudflare. Locally (WSL,
+  Docker Desktop) a job spends about 1.5 s outside the tools, start included.
+- [?] `Temporal` in the deployed runtime. The local workerd (2026-10-12)
+  does not have it; `/api/health` reports it.
 - [?] Cubemap face orientation inside ctt's cross and strip slicing.
 - [?] basisu HDR mipmap filtering (not documented).
 - [?] Edge padding inside ctt's encoder kernels.
