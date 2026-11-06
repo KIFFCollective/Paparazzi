@@ -89,3 +89,24 @@ One short entry per non-obvious choice. Newest at the bottom.
   nanosecond timestamp comparison so quick same-size edits are not missed. Edits reach
   the running dev server in 1 to 2 seconds. Mutagen (two-way sync) considered and left
   for later; it adds a tool on both sides for little gain while only `vp dev` runs in WSL.
+- 2026-11-06: The first deployed queue test was started by hand, not through a route.
+  `.dev.ts` routes are left out of production builds and the real job API is M1 work, so
+  the input went to R2 with `wrangler r2 object put --remote`, the `queued` row went in
+  with `wrangler d1 execute --remote`, and the message was sent with the Cloudflare Queues
+  API (`POST /accounts/{id}/queues/{queue_id}/messages`; wrangler has no send command).
+  No production test route was added. Later deployed tests (mount, cpuinfo, cold start)
+  need a way to start a sandbox in production; decide that before writing it.
+- 2026-11-06: Temporary M0 probe route, `POST /api/m0/probe?test=cpuinfo|coldstart|bigwrite`
+  (`routes/api/m0/probe.ts`, `server/services/probes.ts`, `probe-checks.ts`). Chosen
+  over a queue test mode and over waiting for M1, because the remaining deployed checks
+  need answers before M1 design. It runs only the fixed probes, never caller-supplied
+  commands, and checks a bearer token (`M0_PROBE_TOKEN`, optional in `env.ts`) in
+  constant time. With no token set it answers 404. Remove all three files and the
+  secret at the end of M0.
+- 2026-11-06: Files move by Worker streaming (SPEC 5.4 option B), not an R2 mount.
+  `S3Mount` must run inside the sandbox's Durable Object with an `S3Gateway` exported by
+  the Worker, and Void 1.4.0 exposes neither: no mount operation on its client, the
+  container handle is protected in its generated class, and no documented way to add
+  Worker entrypoints. Building it on those internals was rejected as fragile. Option B
+  is proven to 150 MiB each way. Revisit if Void adds mount support (issue drafted in
+  `docs/ISSUES.md`). The R2 key pair secrets stay declared in `env.ts` but are unused.

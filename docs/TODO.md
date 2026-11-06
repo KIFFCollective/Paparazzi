@@ -8,11 +8,20 @@ items need a person (accounts, money, legal, decisions).
 - **[Operator] Start Docker Desktop.** Void needs it to build the converter image for
   `vp dev` and `void deploy`.
 - **[Operator] Cloudflare account.** Confirm Workers Paid and Containers access.
-- **[Operator] R2 API token** with Object Read & Write on `paparazzi-uploads` and
-  `paparazzi-outputs`, for the R2 mount test in M0. Store with `void secret put`
-  when asked; never commit it.
+- **[Operator] R2 API token: keep or revoke.** Created and stored as
+  `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` on 2026-11-06, but the mount it was
+  for is not possible through Void yet (SPEC 5.4). Nothing reads it. Either keep it for
+  when Void supports mounts, or revoke it in the dashboard and delete both secrets.
+- **[Operator] File the Void issues** drafted in `docs/ISSUES.md` (R2 provisioning,
+  S3Mount support).
 
 ## Later
+
+- **[Agent] Remove `fuse3` and `s3fs` from `container/Dockerfile`** if Void still has
+  no mount support when M1 starts. They were only for SPEC 5.4 option A.
+- **[Agent] Remove the M0 probe route** (`routes/api/m0/probe.ts`,
+  `server/services/probes.ts`, `probe-checks.ts`) and the `M0_PROBE_TOKEN` secret at
+  the end of M0.
 
 - **[Operator] Research: HEIC input.** Out of scope for now; AVIF is
   supported instead. Before adding it, check HEVC patent licensing for a

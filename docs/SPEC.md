@@ -332,8 +332,9 @@ Options per sandbox [VOID]
   instanceType: 'standard-4' }`. [VOID]
 - `container/Dockerfile`, three stages:
   - Rust 1.90+: `cargo install ctt-cli@0.6.1 --locked`.
-  - C++17 + CMake: basisu at a pinned commit, without `-DBASISU_SSE` until
-    M0 confirms SSE 4.1 on Cloudflare hosts (undocumented). [CF]
+  - C++17 + CMake: basisu at a pinned commit, without `-DBASISU_SSE` for now.
+    M0 found SSE 4.1 and AVX2 on a Cloudflare host (2026-11-06, section 11);
+    turning the option on is an open roadmap item. [CF]
   - Runtime `FROM node:26.12.1-trixie-slim`:
     `apt-get install --no-install-recommends libvips-tools libjxl-tools xz-utils`, the
     two binaries, the Sandbox helper, `ENV VIPS_BLOCK_UNTRUSTED=1`.
@@ -368,10 +369,15 @@ Options per sandbox [VOID]
 ### 5.4 Moving files between R2 and the sandbox
 
 Problem: requests from a Worker to a Durable Object or Container carry at
-most 100 MiB of body by default. [CF] `sandbox.files.writeFile` probably
-falls under this [UNVERIFIED].
+most 100 MiB of body by default. [CF] Streamed `sandbox.files.writeFile` and
+`readFile` are not capped by it: a 150 MiB file went both ways on the deployed
+Worker (2026-11-06; write 12.3 s, read 8.9 s, zero-filled data, so real files
+may move more slowly if the transport compresses).
 
-Option A, preferred if it works with Void: mount R2 in the sandbox. [CF]
+Decided 2026-11-06: option B. Option A does not work through Void 1.4.0's
+API (below); revisit when Void supports mounts (`docs/ISSUES.md`).
+
+Option A, not available through Void today: mount R2 in the sandbox. [CF]
 
 - The Sandbox SDK's `S3Mount` mounts one bucket prefix as a directory with
   `s3fs`. It works with `enableInternet: false`: the sandbox gets placeholder
@@ -382,20 +388,22 @@ Option A, preferred if it works with Void: mount R2 in the sandbox. [CF]
 - Needs: `fuse3` and `s3fs` in the image, an R2 API token (S3 access key
   pair) as Worker secrets, and the Worker exporting `S3Gateway` from
   `@cloudflare/sandbox`.
-- [?] Void's `getSandbox()` docs do not mention mounts. Native Cloudflare
-  deploys expose `c.env.SANDBOX` directly, which may allow it. This is an
-  undocumented Void internal, so per TECH_STACK it would be wrapped in one
-  file with a loud error. Test in M0.
+- Checked in M0 (Void 1.4.0): `S3Mount` runs inside the sandbox's Durable
+  Object on its container handle. Void's client has no mount operation, the
+  handle is a protected field of Void's generated `SandboxV1` class, and Void
+  documents no way to export `S3Gateway` from the Worker. `void/sandbox`
+  re-exports both classes, but nothing can call them in the right place.
 - Caveats: renames and locks do not behave like a local disk, so tools
   write to local `/workspace` and we copy the finished file onto the mount.
 
-Option B, fallback: the Worker streams files.
+Option B, used: the Worker streams files.
 
 - `writeFile` from `UPLOADS.get().body`, `readFile().body` into
   `OUTPUTS.put()`. [VOID]
-- Inputs capped at 100 MiB until we know whether chunked writes work.
-- Outputs larger than 100 MiB go through an R2 multipart upload from the
-  Worker side, reading the output file in ranges [?].
+- No 100 MiB cap: streamed `writeFile` and `readFile` moved 150 MiB each
+  way in M0, so chunked writes are not needed.
+- Outputs larger than one R2 `put` allows go through an R2 multipart upload
+  from the Worker side, reading the output stream in parts [?]. M1 item.
 
 Errors
 
@@ -604,15 +612,19 @@ Open decisions
 
 To test in M0
 
-- [?] R2 mount in the sandbox through Void (5.4 option A). If not, does
-  `sandbox.files.writeFile` hit the 100 MiB cap, and do chunked writes
-  work?
-- [?] SSE 4.1 and AVX2 on Cloudflare container hosts (undocumented). The
-  local desktop has both, which says nothing about Cloudflare.
-- [?] Cold start time for the three-tool image on Cloudflare. Locally (WSL,
-  Docker Desktop) a job spends about 1.5 s outside the tools, start included.
-- [?] `Temporal` in the deployed runtime. The local workerd (2026-10-12)
-  does not have it; `/api/health` reports it.
+- R2 mount in the sandbox through Void (5.4 option A): not possible with
+  Void 1.4.0's API. Option B is used (5.4, DECISIONS 2026-11-06).
+- SSE 4.1 and AVX2 on Cloudflare container hosts: both present. A
+  `standard-4` sandbox reports "AMD EPYC", 8 logical CPUs, `sse4_1` and
+  `avx2` in `/proc/cpuinfo` (2026-11-06, one host; not a guarantee for all).
+- Cold start on Cloudflare (2026-11-06, three runs, each a new sandbox ID):
+  first command 571, 215 and 202 ms, second command about 50 ms. The very
+  first request after a deploy took 4.6 s end to end. Cloudflare may keep
+  instances warm, so treat sub-second starts as typical, not guaranteed.
+- `Temporal` in the deployed runtime: not available. `/api/health` on the
+  deployed Worker reports `temporal: missing` (2026-11-06, compatibility date
+  2026-11-01), the same as local workerd. Job timestamps stay in SQLite
+  (DECISIONS 2026-11-05).
 - [?] Cubemap face orientation inside ctt's cross and strip slicing.
 - [?] basisu HDR mipmap filtering (not documented).
 - [?] Edge padding inside ctt's encoder kernels.

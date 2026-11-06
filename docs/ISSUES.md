@@ -6,7 +6,8 @@ and in `docs/REFERENCES.md`.
 
 None yet. Candidates to watch in M0:
 
-- Void: no documented way to mount R2 in a sandbox (`S3Mount`) through `getSandbox()`.
+- Void: no way to mount R2 in a sandbox (`S3Mount`) through `getSandbox()`. Confirmed
+  2026-11-06, not yet filed. See the draft below.
 - Void: whether `nodejs_compat` is required for `void/sandbox` is not documented.
 - Void: `void deploy` does not create R2 buckets, and the deployment guide does not say
   so. Confirmed 2026-11-06, not yet filed. See the draft below.
@@ -48,3 +49,32 @@ and deploy again.
 Ask: either create declared R2 buckets the way D1 and queues are created, or say in
 `guide/deployment.md` that R2 buckets must exist before the first deploy. It would also
 help to check this before migrations are applied.
+
+## Draft: no way to use the Sandbox SDK's `S3Mount` through `getSandbox()`
+
+- **Goes to:** Void
+- **Status:** not filed
+- **Void version:** 1.4.0 (`@cloudflare/sandbox` 1.0.2)
+
+`void/sandbox` re-exports `S3Mount` and `S3Gateway` from `@cloudflare/sandbox`, and the
+API reference lists "the SDK 1.0 file, backup, and mount helpers". But nothing in an
+app can use the mount helper:
+
+- `S3Mount` takes the Durable Object's container handle (`exec` and
+  `interceptOutboundHttp`) plus an `S3Gateway` service binding. It has to run inside the
+  sandbox Durable Object.
+- The `SandboxClient` from `getSandbox()` offers only `exec`, `run`, `files`, `fetch`,
+  `running` and `destroy`. Void's `invoke` operations inside `SandboxContainer` cover
+  exec, files, fetch, destroy and running, with no mount operation.
+- The container handle is a protected getter on Void's generated `SandboxV1` class.
+- The docs describe no way to export a `WorkerEntrypoint` such as `S3Gateway` from the
+  generated Worker.
+
+Our use: mount `uploads/<jobId>/` read-only and `outputs/<jobId>/` read-write in a
+sandbox with `enableInternet: false`, so large files skip the Worker. We use streamed
+`writeFile` and `readFile` instead (150 MiB works both ways).
+
+Ask: a mount option on `getSandbox()` (or a `sandbox.mount()` method) that takes an R2
+binding or S3 credentials from server env, with Void wiring up `S3Gateway`. Otherwise,
+say in the sandboxes guide that mounts are not supported yet, and drop "mount helpers"
+from the API reference until they work.
