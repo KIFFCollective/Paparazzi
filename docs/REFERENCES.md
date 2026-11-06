@@ -24,6 +24,14 @@ Version-matched docs ship in the package: `node_modules/void/docs/`
 | Bindings and inference      | `reference/resource-inference.md`         |
 | Plans and limits (platform) | `guide/platform/administration/plans.md`  |
 
+## Tool help captured from the image
+
+Output of the tools as built in `container/Dockerfile`, saved 2026-11-05:
+
+- `docs/tools/ctt-0.6.1-help.txt`, `docs/tools/ctt-0.6.1-encoders.txt`
+- `docs/tools/basisu-2.50.0-help.txt`
+- `docs/tools/vips-8.16.1-operations.txt` (`vips -l`, shows which loaders are blocked)
+
 ## Cloudflare (read 2026-11-05)
 
 Workers and Queues

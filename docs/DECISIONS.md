@@ -53,3 +53,15 @@ One short entry per non-obvious choice. Newest at the bottom.
   we start calling libvips through an API that can unblock single operations.
 - 2026-11-05: Dockerfile FROM lines carry no `--platform` flag (Docker warns about
   constant values). Cloudflare runs linux/amd64; build on amd64 or pass `--platform`.
+- 2026-11-05: `@cloudflare/sandbox` pinned to 1.0.2 with an npm override. Void declares
+  `^1.0.2`, so npm resolved 1.0.3, while Void's reference image ships the 1.0.2 helper.
+  Pinning keeps the SDK and the helper in the image on the same version.
+- 2026-11-05: Job timestamps come from SQLite (`unixepoch()`), not JS. `Temporal` is not
+  available in Node 25 (unit tests), and Workers support is checked by `/api/health`.
+- 2026-11-05: Void's local container development does not run on Windows (it asks for
+  WSL). Added `scripts/smoke-image.ts`, which runs the same planned steps against the
+  image with plain Docker, so tool chains and timings are tested without Void.
+- 2026-11-05: Tool help output is kept under `docs/tools/` (one file per tool version),
+  so flags can be checked without building the image.
+- 2026-11-05: basisu rejects ctt's uncompressed cubemap DDS. ASTC HDR cubemaps from
+  panorama, cross or strip inputs are on hold until a decision (SPEC 3.3, 11).

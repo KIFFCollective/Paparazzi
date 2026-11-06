@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1793949402046,
+      "tag": "20261106071642_overjoyed_mauler",
+      "breakpoints": true
+    }
+  ]
+}

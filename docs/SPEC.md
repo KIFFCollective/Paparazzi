@@ -216,9 +216,12 @@ Container rules
 | Existing DDS or KTX2         | any format ctt writes      | ctt                                         |
 | any output, opt-in           | Crunch, LZMA               | crunch or xz after the main chain           |
 
-HDR cubemaps for basisu: ctt writes an uncompressed `rgba16float` cubemap
-DDS, then basisu reads it. [?] Untested; fallback is libvips cropping the
-faces to Radiance `.hdr`.
+HDR cubemaps for basisu: the plan was for ctt to write an uncompressed
+`rgba16float` cubemap DDS for basisu to read. **Tested 2026-11-05: basisu
+rejects it** ("Unsupported DDS texture type"; it reads 2D DDS only). The old
+fallback does not work either: libvips cannot read DDS, and its Radiance
+loader is blocked. [?] Decision open (section 11). Six separate HDR face
+files from the caller do work, and so does BC6H for every layout (ctt).
 
 Animated inputs: `frames: "array" | "first"`, **default `array`**: a 2D
 texture array with one layer per frame (libvips writes the frames, ctt
@@ -245,6 +248,27 @@ the start of the chain. Default: no flip, top-left origin.
   | `fast`   | `fast`          | 1                    | 0                       | 0                     |
   | `normal` | `basic`         | 3                    | 2                       | 1                     |
   | `high`   | `slow`          | 6                    | 5                       | 3                     |
+
+  Measured 2026-11-05 with `scripts/smoke-image.ts` on a 16-CPU desktop
+  (milliseconds per tool step; a `standard-4` sandbox has 4 vCPUs, so expect
+  up to about 4x longer):
+
+  | Case                                  | fast | normal | high  |
+  | ------------------------------------- | ---- | ------ | ----- |
+  | PNG 2k to BC7 DDS (ctt)               | 321  | 381    | 356   |
+  | PNG 4k to BC7 DDS (ctt)               | 1018 | 1040   | 1201  |
+  | PNG 2k to ASTC 6x6 KTX2 (ctt)         | 345  | 521    | 1499  |
+  | Normal map 2k to BC5 DDS (ctt)        | 270  | 283    | 285   |
+  | EXR 2k to BC6H DDS (ctt)              | 307  | 325    | 447   |
+  | EXR 2k to ASTC HDR 4x4 KTX2 (basisu)  | 758  | 1362   | 4754  |
+  | EXR 2k to ASTC HDR 6x6 KTX2 (basisu)  | 1570 | 1634   | 1748  |
+  | EXR 2k panorama to BC6H cubemap (ctt) | 342  | 322    | 387   |
+  | Animated WebP, 4 frames, to BC7 array | ~950 | ~1100  | ~1000 |
+  | JPEG XL 2k to BC7 DDS (djxl, ctt)     | 662  | 695    | 676   |
+
+  Everything is far inside the 13-minute job budget. `-hdr_6x6_level 5` is
+  barely slower than level 2, so `high` could go higher; revisit with image
+  quality numbers in M2.
 
 - Per-encoder knobs are not exposed in v1.
 
@@ -567,16 +591,19 @@ Open decisions
 - [?] Several outputs per job.
 - [?] Frame cap for animated inputs.
 - [?] Retention periods for the two buckets.
+- [?] ASTC HDR cubemaps from panorama, cross or strip inputs (section 3.3):
+  basisu rejects ctt's cubemap DDS.
 
 To test in M0
 
 - [?] R2 mount in the sandbox through Void (5.4 option A). If not, does
   `sandbox.files.writeFile` hit the 100 MiB cap, and do chunked writes
   work?
-- [?] Does basisu accept a cubemap DDS from ctt as cubemap input?
-- [?] SSE 4.1 and AVX2 on Cloudflare container hosts (undocumented).
+- [?] SSE 4.1 and AVX2 on Cloudflare container hosts (undocumented). The
+  local desktop has both, which says nothing about Cloudflare.
 - [?] Cold start time for the three-tool image.
-- [?] Timings behind the `quality` mapping table.
+- [?] The whole chain through Void's `getSandbox()`. Void's local container
+  development does not run on Windows; needs WSL or a deploy.
 - [?] Cubemap face orientation inside ctt's cross and strip slicing.
 - [?] basisu HDR mipmap filtering (not documented).
 - [?] Edge padding inside ctt's encoder kernels.

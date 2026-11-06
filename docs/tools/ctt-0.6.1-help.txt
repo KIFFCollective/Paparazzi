@@ -1,0 +1,181 @@
+Command-line interface for the ctt texture compression library
+
+Usage: ctt [OPTIONS] [INPUT]...
+
+Arguments:
+  [INPUT]...
+          Input image file(s).
+          
+          A single input is converted as-is. N plain inputs assemble a 2D array texture (argv order
+          = layer order). With --cubemap, provide 6 face files for one cubemap, or N×6 files to
+          assemble a cubemap array. A single input plus --cubemap is split according to
+          --cubemap-layout.
+
+Options:
+  -o, --output <OUTPUT>
+          Output file path
+
+  -f, --format <FORMAT>
+          Target format. Bare (bc1, bc7) or prefixed with encoder (intel_bc7, bc7e_bc7). ASTC
+          formats use astc_WxH (e.g. astc_4x4, astc_8x8, astc_12x12). Uncompressed formats use
+          WebGPU (rgba8unorm) or Vulkan (r8g8b8a8_unorm) names. If omitted, the input format is
+          preserved without compression
+
+  -c, --container <CONTAINER>
+          Output container format. Inferred from the output file extension when omitted
+          
+          [possible values: dds, ktx2]
+
+      --cubemap
+          Treat input as a cubemap
+
+      --cubemap-layout <CUBEMAP_LAYOUT>
+          Cubemap layout when splitting a single input image (default: cross). Applies only to a
+          single input; rejected with multiple inputs. `equirectangular` (alias `equirect`) projects
+          a lat-long panorama onto six faces (Vulkan/KTX2 orientation, anisotropically filtered,
+          linear rgba32float faces)
+          
+          [possible values: cross, strip, equirectangular]
+
+      --cubemap-face-size <SIZE>
+          Face edge length when projecting an equirectangular panorama. Defaults to a quarter of the
+          panorama width. Only valid with `--cubemap-layout equirectangular`
+
+      --equirectangular-front <EQUIRECTANGULAR_FRONT>
+          Which world axis the equirectangular panorama center faces (default: pos-z, which matches
+          Filament's cmgen). Combined with `--equirectangular-mirror`, `pos-x` matches three.js and
+          the Khronos glTF IBL sampler. Only valid with `--cubemap-layout equirectangular`
+          
+          [alias: --equirect-front]
+          [possible values: pos-z, neg-z, pos-x, neg-x]
+
+      --equirectangular-mirror
+          Reverse the equirectangular longitude direction (mirror-image panorama). Without it,
+          longitude runs along the +Z → +X → -Z → -X yaw cycle. Only valid with `--cubemap-layout
+          equirectangular`
+          
+          [alias: --equirect-mirror]
+
+      --volume
+          Treat each input as a Z slice of a 3D (volume) texture, stacked in argv order. Mip
+          generation is unsupported for 3D textures
+
+      --swizzle <SWIZZLE>
+          Remap RGBA channels. 4 characters from: rgba01.
+          
+          "bgra" = swap red/blue, "0r0g" = 2 channel normal map to BC3 packing "rgb1" = force
+          opaque, "r000" = ignore non-red channel.
+
+      --input-color-space <INPUT_COLOR_SPACE>
+          Override the input color space.
+          
+          Container formats (KTX2, DDS) carry color-space metadata, which is honored by default. For
+          formats without metadata the fallback is sRGB for integer images (PNG, JPEG, …) and linear
+          for float images (EXR, HDR). Pass this flag to override either.
+          
+          [alias: --ic]
+          [possible values: srgb, linear]
+
+      --input-alpha <INPUT_ALPHA>
+          Override the input alpha mode.
+          
+          Container formats (KTX2, DDS) carry alpha metadata, which is honored by default. For
+          formats without metadata the fallback is straight. Pass this flag to override either.
+          
+          [alias: --ia]
+          [possible values: straight, premultiplied, opaque]
+
+      --output-color-space <OUTPUT_COLOR_SPACE>
+          Desired color space of the output. If omitted, matches the input
+          
+          [alias: --oc]
+          [possible values: srgb, linear]
+
+      --output-alpha <OUTPUT_ALPHA>
+          Desired alpha mode of the output. If omitted, matches the input
+          
+          [alias: --oa]
+          [possible values: straight, premultiplied, opaque]
+
+      --allow-discarding-alpha
+          Acknowledge that a target format without an alpha channel drops the source's straight
+          alpha, silencing the warning. Does not change pixels
+
+      --quality <QUALITY>
+          Compression quality preset
+          
+          [default: basic]
+          [possible values: ultra-fast, very-fast, fast, basic, slow, very-slow]
+
+  -t, --threads <COUNT>
+          Worker threads for input decoding and compression. 0 uses the platform default, 1 is
+          serial
+          
+          [default: 0]
+
+      --list-encoders
+          List available encoder backends and their supported formats
+
+      --help-encoder <NAME>
+          Show the available `--<encoder>-opts` keys for an encoder, with types and doc strings,
+          then exit
+
+      --astcenc-opts <OPTS>
+          astcenc-specific options. Format: `key=val[;key=val...]`. Run `--help-encoder astcenc` to
+          see the available keys
+
+      --bc7e-opts <OPTS>
+          bc7enc-rdo-specific options. Format: `key=val[;key=val...]`. Run `--help-encoder bc7e` to
+          see the available keys
+
+      --bc7f-opts <OPTS>
+          BC7F options. Run `--help-encoder bc7f` for available keys
+
+      --intel-opts <OPTS>
+          intel/ispc-encoder-specific options. Format: `key=val[;key=val...]`. Run `--help-encoder
+          intel` to see the available keys
+
+      --etcpak-opts <OPTS>
+          etcpak-encoder-specific options. Format: `key=val[;key=val...]`. Run `--help-encoder
+          etcpak` to see the available keys
+
+      --amd-opts <OPTS>
+          AMD-compressonator-specific options. Format: `key=val[;key=val...]`. Run `--help-encoder
+          amd` to see the available keys
+
+      --mipmap
+          Generate mipmaps
+
+      --mipmap-count <MIPMAP_COUNT>
+          Number of mip levels (including the base). Requires --mipmap. If omitted, generates the
+          full chain down to 1×1
+
+      --mipmap-filter <MIPMAP_FILTER>
+          Filter used for mipmap downsampling. Requires --mipmap
+          
+          [default: triangle]
+          [possible values: nearest, triangle, catmull-rom, gaussian, lanczos3]
+
+      --zstd[=<LEVEL>]
+          Enable zstd supercompression for KTX2 output.
+          
+          Optionally takes a compression level attached with `=`: negative (fast mode) through 22
+          (maximum compression). Use `--zstd` for the default or `--zstd=<LEVEL>` (e.g.
+          `--zstd=19`); `--zstd <LEVEL>` is not accepted. Default when omitted: 0, which maps to the
+          zstd library default (currently level 3).
+
+      --zlib[=<LEVEL>]
+          Enable zlib supercompression for KTX2 output.
+          
+          Optionally takes a compression level attached with `=`: 1 (fastest) through 10 (maximum
+          compression). Use `--zlib` for the default or `--zlib=<LEVEL>` (e.g. `--zlib=9`); `--zlib
+          <LEVEL>` is not accepted. Default when omitted: 6.
+
+  -v...
+          Increase logging verbosity (-v = debug, -vv = trace)
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
