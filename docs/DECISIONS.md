@@ -1,0 +1,48 @@
+# Decisions
+
+One short entry per non-obvious choice. Newest at the bottom.
+
+- 2026-11-05: Project name is Paparazzi. The converter image is "the beast" in docs;
+  code calls it `converter`. M0 is called the Test shot.
+- 2026-11-05: Stack is KIFF Full Stack Cloudflare (`docs/TECH_STACK.md`): Void 1.4.0 in
+  native app mode, Vite+ 1.4.0, TypeScript 7.0.2, zod 4.6.7, D1, R2, npm with exact pins.
+  Semantic Versioning, first release `0.1.0`.
+- 2026-11-05: Target engine is "any", so the service writes DDS and KTX2. DDS is the
+  default container; KTX2-only formats switch to KTX2 when the caller leaves
+  `container` out, and are rejected when the caller asks for DDS.
+- 2026-11-05: The converter runs as a Void Sandbox (a Cloudflare Container behind a
+  Durable Object). This needs Workers Paid and Containers access, which breaks
+  TECH_STACK principle 8 (free tier). Accepted as the cost of running native tools.
+- 2026-11-05: Three tools, one per area: ctt for SDR and BC6H, basisu for ASTC HDR and
+  Basis Universal outputs, libvips for animated and newer formats. sharp, bmp-js and
+  bcn-encdec-wasm dropped because ctt and libvips cover them.
+- 2026-11-05: One image holds all three tools. Void allows one sandbox block per app,
+  the tools do not conflict, and chained steps run in one sandbox. Split SDR and HDR
+  only if conflicts, cold starts or instance cost make it worth it (SPEC 4).
+- 2026-11-05: BC6H stays with ctt. basisu's CLI writes BC6H only by transcoding a KTX2,
+  while ctt encodes it directly with the Intel or AMD encoder.
+- 2026-11-05: Uploads use R2 multipart through the Worker binding, 64 MiB parts, state
+  in D1. Chosen over presigned URLs: no `aws4fetch`, no CORS, no account ID in URLs,
+  auth on every part. Cost: all upload traffic passes through the Worker.
+- 2026-11-05: Two R2 buckets, `paparazzi-uploads` and `paparazzi-outputs`, so each has
+  its own lifecycle rules. Rule files live in `infra/r2/`, a folder TECH_STACK's repo
+  layout does not list; added because the rules are deploy config that Void does not
+  manage.
+- 2026-11-05: Jobs run in a queue consumer that drives the sandbox. The consumer's
+  15-minute wall-clock limit caps a job at a 13-minute budget. Workflows parked.
+- 2026-11-05: HEIC input is out for now (HEVC patent question); AVIF stays. Research
+  item in TODO.
+- 2026-11-05: HDR outputs from SDR sources are rejected, not upconverted.
+- 2026-11-05: Animated inputs become a texture array by default (`frames: "array"`).
+- 2026-11-05: Pricing is its own milestone (M3), after the service works.
+- 2026-11-05: Pinned at setup: ctt-cli 0.6.1; basisu commit
+  `073eb6a0a34a23d77e75e54f41dcd9653a52da83` (master, tool version 2.50.0, newer than
+  the `v2_50` tag at `9bebe16`); Sandbox helper 1.0.2; runtime base
+  `node:26.12.1-trixie-slim`; libvips from Debian trixie (8.16.1 at time of writing,
+  not pinned by version).
+- 2026-11-05: M0 uses `crypto.randomUUID()` (v4) for job IDs as a placeholder.
+  TECH_STACK asks for UUID v7; deciding on a package is an M1 item.
+- 2026-11-05: `nodejs_compat` set in `void.config.ts` because Cloudflare's Sandbox SDK
+  requires it and Void's docs do not say whether Void adds it. Recheck in M0.
+- 2026-11-05: No Svelte, Better Auth or MCP packages yet. M0 needs none of them; they
+  are added in the milestone that uses them.

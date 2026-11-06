@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "id": "delete-outputs-after-7-days",
+      "enabled": true,
+      "conditions": { "prefix": "jobs/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 604800 } }
+    }
+  ]
+}

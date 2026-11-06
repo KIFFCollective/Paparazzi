@@ -1,0 +1,648 @@
+# Paparazzi: texture conversion service plan
+
+Legend
+
+- [OK] seen in docs or tool READMEs during research
+- [VOID] confirmed in the Void 1.4.0 docs (`node_modules/void/docs/`)
+- [CF] confirmed in Cloudflare's docs (read 2026-11-05)
+- [CTT] confirmed in ctt 0.6.1 docs or source
+- [BASISU] confirmed in Basis Universal docs or the `basisu` 2.50.0 help text
+- [UNVERIFIED] believed true, not confirmed (same meaning as VERIFY in
+  `docs/TECH_STACK.md`)
+- [?] open question, needs a decision or a test
+- [STACK] answered or shaped by `docs/TECH_STACK.md`
+
+Every source behind these tags is listed in `docs/REFERENCES.md`.
+
+## 1. Goal
+
+A Cloudflare-hosted service that converts source images into
+GPU-compressed textures. Exposed as an HTTP API and as an MCP server.
+Built to look like a product. Get it working first; pricing comes last
+(section 12).
+
+Target engine: any. The service writes both DDS and KTX2. DDS is the
+default (section 3.2).
+
+Non-goals
+
+- [?] Not yet written. Candidates: no image editing, no texture preview in
+  the browser, no self-hosted deployment, no Void managed platform
+  deployment, no compression of 3D (volume) textures, no jobs longer than
+  the job time limit (section 8), no HEIC input for now (`docs/TODO.md`).
+
+## 1.1 Vocabulary
+
+[STACK] Theme words live in UI copy and docs only. Code uses plain names.
+
+| Theme word | Code name   | Meaning                                |
+| ---------- | ----------- | -------------------------------------- |
+| paparazzi  | (repo name) | The product                            |
+| the beast  | `converter` | The sandbox image that holds the tools |
+| a shoot    | `job`       | One conversion request                 |
+| a print    | `output`    | One finished texture file              |
+
+## 1.2 License
+
+The repo is AGPL-3.0 (`LICENSE.md`). Permissive, LGPL and GPL-2.0-or-later
+or GPL-3.0 tools are compatible, especially as separate processes. Only
+GPL-2.0-only code would be a problem. License table in section 11.
+
+## 2. Tools: one per area of expertise
+
+Every job goes to the tool that is best at that kind of work. The choice is
+a routing table in code (section 3.3), not a choice of container.
+
+| Tool    | Best at                                                                 | Version                          |
+| ------- | ----------------------------------------------------------------------- | -------------------------------- |
+| ctt     | SDR textures, every BC format incl. BC6H, ETC/EAC, ASTC LDR, DDS + KTX2 | `0.6.1` [CTT]                    |
+| basisu  | HDR into ASTC (4x4 and 6x6), Basis Universal KTX2 outputs               | `2.50.0`, pinned commit [BASISU] |
+| libvips | Animated GIF/WebP, AVIF, JPEG XL; slicing and flipping                  | Debian trixie `8.16.1` [OK]      |
+
+Opt-in extras, used only if a user asks: crunch (.crn) and xz (LZMA).
+
+Dropped: sharp, bmp-js, bcn-encdec-wasm, a pure npm approach.
+
+### 2.1 ctt facts [CTT]
+
+- Repo https://github.com/cwfitzgerald/ctt, v0.6.1, 2026-10-28. Young
+  (first release 2026-03-09, one main author). 0.6.1 fixes an etcpak crash
+  on CPUs without AVX2.
+- Reads PNG (8 and 16 bit), JPG, TIFF, BMP, WebP, GIF, TGA, EXR, Radiance
+  HDR, DDS and KTX2, detected from bytes. Animated or multi-page files give
+  only the first frame.
+- Format names (`-f`), optionally with an encoder prefix (`intel_bc7`):
+  - `bc1` `bc2` `bc3` `bc4` `bc4s` `bc5` `bc5s` `bc6h` `bc6hsf` `bc7`
+  - `etc1` (= `etc2_rgb`), `etc2_rgba1` (punch-through), `etc2_rgba`,
+    `eac_r`, `eac_rg`
+  - `astc_WxH` for exactly 4x4, 5x4, 5x5, 6x5, 6x6, 8x5, 8x6, 8x8, 10x5,
+    10x6, 10x8, 10x10, 12x10, 12x12. LDR only: there is no ASTC HDR.
+  - Uncompressed by WebGPU or Vulkan name (`rgba8unorm`, `rgba16float`, ...).
+- Encoders: bc7enc-rdo, Basis bc7f, Intel ISPC, etcpak, AMD Compressonator,
+  ARM astcenc. `bc6hsf` is AMD only.
+- Flags:
+  - `-c, --container dds|ktx2` (else from the output extension)
+  - `--quality ultra-fast|very-fast|fast|basic|slow|very-slow`, default
+    `basic`
+  - `--mipmap`, `--mipmap-count N`, `--mipmap-filter
+    nearest|triangle|catmull-rom|gaussian|lanczos3` (default `triangle`)
+  - `--input-color-space`, `--output-color-space` (`srgb|linear`),
+    `--input-alpha`, `--output-alpha` (`straight|premultiplied|opaque`),
+    `--allow-discarding-alpha`
+  - `--swizzle` with four characters from `rgba01`
+  - `--cubemap`, `--cubemap-layout cross|strip|equirectangular`,
+    `--cubemap-face-size N`, `--equirectangular-front
+    pos-z|neg-z|pos-x|neg-x` (default `pos-z`, matches Filament's cmgen;
+    `pos-x` with `--equirectangular-mirror` matches three.js and the glTF
+    IBL sampler)
+  - `--volume` (passthrough only), `-t, --threads N` (0 = all cores)
+  - `--zstd[=N]` (default level 3) or `--zlib[=N]` (default 6), KTX2 only
+  - `--<encoder>-opts "k=v;k=v"`, `--list-encoders`, `--help-encoder NAME`
+  - No flip or orientation flag, no normal-map flag.
+- Mipmaps are filtered in linear light, premultiplied, for sRGB inputs.
+- Partial edge blocks are rounded up to whole blocks.
+- KTX2: color space and premultiplied alpha in the data format descriptor;
+  only `KTXwriter` is written, no `KTXorientation`.
+- DDS: DX10 header, cubemap flags, array layers. No ETC, EAC or ASTC.
+- Build: `cargo install ctt-cli@0.6.1 --locked`, Rust 1.90, C++ compiler.
+- License: MIT or Apache-2.0 or Zlib.
+
+### 2.2 basisu facts [BASISU]
+
+- Repo https://github.com/BinomialLLC/basis_universal, tool version
+  `2.50.0`. Pin a commit.
+- Reads PNG, TGA, JPG, QOI, DDS (LDR and HDR), EXR (TinyEXR, not every EXR
+  compression mode), Radiance HDR. No WebP, GIF or BMP.
+- HDR modes:
+  - `-hdr` (UASTC HDR 4x4, default for HDR input): standard
+    `ASTC_4x4_SFLOAT` data. `-uastc_level 0..4` (default 1 for HDR),
+    `-hdr_uber_mode`, `-hdr_ultra_quant`, `-hdr_favor_astc`.
+  - `-hdr_6x6`: standard ASTC HDR 6x6, `-hdr_6x6_level 0..12` (default 2,
+    above 10 is extremely slow), `-quality` or `-lambda`. RGB only.
+  - `-hdr_6x6i`: UASTC HDR 6x6 intermediate, transcoded on device.
+  - `-rec_2020` marks Rec. 2020 input in the KTX2 DFD.
+- KTX2 is the default output, zstd on by default
+  (`-ktx2_zstandard_level`, default 6); `-ktx2_no_zstandard` turns it off.
+- DDS output (`-dds`) is LDR only. BC6H only by transcoding a KTX2. So
+  BC6H stays with ctt.
+- LDR modes: ETC1S, UASTC LDR 4x4, ASTC LDR and XUASTC LDR at all 14 block
+  sizes. `-quality 1..100`, `-effort 0..10`, `-linear`, `-srgb`,
+  `-normal_map`.
+- Mipmaps: `-mipmap`, `-mip_filter` (default `kaiser`). HDR mip behaviour
+  not documented.
+- Cubemaps: `-cubemap`, six same-size square images in X+, X-, Y+, Y-, Z+,
+  Z- order. No cross, strip or panorama layouts.
+- Threads: `-max_threads N`. Build: CMake, C++17, optional
+  `-DBASISU_SSE=TRUE`.
+- License: Apache-2.0 (bundles Wuffs, TinyEXR, tiny_dds, Zstd).
+
+### 2.3 libvips facts
+
+- Debian trixie `libvips-tools` 8.16.1. [OK]
+- Animated and multi-page images load as one tall strip with `[n=-1]`;
+  `page-height` and `n-pages` give the layout. [OK]
+- AVIF decodes through libheif with dav1d. Debian's `libheif1` also pulls
+  in the HEIC decoder (libde265); we do not route HEIC to it (section 3.1).
+  [OK]
+- No EXR saver. Radiance `.hdr` save exists. [OK]
+- Safety: `VIPS_BLOCK_UNTRUSTED=1` blocks loaders marked untrusted
+  (`vips -l` lists them). [OK]
+- Debian's package pulls in many libraries (poppler, ImageMagick and
+  more). Install with `--no-install-recommends`, which also keeps out the
+  GPL x265 plugin. Build a minimal libvips only if image size hurts.
+- License: LGPL-2.1-or-later. [OK]
+
+## 3. Inputs, outputs and routing
+
+### 3.1 Inputs
+
+- SDR stills: PNG, JPG, TIFF, BMP, TGA, static GIF, static WebP
+- Animated GIF and WebP
+- AVIF, JPEG XL (through libvips)
+- HDR: EXR, Radiance HDR
+- Existing DDS and KTX2 files (ctt re-encodes them)
+- Cubemaps: 4x3 or 3x4 cross, 6x1 strip, equirectangular panorama, or six
+  separate faces
+- Not accepted for now: HEIC. Rejected at submit with a clear message.
+  Research item in `docs/TODO.md`.
+- Size: uploads go to R2 in parts, so there is no request-size limit on
+  inputs (section 7). The limit on getting a file into the sandbox is in
+  section 5.4.
+
+### 3.2 Outputs
+
+- BC1 to BC7, BC4/BC5 signed and unsigned, BC6H signed and unsigned
+- ASTC LDR at all 14 block sizes
+- ASTC HDR 4x4 and 6x6 (basisu)
+- ETC1 / ETC2 RGB, ETC2 RGBA, ETC2 RGB A1 (punch-through), EAC R and RG
+- Basis Universal KTX2 (opt-in): ETC1S, UASTC LDR, XUASTC LDR, UASTC HDR 6x6
+  intermediate
+- Uncompressed formats (for example `rgba16float`)
+- Opt-in extras: Crunch (.crn, DXT family only), LZMA wrapper
+
+Container rules
+
+- **Default container: DDS.**
+- BC and uncompressed formats: DDS or KTX2.
+- ASTC (LDR and HDR), ETC, EAC and Basis Universal: KTX2 only. If the
+  caller leaves `container` out for one of these, we use KTX2 and say so in
+  the job response (`container: "ktx2"`, with a note). If the caller asks
+  for DDS explicitly, validation rejects it and suggests KTX2.
+- KTX2 supercompression: none, zstd or zlib (ctt); none or zstd (basisu,
+  where we pass `-ktx2_no_zstandard` for none).
+- LZMA is a separate last step on the finished file, never inside KTX2.
+
+### 3.3 Routing table
+
+| Input                        | Output                     | Chain                                       |
+| ---------------------------- | -------------------------- | ------------------------------------------- |
+| SDR still                    | any BC, ETC, EAC, ASTC LDR | ctt                                         |
+| SDR still                    | Basis Universal LDR        | basisu                                      |
+| SDR still                    | BC6H, ASTC HDR, UASTC HDR  | rejected (section 3.4)                      |
+| Animated GIF or WebP         | any SDR format             | libvips (frames to PNG), then ctt           |
+| AVIF, JPEG XL                | any SDR format             | libvips (to PNG), then ctt                  |
+| EXR or HDR                   | BC6H (DDS or KTX2)         | ctt                                         |
+| EXR or HDR                   | ASTC HDR 4x4 or 6x6        | basisu                                      |
+| EXR or HDR                   | UASTC HDR 6x6 intermediate | basisu                                      |
+| HDR cross, strip or panorama | ASTC HDR                   | ctt (slice to float faces), then basisu [?] |
+| Existing DDS or KTX2         | any format ctt writes      | ctt                                         |
+| any output, opt-in           | Crunch, LZMA               | crunch or xz after the main chain           |
+
+HDR cubemaps for basisu: ctt writes an uncompressed `rgba16float` cubemap
+DDS, then basisu reads it. [?] Untested; fallback is libvips cropping the
+faces to Radiance `.hdr`.
+
+Animated inputs: `frames: "array" | "first"`, **default `array`**: a 2D
+texture array with one layer per frame (libvips writes the frames, ctt
+takes them as several inputs). [?] Frame cap.
+
+Orientation: no tool has a flip option. `flipY: true` adds `vips flip` at
+the start of the chain. Default: no flip, top-left origin.
+
+### 3.4 Conversion options we expose
+
+- `usage: "color" | "normal" | "mask" | "hdr"` sets defaults:
+  - color: sRGB, BC7 (DDS) / ASTC 4x4 or ETC2 RGBA (KTX2)
+  - normal: linear, BC5 / ASTC with basisu `-normal_map` or ctt `--swizzle`
+  - mask: linear, BC4 / EAC R
+  - hdr: linear, BC6H (ctt) / ASTC HDR (basisu). Needs an HDR source.
+- HDR outputs (BC6H, ASTC HDR, UASTC HDR) from SDR sources are **rejected**
+  at submit. basisu could upconvert SDR to HDR, but we do not offer it now.
+- `container`, `format`, `quality`, `mipmaps` (proposal: on, full chain),
+  `mipFilter`, `colorSpace`, `alpha`, `supercompression`, `frames`, `flipY`.
+- `quality` mapping (proposal, tune in M0):
+
+  | Ours     | ctt `--quality` | basisu SDR `-effort` | basisu `-hdr_6x6_level` | basisu `-uastc_level` |
+  | -------- | --------------- | -------------------- | ----------------------- | --------------------- |
+  | `fast`   | `fast`          | 1                    | 0                       | 0                     |
+  | `normal` | `basic`         | 3                    | 2                       | 1                     |
+  | `high`   | `slow`          | 6                    | 5                       | 3                     |
+
+- Per-encoder knobs are not exposed in v1.
+
+## 4. Containers: one image holds all three tools
+
+Decision: one sandbox image with ctt, basisu and libvips.
+
+- The tools barely split: two self-contained binaries and one Debian
+  package.
+- Void supports one `sandbox` block per app, so one image per app. [VOID]
+- Chains (libvips then ctt, ctt then basisu) run in the same sandbox.
+
+When to split (record in DECISIONS.md if it happens): conflicting system
+libraries, image size slowing cold starts, a tool needing network access,
+or SDR jobs fitting a cheaper size. `lite` (1/16 vCPU, 256 MiB) is too
+small; the realistic smaller size is `standard-1` or `standard-2`. [CF]
+If we split, the line is SDR (ctt plus libvips) and HDR (basisu plus ctt).
+
+## 5. Converter: Void Sandbox ("the beast")
+
+A Sandbox is a Cloudflare Container managed through a Durable Object,
+driven from Worker code with `getSandbox()` from `void/sandbox`. [VOID]
+The `@cloudflare/sandbox` SDK and image are Apache-2.0. [OK]
+
+### 5.1 How a job uses a sandbox
+
+- One sandbox per job, ID `job-<jobId>`. `getSandbox()` starts nothing; the
+  first command or file operation does. [VOID]
+- Inputs: from the uploads bucket into the sandbox (section 5.4).
+- Work: each step is `sandbox.run([tool, ...args], { signal })`. Never
+  `['sh', '-c', ...]`. [VOID]
+- Outputs: from the sandbox into the outputs bucket (section 5.4).
+- Cleanup: `sandbox.destroy()` in a `finally` block.
+
+Routing and argument building
+
+- A plain function in `server/services/` turns a validated job into steps
+  `{ tool: "vips" | "ctt" | "basisu" | "crunch" | "xz", args: string[] }`.
+  No I/O, unit tested against the routing table.
+- Input type is sniffed from the first bytes in R2 (a ranged `get`) before
+  routing.
+
+Options per sandbox [VOID]
+
+- `enableInternet: false`. `inactivityTimeoutMs` default 10 minutes.
+- ctt `-t 0` and basisu default threading use all vCPUs.
+
+### 5.2 Image
+
+- `void.config.ts`: `sandbox: { image: './container/Dockerfile',
+  instanceType: 'standard-4' }`. [VOID]
+- `container/Dockerfile`, three stages:
+  - Rust 1.90+: `cargo install ctt-cli@0.6.1 --locked`.
+  - C++17 + CMake: basisu at a pinned commit, without `-DBASISU_SSE` until
+    M0 confirms SSE 4.1 on Cloudflare hosts (undocumented). [CF]
+  - Runtime `FROM node:26.12.1-trixie-slim`:
+    `apt-get install --no-install-recommends libvips-tools xz-utils`, the
+    two binaries, the Sandbox helper, `ENV VIPS_BLOCK_UNTRUSTED=1`.
+- Sandbox helper, matching Void 1.4.0: [VOID]
+  ```dockerfile
+  COPY --from=docker.io/cloudflare/sandbox:1.0.2 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
+  WORKDIR /workspace
+  CMD ["sleep", "infinity"]
+  ```
+- Image size limit equals the instance disk (20 GB on `standard-4`);
+  50 GB image storage per account. [CF]
+- Platform: linux/amd64 only. [OK]
+
+### 5.3 Size and plan
+
+| Type       | vCPU | Memory  | Disk  |
+| ---------- | ---- | ------- | ----- |
+| lite       | 1/16 | 256 MiB | 2 GB  |
+| basic      | 1/4  | 1 GiB   | 4 GB  |
+| standard-1 | 1/2  | 4 GiB   | 8 GB  |
+| standard-2 | 1    | 6 GiB   | 12 GB |
+| standard-3 | 2    | 8 GiB   | 16 GB |
+| standard-4 | 4    | 12 GiB  | 20 GB |
+
+- [CF] Account defaults (adjustable): 1,500 concurrent vCPU, so up to 375
+  `standard-4` sandboxes at once.
+- Requires Workers Paid and Containers access. Requires Docker locally and
+  in CI. Commit `void.lock.json`. [VOID]
+- Memory is billed while a sandbox exists, even idle, so destroy promptly.
+  Full cost figures are in section 12.
+
+### 5.4 Moving files between R2 and the sandbox
+
+Problem: requests from a Worker to a Durable Object or Container carry at
+most 100 MiB of body by default. [CF] `sandbox.files.writeFile` probably
+falls under this [UNVERIFIED].
+
+Option A, preferred if it works with Void: mount R2 in the sandbox. [CF]
+
+- The Sandbox SDK's `S3Mount` mounts one bucket prefix as a directory with
+  `s3fs`. It works with `enableInternet: false`: the sandbox gets placeholder
+  credentials, and an `S3Gateway` in the Worker checks bucket, prefix and
+  access mode, then signs each request.
+- We would mount `uploads/<jobId>/` read-only and `outputs/<jobId>/`
+  read-write. Tools read and write files there directly. No size cap.
+- Needs: `fuse3` and `s3fs` in the image, an R2 API token (S3 access key
+  pair) as Worker secrets, and the Worker exporting `S3Gateway` from
+  `@cloudflare/sandbox`.
+- [?] Void's `getSandbox()` docs do not mention mounts. Native Cloudflare
+  deploys expose `c.env.SANDBOX` directly, which may allow it. This is an
+  undocumented Void internal, so per TECH_STACK it would be wrapped in one
+  file with a loud error. Test in M0.
+- Caveats: renames and locks do not behave like a local disk, so tools
+  write to local `/workspace` and we copy the finished file onto the mount.
+
+Option B, fallback: the Worker streams files.
+
+- `writeFile` from `UPLOADS.get().body`, `readFile().body` into
+  `OUTPUTS.put()`. [VOID]
+- Inputs capped at 100 MiB until we know whether chunked writes work.
+- Outputs larger than 100 MiB go through an R2 multipart upload from the
+  Worker side, reading the output file in ranges [?].
+
+Errors
+
+- `SandboxLimitError` (extends `UsageLimit`): catch it in the consumer and
+  `msg.retry({ delaySeconds })`. [VOID]
+- A non-zero exit code from any step fails the job. Store the step, exit
+  code and trimmed stderr; tool warnings go to the job record.
+
+## 6. Cloudflare infrastructure
+
+[STACK] One Void app in native app mode.
+
+| Piece                      | How                                                   | Status     |
+| -------------------------- | ----------------------------------------------------- | ---------- |
+| HTTP API                   | Void `routes/` (Hono 4.13.13)                         | [STACK]    |
+| MCP server                 | Stateless route, `@modelcontextprotocol/server` 2.3.1 | [STACK]    |
+| Business logic             | `server/services/*` only                              | [STACK]    |
+| Job status, uploads, usage | D1 + Drizzle via `void/db`                            | [STACK]    |
+| Uploads bucket             | R2 `paparazzi-uploads`, binding `UPLOADS`             | [VOID][CF] |
+| Outputs bucket             | R2 `paparazzi-outputs`, binding `OUTPUTS`             | [VOID][CF] |
+| Job intake and driver      | Void `queues/` consumer, one message per job          | [VOID]     |
+| Converter                  | Void Sandbox, one image, three tools                  | [VOID]     |
+| Sweeper                    | Void `crons/`: stuck jobs, stale upload rows          | [VOID]     |
+| Dashboard (optional)       | Svelte 5 pages for API keys, job list, usage          | [STACK]    |
+
+### 6.1 R2 buckets
+
+Two buckets, so each gets its own lifecycle rules and nothing a client
+uploads can be mistaken for an output.
+
+| Bucket              | Holds                                  | Lifecycle rules (proposal)                                          |
+| ------------------- | -------------------------------------- | ------------------------------------------------------------------- |
+| `paparazzi-uploads` | Source files, `uploads/<uploadId>/...` | delete after 2 days; abort incomplete multipart uploads after 1 day |
+| `paparazzi-outputs` | Results and logs, `jobs/<jobId>/...`   | delete after 7 days                                                 |
+
+- Bindings: declare both under `cloudflare.r2_buckets` in `void.config.ts`
+  and wrap each with `createStorage(env.UPLOADS)` /
+  `createStorage(env.OUTPUTS)` from `void/storage`. [VOID]
+- Lifecycle rules: delete by age and prefix, and abort incomplete multipart
+  uploads, are supported. Day granularity; objects go within about 24 hours
+  of expiry. New buckets already abort multipart uploads after 7 days. Set
+  with `wrangler r2 bucket lifecycle set <bucket> --file <file>` and commit
+  the rule files under `infra/r2/`. [CF]
+- [?] Retention periods are proposals. Retention also becomes a product
+  feature later (longer for paid plans).
+
+Settings and conventions [STACK]
+
+- Secrets in `env.ts` plus `void secret put` (R2 S3 access keys only if
+  option A in 5.4 is used).
+- Job and upload IDs UUID v7 (ask before adding a package). `Temporal`.
+- Work-deciding reads use `withSession("first-primary")`.
+- `void project logs` is a live tail only. [VOID]
+- `worker.limits.cpu_ms`: default 30 s, up to 300000 on Workers Paid. [CF]
+
+## 7. Interfaces
+
+HTTP API
+
+- uploads: create, upload part, complete, abort
+- jobs: submit, get status, get result URL
+- list formats
+
+MCP tools
+
+- create_upload, complete_upload, submit_job, get_job_status, get_result,
+  list_formats
+- Parts are sent over HTTP even when the agent uses MCP; `create_upload`
+  returns the part URLs and part size.
+- Validation errors must be readable by an agent so it can self-correct.
+
+[STACK] How
+
+- MCP tools and HTTP routes wrap the same service functions and share one
+  zod schema per operation.
+- Impossible combinations are zod refinements: ASTC/ETC/EAC/Basis
+  Universal into explicit DDS, HDR outputs from SDR sources, HEIC input,
+  ASTC HDR 6x6 with alpha, LZMA inside KTX2, compressing a volume,
+  mismatched array inputs, too many animation frames.
+- `list_formats` returns every output format, its containers, accepted
+  inputs and the `usage` presets.
+- [?] Error shape: one structured format (field path, message, allowed
+  values) for both HTTP and MCP.
+
+### 7.1 Multipart uploads through the Worker
+
+Every upload uses R2 multipart through the Workers binding, so each request
+stays under the Worker body limit (100 MB on Free and Pro zones) while
+files can be up to about 5 TiB. [CF] One code path for small and large
+files: a small file is a one-part upload. No presigned URLs, so no
+`aws4fetch`, no CORS setup and no account ID in URLs.
+
+1. `POST /api/uploads` with file name, size and type. The service calls
+   `UPLOADS.createMultipartUpload(key)`, stores `{ uploadId, key, size,
+   partSize, status: "open" }` in D1, and returns the upload ID, the part
+   size and the number of parts.
+2. `PUT /api/uploads/:id/parts/:n` with the raw bytes and a
+   `Content-Length`. The service calls `resumeMultipartUpload(key,
+   uploadId).uploadPart(n, body)` and stores the returned `etag` in D1.
+   Parts can be sent in parallel and retried.
+3. `POST /api/uploads/:id/complete`: the service reads the part list from
+   D1, calls `complete(parts)`, checks the final size, marks the upload
+   `complete`. Only complete uploads can be used in a job.
+4. `DELETE /api/uploads/:id` aborts.
+
+R2 rules that shape this [CF]
+
+- All parts must be the same size except the last, which can be smaller.
+  The server picks the part size: 64 MiB (under the 100 MB body limit).
+  Minimum part size is 5 MB except the last (from the docs' sample code).
+- At most 10,000 parts; 4.995 TiB per multipart object, 5 GiB per part.
+- The app must track `uploadId` and part etags itself (D1 here).
+  `resumeMultipartUpload` does not check that the upload exists, so
+  handle a missing upload as an error.
+- A `ReadableStream` part needs a known length, so require
+  `Content-Length`.
+- Incomplete uploads are aborted by R2 after 7 days by default; our
+  lifecycle rule makes it 1 day, and the sweeper marks the D1 row expired.
+- Part uploads pass through the Worker, so they count as Worker requests
+  and bandwidth. That is the price of avoiding presigned URLs; revisit with
+  presigned part URLs if it matters (pricing milestone).
+
+Downloads [VOID]
+
+- A route streams the output from `OUTPUTS.get()` with `nosniff` and
+  `Content-Disposition: attachment`, so auth and quotas apply. Range
+  requests let clients resume big downloads.
+
+## 8. Job lifecycle
+
+Queue plus consumer, with the consumer driving the sandbox.
+
+1. Submit: validate (including that the upload is `complete`), write job
+   row `queued`, send `queues.jobs.send({ jobId })`.
+2. Consumer (`queues/jobs.ts`, `maxBatchSize = 1`): claim with a
+   conditional `UPDATE ... WHERE id = ? AND status = 'queued'`. No row
+   changed means a duplicate delivery: ack and stop.
+3. Move inputs in, run the steps, move outputs out (section 5.4).
+4. Record `succeeded` or `failed` with step results and warnings.
+5. `sandbox.destroy()` in `finally`.
+
+Job time limit
+
+- A queue consumer may run for 15 minutes of wall-clock time. [CF] Each job
+  gets a 13-minute `AbortSignal` budget, leaving time to record the result.
+- The `quality` mapping keeps `high` below basisu's very slow levels.
+- Jobs that clearly cannot fit are rejected at submit (pixel count times
+  format cost); others fail with a clear timeout error. Workflows stay
+  parked.
+
+Queue facts [CF][VOID]
+
+- Up to 250 concurrent consumer invocations; up to 100 retries; messages up
+  to 128 KB (we send only IDs).
+- Void sets no dead-letter queue, so D1 is the source of truth. A cron marks
+  jobs stuck in `running` as `failed` and destroys their sandbox.
+- Job statuses `queued`, `running`, `succeeded`, `failed`, `expired`;
+  upload statuses `open`, `complete`, `aborted`, `expired`. All changed by
+  conditional `UPDATE`.
+
+## 9. Product concerns
+
+- Auth
+  - MCP: OAuth through Better Auth (`mcp()` plus `jwt()`), open dynamic
+    client registration, discovery through `routes/.well-known/[...path].ts`,
+    `global_fetch_strictly_public`. [STACK]
+  - HTTP API keys: `@better-auth/api-key` (new dependency, ask first).
+    Hashed keys, per-key rate limits, expiry, metadata, prefix. Our
+    middleware reads `x-api-key` and calls
+    `auth.api.verifyApiKey({ body: { key } })`. [OK] [?] Confirm a plugin
+    version that matches the Better Auth version Void bundles (1.7.12).
+  - Rate limits: `rateLimit: { storage: "database" }`. [VOID]
+- Uploads and jobs belong to the key or user that created them; every
+  route checks ownership.
+- Concurrency caps per key through D1. Usage quotas wait for the pricing
+  milestone, but we record sandbox seconds per job from day one.
+- Outputs served as attachments with `nosniff`. [VOID]
+
+## 10. Milestones
+
+- M0 (foundation spike)
+  1. Void app skeleton, one route, one D1 table, both buckets, deployed on
+     Workers Paid.
+  2. Image with ctt, basisu and libvips, built locally. From a dev route:
+     PNG to BC7 DDS and ASTC KTX2; EXR to BC6H (ctt) and ASTC HDR 6x6
+     (basisu); a cross cubemap through ctt into basisu; an animated WebP to
+     a texture array. Record timings for each `quality` level.
+  3. Deployed, driven from a queue consumer. Test R2 mounting (5.4 option
+     A), a file over 100 MiB, `/proc/cpuinfo`, cold start time.
+- M1 (it works) 4. Multipart uploads (7.1) and downloads. 5. Routing function, argument builder and validation for every route. 6. Job lifecycle: state machine, time budget, sweeper cron, retries. 7. HTTP API, then MCP route over the same services.
+- M2 (it is safe to open) 8. API keys, ownership checks, concurrency caps, lifecycle rules. 9. Basis Universal outputs, Crunch and LZMA, only if users ask.
+- M3 (pricing): see section 12.
+
+## 11. Gaps and open questions
+
+Decided this round: R2 multipart uploads through the Worker, two buckets,
+default container DDS, default animated output a texture array, HEIC out
+for now (`docs/TODO.md`), HDR outputs from SDR sources rejected, pricing
+moved to M3.
+
+Open decisions
+
+- [?] Several outputs per job.
+- [?] Frame cap for animated inputs.
+- [?] Retention periods for the two buckets.
+
+To test in M0
+
+- [?] R2 mount in the sandbox through Void (5.4 option A). If not, does
+  `sandbox.files.writeFile` hit the 100 MiB cap, and do chunked writes
+  work?
+- [?] Does basisu accept a cubemap DDS from ctt as cubemap input?
+- [?] SSE 4.1 and AVX2 on Cloudflare container hosts (undocumented).
+- [?] Cold start time for the three-tool image.
+- [?] Timings behind the `quality` mapping table.
+- [?] Which loaders `VIPS_BLOCK_UNTRUSTED` blocks in 8.16 (`vips -l`), and
+  that the loaders we need are not among them.
+- [?] Cubemap face orientation inside ctt's cross and strip slicing.
+- [?] basisu HDR mipmap filtering (not documented).
+- [?] Edge padding inside ctt's encoder kernels.
+
+Format and quality
+
+- [?] Which ETC variants and ASTC block sizes the `usage` presets pick.
+- [?] BC6H signed vs unsigned: `bc6hsf` uses the AMD encoder only.
+
+Tooling
+
+- [?] Crunch: ETC support in the Unity fork, build, license, maintenance.
+- [?] LZMA: level, and which loaders expect it.
+- [?] Maturity: ctt is young (one main author), and Intel's ISPC Texture
+  Compressor is archived. Pin versions and keep a golden test corpus.
+
+Licenses (compatible with AGPL-3.0 unless noted)
+
+| Component                                   | License                                    |
+| ------------------------------------------- | ------------------------------------------ |
+| ctt, ctt-cli                                | MIT or Apache-2.0 or Zlib                  |
+| image crate                                 | MIT or Apache-2.0                          |
+| bc7enc_rdo                                  | MIT or Unlicense (bc7e.ispc Apache-2.0)    |
+| Intel ISPC Texture Compressor               | MIT (archived)                             |
+| etcpak                                      | BSD-3-Clause                               |
+| AMD Compressonator                          | MIT                                        |
+| ARM astcenc                                 | Apache-2.0                                 |
+| basisu, Wuffs                               | Apache-2.0                                 |
+| TinyEXR                                     | BSD-3-Clause                               |
+| libvips                                     | LGPL-2.1-or-later                          |
+| libheif                                     | LGPL (version not checked)                 |
+| dav1d                                       | BSD-2-Clause                               |
+| libjxl, libwebp                             | BSD-3-Clause plus patent grant             |
+| cgif                                        | MIT                                        |
+| liblzma / xz                                | 0BSD (helper scripts GPL-2.0+, unused)     |
+| Cloudflare sandbox SDK                      | Apache-2.0                                 |
+| x265 (libheif plugin)                       | GPL; excluded by `--no-install-recommends` |
+| poppler, ImageMagick and other libvips deps | not checked                                |
+| crunch, @better-auth/api-key, s3fs, fuse3   | not checked                                |
+
+Quality and operations
+
+- [?] Output verification: unit tests for validation, state transitions and
+  routing; smoke scripts for real conversions; a golden corpus and a
+  comparison method are still open.
+- [?] Logging: each step's exit code, warnings and trimmed stderr in D1,
+  the full log in the outputs bucket under `jobs/<jobId>/log.txt`.
+
+## 12. Pricing (milestone M3, after it works)
+
+TODO. Not designed yet; tracked in `docs/TODO.md`. Facts gathered so far:
+
+Cloudflare cost inputs [CF]
+
+- Workers Paid: $5/month base.
+- Containers, billed per 10 ms while running: memory $0.0000025 per
+  GiB-second, CPU $0.000020 per active vCPU-second, disk $0.00000007 per
+  GB-second. Included each month: 25 GiB-hours memory, 375 vCPU-minutes,
+  200 GB-hours disk.
+- Egress from containers: $0.025/GB in North America and Europe after 1 TB.
+- Worked example: `standard-4` with all 4 vCPUs busy costs about $0.0067 per
+  minute ($0.40 per hour). The included amounts cover roughly 90 minutes of
+  busy `standard-4` time a month.
+- Not yet costed: R2 storage and operations, Worker requests for upload
+  parts and downloads, D1, Queues.
+
+Questions for M3
+
+- [?] Pricing model (per job, per sandbox second, per output megapixel,
+  monthly plans).
+- [?] Quotas per plan, built on the sandbox seconds we already record.
+- [?] Retention per plan.
+- [?] Presigned part URLs to cut Worker traffic, if upload volume makes it
+  worth the extra dependency.
+- [?] Splitting SDR and HDR images onto smaller instance types (section 4).
