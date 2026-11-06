@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "source": {
+    "r2_buckets": [
+      {
+        "binding": "UPLOADS",
+        "bucket_name": "paparazzi-uploads"
+      },
+      {
+        "binding": "OUTPUTS",
+        "bucket_name": "paparazzi-outputs"
+      }
+    ]
+  },
+  "resolved": {
+    "r2_buckets": [
+      {
+        "binding": "UPLOADS",
+        "bucket_name": "paparazzi-uploads"
+      },
+      {
+        "binding": "OUTPUTS",
+        "bucket_name": "paparazzi-outputs"
+      }
+    ],
+    "account_id": "2410c4a296b515d5b4d9084926ecc4f2",
+    "compatibility_date": "2026-02-24",
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "paparazzi-db",
+        "database_id": "ed0be11f-a42f-4b2a-b020-0c03d02fce07",
+        "migrations_dir": "./db/migrations"
+      }
+    ],
+    "name": "paparazzi"
+  },
+  "text": "{\n  \"r2_buckets\": [\n    {\n      \"binding\": \"UPLOADS\",\n      \"bucket_name\": \"paparazzi-uploads\"\n    },\n    {\n      \"binding\": \"OUTPUTS\",\n      \"bucket_name\": \"paparazzi-outputs\"\n    }\n  ],\n  \"account_id\": \"2410c4a296b515d5b4d9084926ecc4f2\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"paparazzi-db\",\n      \"database_id\": \"ed0be11f-a42f-4b2a-b020-0c03d02fce07\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ],\n  \"name\": \"paparazzi\"\n}\n"
+}

@@ -9,8 +9,17 @@ npx wrangler r2 bucket lifecycle set paparazzi-outputs --file infra/r2/paparazzi
 npx wrangler r2 bucket lifecycle list paparazzi-uploads
 ```
 
-The files use the body of Cloudflare's put-lifecycle API. VERIFY in M0: the field
-names and the `maxAge` unit (seconds is assumed here) against
-https://developers.cloudflare.com/r2/buckets/object-lifecycles/ before applying.
-Periods are proposals: uploads 2 days, incomplete multipart uploads 1 day, outputs
-7 days.
+Void does not create the buckets either (see `docs/ISSUES.md`), so create them first:
+
+```sh
+npx wrangler r2 bucket create paparazzi-uploads
+npx wrangler r2 bucket create paparazzi-outputs
+```
+
+If your login can see more than one Cloudflare account, set `CLOUDFLARE_ACCOUNT_ID` to
+the `account_id` in `void.lock.json` first, or wrangler stops and asks which one to use.
+
+The files use the body of Cloudflare's put-lifecycle API, as the object lifecycles page
+says (https://developers.cloudflare.com/r2/buckets/object-lifecycles/). `maxAge` is in
+seconds: verified on 2026-11-06, when `lifecycle list` read the rules back as 2 days,
+1 day and 7 days. Those periods are still proposals.
