@@ -15,6 +15,13 @@ export default defineConfig({
   },
 
   cloudflare: {
+    // How the Worker is reached, pinned to the live values (2026-11-06). Void refuses to
+    // deploy over routes or visibility it has no record of (docs/DECISIONS.md), so these
+    // must match Cloudflare. Change them here, never in the dashboard.
+    workers_dev: true,
+    preview_urls: true,
+    routes: [],
+
     // Two buckets so each has its own lifecycle rules (docs/SPEC.md 6.1).
     // Code wraps them with createStorage(env.UPLOADS) and createStorage(env.OUTPUTS).
     // VERIFY in M0: whether `void deploy` creates custom buckets or they must exist first.

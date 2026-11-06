@@ -122,3 +122,14 @@ One short entry per non-obvious choice. Newest at the bottom.
   in ctt's cross and strip slicing, basisu HDR mipmap filtering, ctt edge padding) moved
   to M1. They are quality questions for the routing table, not foundation checks, and no
   M0 checklist item covered them.
+- 2026-11-06: `workers_dev`, `preview_urls` and `routes` are set in `void.config.ts`, pinned
+  to the live values (true, true, none). A deploy after setting secrets stopped with
+  "dashboard-managed routes or visibility that Void cannot safely republish", although
+  nothing was changed in the dashboard. Void's Cloudflare guide says to declare these
+  fields; that changes nothing about how the Worker is reached. Cause not confirmed: the
+  two earlier deploys passed, and the secrets were set in between.
+- 2026-11-06: M0 closed. basisu runs about 3.5 times slower on a Cloudflare `standard-4`
+  sandbox than on the local desktop (`high` UASTC HDR 4x4 on a 2k EXR: 20.8 s against
+  about 6 s), so local timings in SPEC 3.4 understate production. The M1 time budget and
+  quality presets should use Cloudflare timings, measured with the probe route or a
+  queued job.
