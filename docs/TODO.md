@@ -24,3 +24,6 @@ items need a person (accounts, money, legal, decisions).
   section 12. Not started until the service works end to end.
 - **[Agent] UUID v7 for job and upload IDs (M1).** M0 uses `crypto.randomUUID()`.
   Propose a package (ask first) or a small local implementation.
+- **[Agent] Revisit JPEG XL through libvips.** JXL currently uses `djxl` because
+  `VIPS_BLOCK_UNTRUSTED` blocks libvips's JXL loader (DECISIONS 2026-11-05). Check on
+  each libvips upgrade whether the loader is trusted; if so, drop `libjxl-tools`.

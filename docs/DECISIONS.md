@@ -46,3 +46,10 @@ One short entry per non-obvious choice. Newest at the bottom.
   requires it and Void's docs do not say whether Void adds it. Recheck in M0.
 - 2026-11-05: No Svelte, Better Auth or MCP packages yet. M0 needs none of them; they
   are added in the milestone that uses them.
+- 2026-11-05: JPEG XL is decoded with `djxl` (Debian `libjxl-tools`, BSD-3-Clause), not
+  libvips. `VIPS_BLOCK_UNTRUSTED` blocks libvips's JXL loader, and the vips CLI cannot
+  unblock one loader; turning the block off would also open PDF, SVG and ImageMagick.
+  Revisit: move JXL back to libvips if a later libvips marks the loader trusted, or if
+  we start calling libvips through an API that can unblock single operations.
+- 2026-11-05: Dockerfile FROM lines carry no `--platform` flag (Docker warns about
+  constant values). Cloudflare runs linux/amd64; build on amd64 or pass `--platform`.

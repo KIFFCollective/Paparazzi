@@ -57,7 +57,8 @@ a routing table in code (section 3.3), not a choice of container.
 | ------- | ----------------------------------------------------------------------- | -------------------------------- |
 | ctt     | SDR textures, every BC format incl. BC6H, ETC/EAC, ASTC LDR, DDS + KTX2 | `0.6.1` [CTT]                    |
 | basisu  | HDR into ASTC (4x4 and 6x6), Basis Universal KTX2 outputs               | `2.50.0`, pinned commit [BASISU] |
-| libvips | Animated GIF/WebP, AVIF, JPEG XL; slicing and flipping                  | Debian trixie `8.16.1` [OK]      |
+| libvips | Animated GIF/WebP, AVIF; slicing and flipping                           | Debian trixie `8.16.1` [OK]      |
+| djxl    | JPEG XL decoding (libvips's JXL loader is blocked, see 2.3)             | Debian trixie `libjxl-tools`     |
 
 Opt-in extras, used only if a user asks: crunch (.crn) and xz (LZMA).
 
@@ -146,7 +147,13 @@ Dropped: sharp, bmp-js, bcn-encdec-wasm, a pure npm approach.
   [OK]
 - No EXR saver. Radiance `.hdr` save exists. [OK]
 - Safety: `VIPS_BLOCK_UNTRUSTED=1` blocks loaders marked untrusted
-  (`vips -l` lists them). [OK]
+  (`vips -l` lists them). [OK] Checked in our image (2026-11-05): GIF,
+  WebP and HEIF/AVIF stay open. Blocked: JPEG XL, PDF, SVG, ImageMagick,
+  JPEG 2000, OpenEXR, Radiance, FITS, MAT, PPM, CSV, raw. The vips CLI
+  cannot unblock a single loader, so JPEG XL goes through `djxl` instead
+  (decision in `docs/DECISIONS.md`; revisit if libvips marks its JXL
+  loader trusted). EXR and Radiance are read by ctt and basisu, so their
+  block does not matter. The Radiance saver is not blocked.
 - Debian's package pulls in many libraries (poppler, ImageMagick and
   more). Install with `--no-install-recommends`, which also keeps out the
   GPL x265 plugin. Build a minimal libvips only if image size hurts.
@@ -158,7 +165,7 @@ Dropped: sharp, bmp-js, bcn-encdec-wasm, a pure npm approach.
 
 - SDR stills: PNG, JPG, TIFF, BMP, TGA, static GIF, static WebP
 - Animated GIF and WebP
-- AVIF, JPEG XL (through libvips)
+- AVIF (through libvips), JPEG XL (through djxl)
 - HDR: EXR, Radiance HDR
 - Existing DDS and KTX2 files (ctt re-encodes them)
 - Cubemaps: 4x3 or 3x4 cross, 6x1 strip, equirectangular panorama, or six
@@ -200,7 +207,8 @@ Container rules
 | SDR still                    | Basis Universal LDR        | basisu                                      |
 | SDR still                    | BC6H, ASTC HDR, UASTC HDR  | rejected (section 3.4)                      |
 | Animated GIF or WebP         | any SDR format             | libvips (frames to PNG), then ctt           |
-| AVIF, JPEG XL                | any SDR format             | libvips (to PNG), then ctt                  |
+| AVIF                         | any SDR format             | libvips (to PNG), then ctt                  |
+| JPEG XL                      | any SDR format             | djxl (to PNG), then ctt                     |
 | EXR or HDR                   | BC6H (DDS or KTX2)         | ctt                                         |
 | EXR or HDR                   | ASTC HDR 4x4 or 6x6        | basisu                                      |
 | EXR or HDR                   | UASTC HDR 6x6 intermediate | basisu                                      |
@@ -293,7 +301,7 @@ Options per sandbox [VOID]
   - C++17 + CMake: basisu at a pinned commit, without `-DBASISU_SSE` until
     M0 confirms SSE 4.1 on Cloudflare hosts (undocumented). [CF]
   - Runtime `FROM node:26.12.1-trixie-slim`:
-    `apt-get install --no-install-recommends libvips-tools xz-utils`, the
+    `apt-get install --no-install-recommends libvips-tools libjxl-tools xz-utils`, the
     two binaries, the Sandbox helper, `ENV VIPS_BLOCK_UNTRUSTED=1`.
 - Sandbox helper, matching Void 1.4.0: [VOID]
   ```dockerfile
@@ -569,8 +577,6 @@ To test in M0
 - [?] SSE 4.1 and AVX2 on Cloudflare container hosts (undocumented).
 - [?] Cold start time for the three-tool image.
 - [?] Timings behind the `quality` mapping table.
-- [?] Which loaders `VIPS_BLOCK_UNTRUSTED` blocks in 8.16 (`vips -l`), and
-  that the loaders we need are not among them.
 - [?] Cubemap face orientation inside ctt's cross and strip slicing.
 - [?] basisu HDR mipmap filtering (not documented).
 - [?] Edge padding inside ctt's encoder kernels.

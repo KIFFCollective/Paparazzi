@@ -1,13 +1,16 @@
 # The converter image: ctt, basisu and libvips in one Void Sandbox.
 # See docs/SPEC.md sections 2 (tools), 4 (why one image) and 5.2 (this file).
 # Void builds this with Docker on `vp dev` and `void deploy`.
+# Cloudflare Containers run linux/amd64 only. The FROM lines carry no --platform flag
+# (Docker warns about constant values), so build on an amd64 host, or pass
+# `--platform linux/amd64` to `docker build` elsewhere.
 
 # ---------------------------------------------------------------------------
 # Stage 1: ctt, the SDR encoder. Needs Rust 1.90+ and a C++ compiler.
 # The Intel ISPC kernels ship prebuilt for linux-x86_64, so ISPC is not needed.
 # Built on Debian trixie so its glibc matches the runtime stage.
 # ---------------------------------------------------------------------------
-FROM --platform=linux/amd64 rust:1.90-trixie AS ctt
+FROM rust:1.90-trixie AS ctt
 ARG CTT_VERSION=0.6.1
 RUN cargo install ctt-cli@${CTT_VERSION} --locked --root /opt/ctt
 
@@ -16,7 +19,7 @@ RUN cargo install ctt-cli@${CTT_VERSION} --locked --root /opt/ctt
 # Pinned to a master commit because the flags in docs/SPEC.md 2.2 come from
 # master's help text (tool version 2.50.0), which is newer than the v2_50 tag.
 # ---------------------------------------------------------------------------
-FROM --platform=linux/amd64 debian:trixie-slim AS basisu
+FROM debian:trixie-slim AS basisu
 ARG BASISU_COMMIT=073eb6a0a34a23d77e75e54f41dcd9653a52da83
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates git cmake g++ make \
@@ -34,14 +37,16 @@ RUN install -D "$(find /build /src/bin -type f -name basisu -perm -u+x 2>/dev/nu
 # Stage 3: runtime. Void's default sandbox base image, so the Sandbox helper
 # and Node match what Void expects.
 # ---------------------------------------------------------------------------
-FROM --platform=linux/amd64 node:26.12.1-trixie-slim
+FROM node:26.12.1-trixie-slim
 
-# libvips for animated GIF/WebP, AVIF and JPEG XL; xz for the opt-in LZMA wrapper.
+# libvips for animated GIF/WebP and AVIF; djxl (libjxl-tools) for JPEG XL, because
+# VIPS_BLOCK_UNTRUSTED below blocks libvips's own JXL loader (docs/DECISIONS.md);
+# xz for the opt-in LZMA wrapper.
 # --no-install-recommends keeps the image small and keeps out libheif's GPL x265 plugin.
 # fuse3 and s3fs are only for the M0 test of mounting R2 in the sandbox
 # (docs/SPEC.md 5.4 option A). Remove them if that option is dropped.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libvips-tools xz-utils fuse3 s3fs \
+ && apt-get install -y --no-install-recommends libvips-tools libjxl-tools xz-utils fuse3 s3fs \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ctt /opt/ctt/bin/ctt /usr/local/bin/ctt
@@ -55,7 +60,7 @@ COPY --from=docker.io/cloudflare/sandbox:1.0.2 /usr/local/bin/sandbox-shim /usr/
 ENV VIPS_BLOCK_UNTRUSTED=1
 
 # Fail the build early if a tool is missing or cannot start.
-RUN ctt --version && vips --version && test -x /usr/local/bin/basisu
+RUN ctt --version && vips --version && djxl --version && test -x /usr/local/bin/basisu
 
 WORKDIR /workspace
 # The sandbox must not run a server; Void drives it through the helper.
