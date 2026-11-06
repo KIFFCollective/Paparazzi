@@ -62,6 +62,12 @@ R2
 - CORS: https://developers.cloudflare.com/r2/buckets/cors/
 - Dead-letter queues: https://developers.cloudflare.com/queues/configuration/dead-letter-queues/
 
+## Windows and WSL (read 2026-11-06)
+
+- Containers local development: https://developers.cloudflare.com/containers/guides/local-dev/
+- workers-sdk PR #14566, native Windows container dev (closed unmerged): https://github.com/cloudflare/workers-sdk/pull/14566
+- workerd PR #6859, Windows container networking (unmerged): https://github.com/cloudflare/workerd/pull/6859
+
 ## ctt (SDR encoder)
 
 Release v0.6.1, 2026-10-28 (read 2026-11-05).

@@ -82,3 +82,10 @@ One short entry per non-obvious choice. Newest at the bottom.
   works without our flag.
 - 2026-11-06: The full M0 chain runs locally through `getSandbox()`: dev route (sync and
   queue modes), queue consumer, both buckets, D1. All 11 presets pass.
+- 2026-11-06: Researched better Windows/WSL options. Native Windows container dev is not
+  coming soon (workers-sdk PR #14566 closed unmerged 2026-10-29; workerd PR #6859
+  unmerged). Kept WSL for `vp dev` only and added `--watch` to `scripts/wsl-run.sh`: a
+  2-second polling rsync (WSL gets no change events for files Windows writes), with
+  nanosecond timestamp comparison so quick same-size edits are not missed. Edits reach
+  the running dev server in 1 to 2 seconds. Mutagen (two-way sync) considered and left
+  for later; it adds a tool on both sides for little gain while only `vp dev` runs in WSL.

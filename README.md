@@ -25,17 +25,24 @@ npm test           # unit tests
 
 ### On Windows
 
-Void runs the sandbox locally only in WSL. Install Ubuntu in WSL with Node 24.21+
-(nvm works), `build-essential` and `rsync`, and turn on Docker Desktop's WSL
-integration for it. Then run commands through the sync helper, which keeps a
-WSL-native copy in `~/paparazzi`:
+Void runs the sandbox locally only in WSL (native Windows support is not in wrangler
+yet). Install Ubuntu in WSL with Node 24.21+ (nvm works), `build-essential` and
+`rsync`, and turn on Docker Desktop's WSL integration for it.
+
+Only the dev server runs in WSL. Edit, use git, run `npm run check`, `npm test` and
+`void db generate` on Windows as usual. The helper keeps a WSL-native copy in
+`~/paparazzi` with its own Linux `node_modules`; `--watch` re-syncs every 2 seconds, so
+the running dev server picks up edits made on Windows:
 
 ```sh
 MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh 'npm ci'
-MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh 'npx vp dev'
+MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh --watch 'npx vp dev'
+# stop it from another shell:
+wsl.exe -d Ubuntu -e pkill -f 'wsl-run.sh --watch'
 ```
 
-The dev server is reachable from Windows at http://localhost:5173.
+The dev server is reachable from Windows at http://localhost:5173. Run `npm ci` again
+through the helper after dependencies change.
 
 ## Test the converter
 
