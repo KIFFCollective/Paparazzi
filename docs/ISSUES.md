@@ -37,24 +37,48 @@ stopped before uploading the Worker with:
 Cloudflare R2 bucket paparazzi-uploads is unavailable; refusing automatic provisioning.
 ```
 
-The buckets are declared under `cloudflare.r2_buckets` in `void.config.ts`. The check
-is `createCfResourceVerifier` in `node_modules/void/dist/deploy-*.mjs`. It looks up
-each R2 bucket and fails if one is missing, rather than creating it the way D1 and
-queues are created.
+The buckets are declared under `cloudflare.r2_buckets` in `void.config.ts`.
+
+Why, from the source (2026-11-06):
+
+- The error comes from `assertExistingProvisionableResources` in
+  `packages/void/src/cli/cloudflare-operation-process.ts` (around line 446 on main). It
+  is a guard, not the provisioner: `cf` 1.0.0-beta.5 turns on Wrangler's automatic
+  provisioning for every prebuilt upload, so Void checks that each named R2 bucket
+  already exists and refuses rather than let the upload create it.
+- Void's own provisioning step (`provisionCloudflareResources`, fed by the `desired`
+  set built in the deploy command; read in the installed 1.4.0 build) supports exactly
+  one R2 bucket: the inferred `void/storage` binding (`STORAGE`, or the
+  `inference.bindings` override), named `<worker>-storage`. `desired.r2` is a single
+  object, not a list.
+- Entries in `cloudflare.r2_buckets` are passed through to the Wrangler config but are
+  never added to `desired`, so they are never provisioned. The guard then finds them
+  missing. D1 is different: an authored `cloudflare.d1_databases` name is read into
+  `desired.d1`, which is why our database was created.
+
+So the behaviour is consistent but undocumented: Void creates the one inferred bucket
+and expects every explicitly declared bucket to exist already.
 
 By the time the deploy stopped, the D1 migrations had already run, so a fix-and-retry
 was needed. The workaround is to create the buckets with `wrangler r2 bucket create`
 and deploy again.
 
-Ask: either create declared R2 buckets the way D1 and queues are created, or say in
-`guide/deployment.md` that R2 buckets must exist before the first deploy. It would also
-help to check this before migrations are applied.
+Ask, in order of preference:
+
+1. Provision every `cloudflare.r2_buckets` entry the way an authored
+   `cloudflare.d1_databases` name is provisioned (make `desired.r2` a list).
+2. Otherwise, document it: the Cloudflare integration guide and `config.md` should say
+   that only the inferred `STORAGE` bucket is created and declared buckets must exist
+   first. The error could say so too, e.g. "declared R2 buckets are not created; run
+   `wrangler r2 bucket create <name>`".
+3. Either way, run the existence check before D1 migrations, so a missing bucket does
+   not stop the deploy after the schema has changed.
 
 Duplicate check (2026-11-06, GitHub search of voidzero-dev/void issues and PRs): no
 existing issue. Related: #273 (merged July 2026) says `--provision` creates "the
 inferred D1 / KV / R2 / Queues" resources. Our buckets are declared explicitly under
-`cloudflare.r2_buckets`, not inferred, which may be why they are skipped. Worth asking
-whether that difference is intended.
+`cloudflare.r2_buckets`, not inferred, and the source confirms that is why they are
+skipped (see above).
 
 ## Draft: no way to use the Sandbox SDK's `S3Mount` through `getSandbox()`
 
