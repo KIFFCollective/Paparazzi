@@ -133,3 +133,20 @@ One short entry per non-obvious choice. Newest at the bottom.
   about 6 s), so local timings in SPEC 3.4 understate production. The M1 time budget and
   quality presets should use Cloudflare timings, measured with the probe route or a
   queued job.
+- 2026-11-06: M1 decisions, made before starting. Outputs: the submit API takes
+  `outputs: [...]` but v1 accepts exactly one entry, so batches can come later without
+  breaking clients. Inputs: `inputs: uploadId[]` in the API and the jobs table, exactly
+  one accepted in M1; six faces and multi-file arrays later. Frame cap 256, the array
+  size Vulkan and OpenGL ES 3.0 guarantee everywhere.
+- 2026-11-06: M1 routes are gated by an HS256 JWT verified with `hono/jwt` (Hono is
+  already a dependency), signed with a `JWT_SECRET` Worker secret and minted by a local
+  script. Chosen over a single shared token because `sub` gives each caller an
+  identity, stored as the owner of uploads and jobs from M1, and `exp` makes handed-out
+  tokens expire. Revocation is all-or-nothing (rotate the secret). M2 adds ownership
+  checks and moves verification to Better Auth.
+- 2026-11-06: UUID v7 comes from the `uuid` npm package (exact pin), chosen by the
+  maintainer over a local implementation. `@modelcontextprotocol/server` 2.3.1 is
+  approved, installed only when the MCP route is built (M1b).
+- 2026-11-06: M1 is split into M1a (uploads, downloads, sniffing, routing, validation,
+  HTTP API, JWT gate) and M1b (lifecycle hardening, cost check, streamed outputs, MCP,
+  smoke scripts), because the original list was too large for one session.

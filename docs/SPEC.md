@@ -235,7 +235,8 @@ steps 1 and 2.
 
 Animated inputs: `frames: "array" | "first"`, **default `array`**: a 2D
 texture array with one layer per frame (libvips writes the frames, ctt
-takes them as several inputs). [?] Frame cap.
+takes them as several inputs). Frame cap: 256 frames, the array size
+Vulkan and OpenGL ES 3.0 guarantee on all hardware (decided 2026-11-06).
 
 Orientation: no tool has a flip option. `flipY: true` adds `vips flip` at
 the start of the chain. Default: no flip, top-left origin.
@@ -454,7 +455,9 @@ Settings and conventions [STACK]
 
 - Secrets in `env.ts` plus `void secret put` (R2 S3 access keys only if
   option A in 5.4 is used).
-- Job and upload IDs UUID v7 (ask before adding a package). `Temporal`.
+- Job and upload IDs UUID v7 from the `uuid` package (approved
+  2026-11-06, exact pin). Timestamps from SQLite: `Temporal` is not
+  available in the deployed runtime (section 11).
 - Work-deciding reads use `withSession("first-primary")`.
 - `void project logs` is a live tail only. [VOID]
 - `worker.limits.cpu_ms`: default 30 s, up to 300000 on Workers Paid. [CF]
@@ -606,8 +609,18 @@ moved to M3.
 
 Open decisions
 
-- [?] Several outputs per job.
-- [?] Frame cap for animated inputs.
+- Several outputs per job: decided 2026-11-06. The submit API takes
+  `outputs: [...]`, but v1 accepts exactly one entry; callers submit one
+  job per output against the same upload. Batches can be enabled later
+  without breaking clients.
+- Several inputs per job: decided 2026-11-06. The API and the jobs table
+  take `inputs: uploadId[]`, but M1 accepts exactly one. Six separate
+  faces and multi-file arrays are enabled later.
+- Frame cap for animated inputs: 256 frames (decided 2026-11-06, 3.3).
+- Auth before M2: decided 2026-11-06. M1 routes require an HS256 JWT
+  (`hono/jwt`, signed with a `JWT_SECRET` Worker secret, minted by a local
+  script) with `sub` and `exp`. `sub` is stored as the owner of uploads
+  and jobs. M2 adds ownership checks and moves to Better Auth (9).
 - [?] Retention periods for the two buckets.
 
 To test in M0
