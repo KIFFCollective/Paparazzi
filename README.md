@@ -1,12 +1,14 @@
 # Paparazzi
 
 A texture conversion service for your own Cloudflare account. Send an image, get back
-a GPU-compressed texture (BC1 to BC7, BC6H, ASTC, ETC) as DDS or KTX2. Works over an
-HTTP API and as an MCP server for AI clients. Free software under AGPL-3.0-or-later.
+a GPU-compressed texture (BC1 to BC7, BC6H, ASTC, ETC, ASTC HDR) as DDS or KTX2. Works
+over an HTTP API and as an MCP server for AI clients. Free software under
+AGPL-3.0-or-later.
 
-**Status:** M0 (the Test shot) in progress. Every conversion chain works locally; the
-Cloudflare deploy is next.
-See `docs/SPEC.md` for the design and `docs/roadmap/v1.md` for the plan.
+**Status:** M1 done (it works end to end, deployed). M2 (safe to open: API keys,
+ownership checks) is next. Until then every route but health and formats needs a JWT
+signed with your `JWT_SECRET`, so keep it to yourself. See `docs/SPEC.md` for the
+design and `docs/roadmap/v1.md` for the plan.
 
 ## Requirements
 
@@ -23,37 +25,53 @@ npm run check      # format, lint, and type checks (Vite+)
 npm test           # unit tests
 ```
 
+Put `JWT_SECRET` (at least 32 random bytes) in `.env`; make a token with
+`node --env-file=.env scripts/mint-token.ts <caller> [days]`.
+
 ### On Windows
 
-Void runs the sandbox locally only in WSL (native Windows support is not in wrangler
-yet). Install Ubuntu in WSL with Node 24.21+ (nvm works), `build-essential` and
-`rsync`, and turn on Docker Desktop's WSL integration for it.
-
-Only the dev server runs in WSL. Edit, use git, run `npm run check`, `npm test` and
-`void db generate` on Windows as usual. The helper keeps a WSL-native copy in
-`~/paparazzi` with its own Linux `node_modules`; `--watch` re-syncs every 2 seconds, so
-the running dev server picks up edits made on Windows:
+Void runs the sandbox locally only in WSL. Install Ubuntu in WSL with Node 24.21+ (nvm
+works), `build-essential` and `rsync`, and turn on Docker Desktop's WSL integration.
+Only the dev server runs there; edit, use git, check and test on Windows. The helper
+keeps a WSL-native copy in `~/paparazzi` and `--watch` re-syncs it every 2 seconds:
 
 ```sh
 MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh 'npm ci'
-MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh --watch 'npx vp dev'
-# stop it from another shell:
-wsl.exe -d Ubuntu -e pkill -f 'wsl-run.sh --watch'
+MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh --watch 'npx vp dev --host 0.0.0.0'
+wsl.exe -d Ubuntu -e pkill -f 'wsl-run.sh --watch'   # stop it
 ```
 
-The dev server is reachable from Windows at http://localhost:5173. Run `npm ci` again
-through the helper after dependencies change.
+If `localhost:5173` does not answer from Windows, use the WSL address
+(`wsl.exe -d Ubuntu -e hostname -I`).
 
-## Test the converter
+## Deploy
 
 ```sh
-node scripts/fetch-fixtures.ts            # CC0 test images into test/fixtures/
-node scripts/smoke-image.ts               # tool chains in the image, plain Docker
-node scripts/smoke-convert.ts             # the same through the running app's sandbox
+npx wrangler r2 bucket create paparazzi-uploads    # Void does not create buckets
+npx wrangler r2 bucket create paparazzi-outputs
+npx void secret put JWT_SECRET
+npx void deploy                                    # retry once if the image push fails
 ```
+
+Then apply the R2 lifecycle rules (`infra/r2/README.md`). Retention periods live in
+`server/services/retention.ts`.
+
+## Test it
+
+```sh
+node scripts/fetch-fixtures.ts                            # test images into test/fixtures/
+node scripts/smoke-image.ts                               # tool chains, plain Docker
+node --env-file=.env scripts/smoke-convert.ts <base-url>  # every lane through the API
+node --env-file=.env scripts/smoke-mcp.ts <base-url>      # one job through MCP
+```
+
+`scripts/bench-production.ts` times conversions on a deployment for the cost table.
 
 ## How it works
 
-Uploads land in an R2 bucket. A queue consumer starts a Cloudflare Sandbox (a
-container) holding three tools: ctt for most textures, basisu for HDR, and libvips for
-animated and newer image formats. The result goes to a second R2 bucket.
+The client uploads an image in parts through the Worker into R2 and submits a job. A
+queue consumer starts a Cloudflare Sandbox (a container, no network) holding ctt for
+most textures, basisu for HDR, and libvips for animated and newer image formats. The
+job reads the image's size, refuses work that cannot finish in time, converts, and
+streams the result to a second R2 bucket. A cron fails stuck jobs and marks old files
+expired. The HTTP routes and MCP tools are listed in `docs/SPEC.md` section 7.

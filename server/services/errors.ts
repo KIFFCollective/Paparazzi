@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
 // One error shape for HTTP and MCP (docs/SPEC.md 7, DECISIONS 2026-11-06). Services throw
-// ApiError; routes turn it into JSON with server/http.ts, and the MCP tools (M1b) return
+// ApiError; routes turn it into JSON with server/http.ts, and the MCP tools (mcp.ts) return
 // the same object. Each issue names the field, says what is wrong and, where there is a
 // fixed set of answers, lists them, so an agent can correct its request.
 

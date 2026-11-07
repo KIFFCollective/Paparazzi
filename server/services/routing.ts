@@ -199,7 +199,7 @@ function cttStep(files: string[], output: ResolvedOutput): Step {
   return { tool: "ctt", args };
 }
 
-// Quality mapping from docs/SPEC.md 3.4 (to be retuned with Cloudflare timings, M1b).
+// Quality mapping from docs/SPEC.md 3.4, kept after the Cloudflare timings (M1b).
 const BASISU_UASTC_LEVEL: Record<Quality, string> = { fast: "0", normal: "1", high: "3" };
 const BASISU_6X6_LEVEL: Record<Quality, string> = { fast: "0", normal: "2", high: "5" };
 const BASISU_MIP_FILTER: Record<MipFilter, string> = {

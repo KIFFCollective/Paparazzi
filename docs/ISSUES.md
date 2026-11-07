@@ -21,7 +21,12 @@ None filed yet. Drafts are below; the rest are candidates:
   sidecar container running until the dev server stops, even after `sandbox.destroy()`.
   Local only; stopping the dev server removes them.
 - better-sqlite3 13.0.3 (pulled in by Void's database tooling) has no prebuilt binary for
-  Node 26 on Linux, so `npm ci` needs `make` and a C++ compiler there.
+  Node 26 on Linux, so `npm ci` needs `make` and a C++ compiler there. With npm 11.20+
+  it also needs an `allowScripts` entry (added 2026-11-07, DECISIONS).
+- Void: `void deploy` sometimes fails with "Cloudflare Container image push failed" and no
+  further detail, in the console or the JSONL log; a retry worked each time (two of three
+  deploys on 2026-11-07). Worth a draft if it keeps happening: at least the log should
+  carry the registry's error.
 
 ## Draft: `void deploy` refuses to create R2 buckets, and the docs do not say so
 

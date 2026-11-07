@@ -694,7 +694,7 @@ Queue facts [CF][VOID]
 
 ## 10. Milestones
 
-- M0 (foundation spike)
+- M0 (foundation spike), done 2026-11-06
   1. Void app skeleton, one route, one D1 table, both buckets, deployed on
      Workers Paid.
   2. Image with ctt, basisu and libvips, built locally. From a dev route:
@@ -703,13 +703,16 @@ Queue facts [CF][VOID]
      a texture array. Record timings for each `quality` level.
   3. Deployed, driven from a queue consumer. Test R2 mounting (5.4 option
      A), a file over 100 MiB, `/proc/cpuinfo`, cold start time.
-- M1 (it works), split into M1a and M1b (`docs/roadmap/v1.md`)
+- M1 (it works), split into M1a and M1b (`docs/roadmap/v1.md`), done and
+  deployed 2026-11-07
   - M1a: multipart uploads (7.1) and downloads; sniffing, routing function,
     argument builder and validation for every route; HTTP API.
   - M1b: job lifecycle (state machine, time budget, sweeper cron,
-    retries); MCP route over the same services.
+    retries, expiry), cost check, streamed outputs; MCP route over the
+    same services.
 - M2 (it is safe to open)
-  - API keys, ownership checks, concurrency caps.
+  - API keys, ownership checks, concurrency caps, sandbox seconds per job.
+  - Golden test corpus; the quality questions in section 11.
   - Basis Universal outputs, Crunch and LZMA, only if users ask.
 - M3 (pricing): see section 12.
 
