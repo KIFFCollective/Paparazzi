@@ -28,6 +28,10 @@
     "vite-plus": "1.4.0",
     "void": "1.4.0"
   },
+  "overrides": {
+    "@cloudflare/sandbox": "1.0.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0"
+  },
   "allowScripts": {
     "better-sqlite3@13.0.3": true,
     "workerd@1.20261012.1": true,
@@ -35,9 +39,5 @@
     "esbuild@0.28.2": true,
     "esbuild@0.25.12": true,
     "esbuild@0.18.20": true
-  },
-  "overrides": {
-    "@cloudflare/sandbox": "1.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0"
   }
 }
