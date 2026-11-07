@@ -31,9 +31,6 @@ items need a person (accounts, money, legal, decisions).
 - **[Operator] Pricing (milestone M3).** Design the pricing model, plans,
   quotas and retention per plan. Starting facts are in `docs/SPEC.md`
   section 12. Not started until the service works end to end.
-- **[Operator] WSL dev setup with npm 11.20:** decide whether to add `allowScripts` for
-  `better-sqlite3`, `workerd` and `esbuild` to `package.json`, or keep building
-  `better-sqlite3` by hand after `npm ci` (DECISIONS 2026-11-07).
 - **[Operator] File the ctt issues** drafted in `docs/ISSUES.md` (TGA detection,
   decoding compressed inputs). When a ctt release fixes them, add TGA and compressed
   DDS/KTX2 back (sniff.ts, SPEC 3.1).

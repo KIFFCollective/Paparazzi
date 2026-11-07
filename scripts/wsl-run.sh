@@ -19,6 +19,8 @@
 #
 # Needs in WSL: Node 24.21+ (nvm is supported), rsync, Docker Desktop's WSL integration,
 # and build-essential (better-sqlite3 has no prebuilt binary for Node 26 on Linux).
+# npm 11.20+ only runs install scripts listed in package.json `allowScripts` (pinned
+# versions); after a dependency upgrade, run `npm install-scripts ls` here and approve.
 #
 # No `set -e`: nvm.sh runs commands that fail internally and would abort the script.
 

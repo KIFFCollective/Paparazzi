@@ -247,3 +247,8 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-11-07: Uncompressed formats measured on production (rgba32float 205 ms per megapixel,
   twice the bc1 figure `cost.ts` had assumed); the group now uses 230. The 4k and 8k bench
   inputs are in `scripts/fetch-fixtures.ts`.
+- 2026-11-07: `allowScripts` added to `package.json` (maintainer's choice) for better-sqlite3,
+  workerd and esbuild, pinned to the installed versions as `npm install-scripts approve`
+  writes them. A clean `npm ci` in WSL (npm 11.20) now builds better-sqlite3 without the
+  manual step. When one of these packages changes version, run `npm install-scripts ls`
+  in WSL and approve the new version. Windows npm 11.12 ignores the field.
