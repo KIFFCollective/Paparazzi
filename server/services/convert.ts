@@ -1,14 +1,17 @@
 import { UsageLimit } from "void/limits";
 import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
+import { checkCost } from "./cost.ts";
 import type { StepResult } from "./jobs.ts";
 import {
   type PlanJob,
   type Step,
   frameProbeStep,
   inputFileName,
+  measureStep,
   outputFileName,
   parseFrameCount,
+  parseImageSize,
   planSteps,
 } from "./routing.ts";
 
@@ -50,13 +53,23 @@ export class StepFailedError extends Error {
   }
 }
 
+/** One sandbox per job, named after it, so the sweeper can find and destroy it. */
+export function sandboxIdFor(jobId: string): string {
+  return `job-${jobId}`;
+}
+
+/** R2's single `put` limit is 5 GiB minus 5 MiB. Outputs above it would need multipart. */
+const MAX_OUTPUT_BYTES = 5 * 1024 * 1024 * 1024 - 5 * 1024 * 1024;
+
 export async function convert(request: ConvertRequest): Promise<ConvertResult> {
   const { jobId, plan, inputKey, uploads, outputs, signal } = request;
   const steps: StepResult[] = [];
-  const sandbox = await getSandbox(`job-${jobId}`, {
+  const sandbox = await getSandbox(sandboxIdFor(jobId), {
     // The Worker moves every byte, so the sandbox needs no network (SPEC 5.1).
     enableInternet: false,
   });
+  // What the job is doing, for the timeout message.
+  let stage = "copying the input into the sandbox";
 
   try {
     // 1. Input: stream the R2 object straight into the sandbox.
@@ -71,50 +84,75 @@ export async function convert(request: ConvertRequest): Promise<ConvertResult> {
     });
     const inMs = Date.now() - inStarted;
 
-    // 2. Probe, when the steps depend on the input (frame count of a GIF or WebP).
+    // 2. Measure: frame count (GIF, WebP) and dimensions decide the plan and its cost.
+    stage = "reading the input's size";
     const probe = frameProbeStep(plan);
     let frameCount: number | undefined;
     if (probe) {
-      const stdout = await runStep(sandbox, probe, steps, signal);
-      frameCount = parseFrameCount(stdout);
+      frameCount = parseFrameCount(await runStep(sandbox, probe, steps, signal));
     }
+    const measured = parseImageSize(
+      await runStep(sandbox, measureStep(plan.source.kind), steps, signal),
+    );
+    const size = { ...measured, layers: layersToEncode(plan, measured.layers, frameCount) };
+    const cost = checkCost(plan.output, size);
+    if (!cost.ok) return { ok: false, error: cost.message, steps };
 
     // 3. The conversion steps, in order. Any non-zero exit stops the job.
     for (const step of planSteps(plan, { frameCount })) {
+      stage = `running ${step.tool}`;
       await runStep(sandbox, step, steps, signal);
     }
 
-    // 4. Output: read the file back and store it.
-    // The output is buffered in Worker memory, because R2 `put` needs a known length.
-    // Outputs near the 128 MB isolate limit would fail here; streaming them is an M1b
-    // item (SPEC 5.4, roadmap).
+    // 4. Output: stream the file from the sandbox into R2. R2 needs to know the length
+    // of a stream up front, so read the size first and pass the bytes through a
+    // FixedLengthStream, which also fails the copy if the byte count comes out different.
+    stage = "copying the result out of the sandbox";
     const outStarted = Date.now();
     const outputName = outputFileName(plan.output);
+    const outputBytes = Number(
+      (await sandbox.files.stat(outputName, { cwd: WORKDIR, signal })).size,
+    );
+    if (outputBytes > MAX_OUTPUT_BYTES) {
+      return {
+        ok: false,
+        error: `The result is ${outputBytes} bytes, over the 5 GiB limit.`,
+        steps,
+      };
+    }
     const file = await sandbox.files.readFile(outputName, { cwd: WORKDIR, signal });
-    const bytes = await file.arrayBuffer();
+    if (!file.body) throw new Error("The sandbox returned the result without a body.");
     const outputKey = `jobs/${jobId}/${outputName}`;
-    await outputs.put(outputKey, bytes, {
+    await outputs.put(outputKey, file.body.pipeThrough(new FixedLengthStream(outputBytes)), {
       httpMetadata: { contentType: "application/octet-stream" },
     });
     const outMs = Date.now() - outStarted;
 
-    return {
-      ok: true,
-      outputKey,
-      outputBytes: bytes.byteLength,
-      steps,
-      transferMs: { in: inMs, out: outMs },
-    };
+    return { ok: true, outputKey, outputBytes, steps, transferMs: { in: inMs, out: outMs } };
   } catch (error) {
     // No sandbox capacity is not a failed conversion: let the caller retry the job.
     if (error instanceof UsageLimit) {
       throw error;
+    }
+    if (signal.aborted) {
+      return { ok: false, error: `The job ran out of time while ${stage}.`, steps };
     }
     return { ok: false, error: error instanceof Error ? error.message : String(error), steps };
   } finally {
     // Memory is billed while the sandbox exists, so never leave one behind.
     await sandbox.destroy().catch(() => {});
   }
+}
+
+/**
+ * How many images the encoder handles: animation frames (all, or the first only), or
+ * the layers and faces of a DDS or KTX2 source. A cubemap cut from one image counts as
+ * one: its six faces hold about as many pixels as the source.
+ */
+function layersToEncode(plan: PlanJob, sourceLayers: number, frameCount?: number): number {
+  if (frameCount !== undefined && plan.output.frames === "array") return frameCount;
+  if (frameCount !== undefined) return 1;
+  return sourceLayers;
 }
 
 type Sandbox = Awaited<ReturnType<typeof getSandbox>>;

@@ -3,9 +3,23 @@ import { UsageLimit } from "void/limits";
 import { ApiError } from "../server/services/errors.ts";
 import { type JobMessage, runJob } from "../server/services/run-job.ts";
 
+// The job queue's consumer (docs/SPEC.md 8). Lifecycle of a job:
+//
+//   queued --claim--> running --> succeeded | failed
+//              ^          |
+//              +----------+  no sandbox capacity: handed back, retried later
+//
+// The sweeper (crons/sweep-stuck-jobs.ts) fails jobs left `running` by a consumer that
+// died, and jobs left `queued` after their message ran out of retries.
+
 // One job per invocation: a conversion can take minutes and owns a whole sandbox.
 export const maxBatchSize = 1;
-export const maxRetries = 3;
+
+// Retries are for "no sandbox free right now" and for errors before the job is claimed
+// (D1 briefly unavailable). 30 retries a minute apart keep a job waiting for about half
+// an hour, inside the sweeper's one-hour limit for queued jobs (QUEUED_TIMEOUT_S).
+export const maxRetries = 30;
+export const retryDelay = 60; // seconds, for messages retried because the handler threw
 
 export default defineQueue<JobMessage>(async (batch, env) => {
   for (const message of batch.messages) {
@@ -19,10 +33,12 @@ export default defineQueue<JobMessage>(async (batch, env) => {
         continue;
       }
       if (error instanceof UsageLimit) {
-        // No sandbox capacity right now. The job is still `queued`, so try again later.
-        message.retry({ delaySeconds: 30 });
+        // No sandbox capacity right now. The job is `queued` again, so try later.
+        message.retry({ delaySeconds: retryDelay });
         continue;
       }
+      // Anything else is retried by the queue. If the job was already claimed, the
+      // retry finds it `running` and stops; the sweeper then fails it.
       throw error;
     }
   }

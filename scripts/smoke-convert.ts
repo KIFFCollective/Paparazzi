@@ -4,74 +4,20 @@
 //
 // Local (mints a 10-minute token from JWT_SECRET in .env; nothing is printed):
 //   node --env-file=.env scripts/smoke-convert.ts http://localhost:5173 [case-name...]
-// Deployed (token from scripts/mint-token.ts, passed through the environment):
-//   PAPARAZZI_TOKEN=... node scripts/smoke-convert.ts https://<worker> [case-name...]
+// Deployed (PAPARAZZI_TOKEN in .env, or a token from scripts/mint-token.ts):
+//   node --env-file=.env scripts/smoke-convert.ts https://<worker> [case-name...]
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { sign } from "hono/jwt";
+import { type JobView, apiToken, createClient } from "./api-client.ts";
 import { CASES } from "./cases.ts";
 
 const baseUrl = process.argv[2] ?? "http://localhost:5173";
 const only = new Set(process.argv.slice(3));
-const POLL_MS = 1000;
-const JOB_TIMEOUT_MS = 14 * 60 * 1000;
-
-async function token(): Promise<string> {
-  if (process.env.PAPARAZZI_TOKEN) return process.env.PAPARAZZI_TOKEN;
-  const secret = process.env.JWT_SECRET;
-  if (!secret) throw new Error("Set PAPARAZZI_TOKEN, or JWT_SECRET (with --env-file=.env).");
-  const now = Math.floor(Date.now() / 1000);
-  return sign({ sub: "smoke-convert", iat: now, exp: now + 600 }, secret, "HS256");
-}
-
-const authorization = `Bearer ${await token()}`;
-
-async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`, {
-    method,
-    headers: { authorization, "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const json = (await response.json()) as T & { error?: { message: string } };
-  if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${json.error?.message}`);
-  return json;
-}
-
-type UploadView = { id: string; partSize: number; partCount: number; kind?: string };
-type JobView = {
-  id: string;
-  status: string;
-  resultUrl?: string;
-  outputBytes?: number;
-  error?: string;
-  notes: string[];
-  steps?: Array<{ tool: string; ms: number }>;
-};
-
-async function upload(fileName: string, bytes: Buffer): Promise<UploadView> {
-  const created = await api<UploadView>("POST", "/api/uploads", { fileName, size: bytes.length });
-  for (let n = 1; n <= created.partCount; n++) {
-    const part = bytes.subarray((n - 1) * created.partSize, n * created.partSize);
-    const response = await fetch(`${baseUrl}/api/uploads/${created.id}/parts/${n}`, {
-      method: "PUT",
-      headers: { authorization, "content-length": String(part.length) },
-      body: new Uint8Array(part),
-    });
-    if (!response.ok) throw new Error(`part ${n}: ${response.status} ${await response.text()}`);
-  }
-  return api<UploadView>("POST", `/api/uploads/${created.id}/complete`);
-}
-
-async function waitForJob(id: string): Promise<JobView> {
-  const deadline = Date.now() + JOB_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    const job = await api<JobView>("GET", `/api/jobs/${id}`);
-    if (job.status === "succeeded" || job.status === "failed") return job;
-    await new Promise((done) => setTimeout(done, POLL_MS));
-  }
-  throw new Error(`job ${id} did not finish in time`);
-}
+const { authorization, api, upload, waitForJob } = createClient(
+  baseUrl,
+  await apiToken("smoke-convert"),
+);
 
 /** Downloads the result in full and as a 100-byte range; checks sizes and headers. */
 async function checkDownload(job: JobView): Promise<string> {

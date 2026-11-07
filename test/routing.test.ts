@@ -2,11 +2,14 @@ import { describe, expect, it } from "vite-plus/test";
 import { type OutputSpec, type SourceInfo, resolveOutput } from "../server/services/options.ts";
 import {
   type PlanJob,
+  IMAGE_SIZE_SCRIPT,
   SPLIT_CUBEMAP_SCRIPT,
   frameProbeStep,
   inputFileName,
+  measureStep,
   outputFileName,
   parseFrameCount,
+  parseImageSize,
   planSteps,
 } from "../server/services/routing.ts";
 import type { InputKind } from "../server/services/sniff.ts";
@@ -296,5 +299,43 @@ describe("parseFrameCount", () => {
     expect(() => parseFrameCount("257")).toThrow(/limit is 256/);
     expect(() => parseFrameCount("0")).toThrow(/frame count/);
     expect(() => parseFrameCount("n/a")).toThrow(/frame count/);
+  });
+});
+
+describe("measureStep", () => {
+  it("uses vipsheader for the formats libvips trusts", () => {
+    for (const kind of ["png", "jpeg", "tiff", "gif", "webp", "avif"] as const) {
+      expect(measureStep(kind)).toEqual({ tool: "vipsheader", args: [inputFileName(kind)] });
+    }
+  });
+
+  it("uses jxlinfo for JPEG XL and our reader for the rest", () => {
+    expect(measureStep("jxl")).toEqual({ tool: "jxlinfo", args: ["in.jxl"] });
+    expect(measureStep("exr")).toEqual({
+      tool: "node",
+      args: [IMAGE_SIZE_SCRIPT, "exr", "in.exr"],
+    });
+    expect(measureStep("dds").args).toEqual([IMAGE_SIZE_SCRIPT, "dds", "in.dds"]);
+  });
+});
+
+describe("parseImageSize", () => {
+  it("reads the output of each measuring tool", () => {
+    // Real output lines from vipsheader, jxlinfo and image-size.ts (2026-11-07).
+    expect(parseImageSize("in.png: 2048x2048 uchar, 3 bands, srgb, pngload\n")).toEqual({
+      width: 2048,
+      height: 2048,
+      layers: 1,
+    });
+    expect(parseImageSize("JPEG XL image, 2048x1024, lossy, 8-bit RGB\nColor space: RGB")).toEqual({
+      width: 2048,
+      height: 1024,
+      layers: 1,
+    });
+    expect(parseImageSize("512x512 layers=6\n")).toEqual({ width: 512, height: 512, layers: 6 });
+  });
+
+  it("fails on output without a size", () => {
+    expect(() => parseImageSize("vipsheader: not a known file format")).toThrow(/image size/);
   });
 });

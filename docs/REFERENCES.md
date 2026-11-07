@@ -149,3 +149,21 @@ Tool version 2.50.0 (read 2026-11-05).
   `image::load_from_memory`.
 - DXGI_FORMAT, D3DFORMAT and VkFormat values used by the sniffer; float and compressed
   codes checked against files ctt and basisu wrote (`server/services/sniff.ts`).
+
+## Added in M1b (2026-11-07)
+
+- Cloudflare limits: queue consumer wall time 15 minutes
+  (https://developers.cloudflare.com/queues/platform/limits/); R2 single `put` 5 GiB
+  minus 5 MiB, streams need a known length (`FixedLengthStream`)
+  (https://developers.cloudflare.com/r2/platform/limits/,
+  https://developers.cloudflare.com/r2/api/workers/workers-api-reference/).
+- Void guides: cron jobs (`node_modules/void/docs/guide/jobs.md`), queues
+  (`guide/queues.md`: `maxRetries`, `retryDelay`, no dead-letter queue), sandboxes
+  (`guide/sandboxes.md`: `files.stat`, streaming `readFile`, `SandboxLimitError`).
+- `@modelcontextprotocol/server` 2.3.1 (MIT): `createMcpHandler`,
+  `McpServer.registerTool`, `originValidationResponse`; read from the package's
+  `.d.mts` and `dist`. Tool input validation errors come back as `isError` results
+  (`validateToolInput`).
+- Bench fixtures (CC0, Poly Haven, local use only, `dl.polyhaven.org/file/ph-assets/`):
+  `HDRIs/exr/{4k,8k}/kloofendal_48d_partly_cloudy_puresky_{4k,8k}.exr` and
+  `Textures/png/8k/brick_wall_001/brick_wall_001_diffuse_8k.png`.

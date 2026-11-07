@@ -8,7 +8,7 @@ import type { InputKind } from "./sniff.ts";
 //
 // Every command is an argument array, never a shell string (AGENTS.md).
 
-export type StepTool = "ctt" | "basisu" | "vips" | "vipsheader" | "djxl" | "node";
+export type StepTool = "ctt" | "basisu" | "vips" | "vipsheader" | "djxl" | "jxlinfo" | "node";
 
 export type Step = { tool: StepTool; args: string[] };
 
@@ -60,6 +60,52 @@ export function parseFrameCount(stdout: string): number {
     throw new Error(`The animation has ${count} frames; the limit is ${MAX_FRAMES}.`);
   }
   return count;
+}
+
+/** Our header reader for the kinds libvips will not read, copied into the image. */
+export const IMAGE_SIZE_SCRIPT = "/opt/paparazzi/tools/image-size.ts";
+
+/**
+ * The step that reads the input's dimensions, for the cost check (SPEC 8). It only reads
+ * headers. Each tool prints a line containing "WxH": vipsheader for the formats libvips
+ * trusts, jxlinfo for JPEG XL, and our own reader for the rest.
+ */
+export function measureStep(kind: InputKind): Step {
+  const input = inputFileName(kind);
+  switch (kind) {
+    case "png":
+    case "jpeg":
+    case "tiff":
+    case "gif":
+    case "webp":
+    case "avif":
+      // For an animation this is the size of one frame.
+      return { tool: "vipsheader", args: [input] };
+    case "jxl":
+      return { tool: "jxlinfo", args: [input] };
+    case "bmp":
+    case "exr":
+    case "radiance":
+    case "dds":
+    case "ktx2":
+      return { tool: "node", args: [IMAGE_SIZE_SCRIPT, kind, input] };
+  }
+}
+
+export type MeasuredSize = { width: number; height: number; layers: number };
+
+/** Parses the measuring step's output: the first "WxH", and `layers=N` if present. */
+export function parseImageSize(stdout: string): MeasuredSize {
+  const size = stdout.match(/(\d+)x(\d+)/);
+  if (!size) {
+    throw new Error(`Could not read the image size from "${stdout.trim().slice(0, 200)}".`);
+  }
+  const layers = stdout.match(/layers=(\d+)/);
+  return {
+    width: Number(size[1]),
+    height: Number(size[2]),
+    layers: layers ? Number(layers[1]) : 1,
+  };
 }
 
 /** The full command list for a job. `info` carries the probe result where one ran. */

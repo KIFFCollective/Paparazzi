@@ -1,0 +1,125 @@
+import type { Quality, ResolvedOutput } from "./options.ts";
+import { QUALITIES } from "./options.ts";
+
+// The cost check (docs/SPEC.md 8): before encoding, estimate how long the encoder will
+// take from the input's pixel count, and fail the job at once if it clearly cannot
+// finish in time. The estimate is pixels times a per-megapixel cost measured on
+// Cloudflare `standard-4` sandboxes (scripts/bench-production.ts, SPEC 3.4).
+//
+// The check runs inside the job, after the measuring step reads the input's size,
+// because the Worker does not know an image's dimensions at submit (DECISIONS
+// 2026-11-07). Plain functions with no I/O, unit tested in test/cost.test.ts.
+
+/**
+ * Encoder time a job may plan for. The job budget is 13 minutes (run-job.ts); the rest
+ * covers the sandbox start, moving files in and out (about 17 s per 150 MiB each way on
+ * Cloudflare, M1a probe run) and decoding.
+ *
+ * Tradeoff, flagged: one fixed allowance instead of an estimate of transfer time from
+ * the file sizes. Simple, and the transfer of a 1 GiB input still fits in the 3 minutes
+ * left over, but it can let through a job that then times out during the copy-out.
+ */
+export const ENCODE_TIME_LIMIT_MS = 10 * 60 * 1000;
+
+/** Groups of formats whose encoders cost about the same per pixel. */
+export type CostGroup =
+  | "ctt_bc_simple" // bc1 to bc5s
+  | "ctt_bc7"
+  | "ctt_bc6h"
+  | "ctt_etc"
+  | "ctt_astc"
+  | "ctt_uncompressed"
+  | "basisu_astc_hdr_4x4"
+  | "basisu_astc_hdr_6x6"
+  | "basisu_uastc_hdr_6x6";
+
+export function costGroup(output: Pick<ResolvedOutput, "tool" | "format">): CostGroup {
+  const { tool, format } = output;
+  if (tool === "basisu") {
+    switch (format) {
+      case "astc_hdr_4x4":
+        return "basisu_astc_hdr_4x4";
+      case "astc_hdr_6x6":
+        return "basisu_astc_hdr_6x6";
+      case "uastc_hdr_6x6":
+        return "basisu_uastc_hdr_6x6";
+      default:
+        throw new Error(`${format} is not a basisu format.`);
+    }
+  }
+  if (format === "bc7") return "ctt_bc7";
+  if (format.startsWith("bc6h")) return "ctt_bc6h";
+  if (/^bc[1-5]s?$/.test(format)) return "ctt_bc_simple";
+  if (format.startsWith("etc") || format.startsWith("eac")) return "ctt_etc";
+  if (format.startsWith("astc_")) return "ctt_astc";
+  return "ctt_uncompressed";
+}
+
+/**
+ * Encoder milliseconds per megapixel of input (all layers, mip chain included), on a
+ * Cloudflare `standard-4` sandbox, measured 2026-11-07 with scripts/bench-production.ts
+ * on 4k and 8k inputs (sky EXR 4096x2048 and 8192x4096, brick PNG 4096x4096). Cost per
+ * megapixel was about the same at both sizes, so a linear model holds. Each figure is
+ * the slowest measured case in its group plus about 10%, so the check errs towards
+ * letting a job run. Raw numbers are in SPEC 3.4.
+ */
+export const MS_PER_MEGAPIXEL: Record<CostGroup, Record<Quality, number>> = {
+  // bc1 measured; bc2 to bc5 use the same simple encoders.
+  ctt_bc_simple: { fast: 100, normal: 100, high: 100 },
+  ctt_bc7: { fast: 170, normal: 120, high: 220 },
+  ctt_bc6h: { fast: 260, normal: 350, high: 700 },
+  // etc2_rgba measured; etcpak ignores the quality level.
+  ctt_etc: { fast: 110, normal: 110, high: 110 },
+  // astc_4x4, 6x6 and 12x12 measured; 4x4 is the slowest at every level.
+  ctt_astc: { fast: 250, normal: 500, high: 1500 },
+  // Not measured: ctt only converts pixels and builds mips, assumed no slower than bc1.
+  ctt_uncompressed: { fast: 100, normal: 100, high: 100 },
+  basisu_astc_hdr_4x4: { fast: 860, normal: 2600, high: 11400 },
+  // -hdr_6x6_level barely changes the time (SPEC 3.4); the numbers are noise around 1.7 s.
+  basisu_astc_hdr_6x6: { fast: 2000, normal: 2100, high: 2100 },
+  basisu_uastc_hdr_6x6: { fast: 1900, normal: 1900, high: 2200 },
+};
+
+export type InputSize = { width: number; height: number; layers: number };
+
+export function estimateEncodeMs(
+  output: Pick<ResolvedOutput, "tool" | "format" | "quality">,
+  size: InputSize,
+): number {
+  const megapixels = (size.width * size.height * size.layers) / 1_000_000;
+  return Math.round(megapixels * MS_PER_MEGAPIXEL[costGroup(output)][output.quality]);
+}
+
+export type CostCheck = { ok: true; estimateMs: number } | { ok: false; message: string };
+
+/** Fails the job early when the encoder clearly cannot finish inside the limit. */
+export function checkCost(
+  output: Pick<ResolvedOutput, "tool" | "format" | "quality">,
+  size: InputSize,
+): CostCheck {
+  const estimateMs = estimateEncodeMs(output, size);
+  if (estimateMs <= ENCODE_TIME_LIMIT_MS) return { ok: true, estimateMs };
+
+  // Tell the caller what would fit, so an agent can correct the request itself.
+  const fitting = QUALITIES.filter(
+    (quality) => estimateEncodeMs({ ...output, quality }, size) <= ENCODE_TIME_LIMIT_MS,
+  );
+  const layers = size.layers > 1 ? ` x ${size.layers} layers` : "";
+  const advice =
+    fitting.length > 0
+      ? `quality ${fitting.map((quality) => `"${quality}"`).join(" or ")} would fit`
+      : "use a smaller image or a faster format";
+  return {
+    ok: false,
+    message:
+      `Too large to convert in time: ${size.width}x${size.height}${layers} to ` +
+      `${output.format} at quality "${output.quality}" needs about ` +
+      `${minutes(estimateMs)} of encoding, and the limit is ` +
+      `${minutes(ENCODE_TIME_LIMIT_MS)}; ${advice}.`,
+  };
+}
+
+function minutes(ms: number): string {
+  const value = Math.ceil(ms / 60_000);
+  return value === 1 ? "1 minute" : `${value} minutes`;
+}

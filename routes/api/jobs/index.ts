@@ -1,5 +1,4 @@
 import { defineHandler } from "void";
-import { queues } from "void/queues";
 import { requireCaller } from "../../../server/auth.ts";
 import { errorResponse, readJson } from "../../../server/http.ts";
 import { submitJob, toJobView } from "../../../server/services/jobs.ts";
@@ -9,7 +8,6 @@ import { submitJob, toJobView } from "../../../server/services/jobs.ts";
 export const POST = defineHandler(requireCaller, async (c) => {
   try {
     const job = await submitJob(c.get("caller"), await readJson(c.req.raw));
-    await queues.jobs.send({ jobId: job.id });
     return c.json(toJobView(job), 202);
   } catch (error) {
     return errorResponse(error);

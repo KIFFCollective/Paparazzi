@@ -206,3 +206,41 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-11-07: Rotated `M0_PROBE_TOKEN` because the old value was lost. The new value is in
   local `.env` (gitignored) and was set with `void secret put` through stdin, so it never
   appeared in a command line or log.
+- 2026-11-07: The cost check runs at the start of the job, not at submit (maintainer's
+  choice). The Worker does not know an image's dimensions, and reading them for twelve
+  formats in the Worker would mean twelve untrusted-input parsers there. A measuring step
+  in the sandbox reads them instead (`vipsheader`, `jxlinfo`, and our header reader for
+  BMP, EXR, Radiance, DDS and KTX2, which libvips blocks or cannot read). A job that
+  cannot fit fails within seconds with advice. SPEC 8 updated.
+- 2026-11-07: Encoding may plan for 10 of the job's 13 minutes; the rest is a fixed
+  allowance for the sandbox start and file transfers. Simpler than estimating transfer
+  time from file sizes; flagged in `cost.ts` as a tradeoff.
+- 2026-11-07: Outputs are streamed with one R2 `put` through a `FixedLengthStream` sized
+  by `sandbox.files.stat`, not a multipart upload. One `put` takes up to 5 GiB minus
+  5 MiB, far above our outputs. Answers the SPEC 5.4 [?].
+- 2026-11-07: The sweeper only fails stuck jobs (maintainer's choice); retention and
+  expiry stay open. `running` over 20 minutes since the claim (a consumer runs 15 at
+  most), `queued` over an hour since creation (retries give up after about 30 minutes).
+  `created_at` for queued jobs, because a job handed back for lack of a sandbox gets a
+  fresh `updated_at`.
+- 2026-11-07: Queue retries raised to 30, 60 s apart, so "no sandbox free" waits about
+  half an hour instead of dropping the message after three tries.
+- 2026-11-07: `submitJob` now sends the queue message itself, so the HTTP route and the
+  MCP tool share one call.
+- 2026-11-07: MCP endpoint at `/api/mcp`, beside the HTTP API and behind the same gate.
+  A new stateless SDK handler is built per request with the caller in a closure, rather
+  than passing `authInfo`, which would need a made-up token object. Tools publish the
+  real zod schemas so agents see every field. The SDK refuses schema mismatches itself
+  with zod's issue text, not our error shape; our business-rule errors keep our shape.
+  One shape everywhere would mean hiding the schemas from agents, which is worse.
+- 2026-11-07: The three quality questions (cubemap face orientation, basisu HDR mip
+  filtering, ctt edge padding) move to M2's golden corpus. Each needs image comparison,
+  which is what the corpus is for.
+- 2026-11-07: The `quality` mapping stays as it is. Production timings (SPEC 3.4) show
+  every level fits for 8k inputs; only `high` ASTC HDR 4x4 is slow (about 10 s per
+  megapixel), and the cost check now covers it.
+- 2026-11-07: Local dev on Windows: `localhost:5173` did not reach the WSL dev server
+  this session; the WSL address (`hostname -I` in WSL) did. npm 11.20 in WSL skips
+  install scripts not listed in `allowScripts`, so after `npm ci` the `better-sqlite3`
+  addon was built by hand (`npx node-gyp rebuild` in its folder). `package.json` is
+  unchanged.

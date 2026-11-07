@@ -1,4 +1,5 @@
-import { and, db, eq, sql } from "void/db";
+import { and, db, eq, lt, sql } from "void/db";
+import { queues } from "void/queues";
 import { type Job, jobs } from "../../db/schema.ts";
 import { ApiError, fromZodError, invalidField } from "./errors.ts";
 import { newId } from "./ids.ts";
@@ -24,8 +25,16 @@ export type StepResult = {
   stderr: string;
 };
 
-/** Validates a submit request and stores the job as `queued`. The caller enqueues it. */
+/** Validates a submit request, stores the job as `queued` and sends it to the queue. */
 export async function submitJob(owner: string, body: unknown): Promise<Job> {
+  const job = await storeJob(owner, body);
+  // If the send fails, the job stays `queued` with no message, and the sweeper fails it
+  // after QUEUED_TIMEOUT_S. The caller gets the error now and can submit again.
+  await queues.jobs.send({ jobId: job.id });
+  return job;
+}
+
+async function storeJob(owner: string, body: unknown): Promise<Job> {
   const parsed = submitJobSchema.safeParse(body);
   if (!parsed.success) throw fromZodError(parsed.error);
   const request: SubmitJobRequest = parsed.data;
@@ -95,6 +104,54 @@ export async function finishJob(
       }
     : { status: "failed" as const, error: outcome.error, steps: JSON.stringify(outcome.steps) };
   return changeStatus(id, "running", values);
+}
+
+// --- Stuck jobs (the sweeper, crons/sweep-stuck-jobs.ts) ---------------------------
+
+/**
+ * A job `running` for longer than this has lost its consumer: a queue consumer may run
+ * for 15 minutes at most [CF], so the job will never be finished by it.
+ */
+export const RUNNING_TIMEOUT_S = 20 * 60;
+
+/**
+ * A job `queued` for longer than this has lost its queue message: the consumer gives up
+ * retrying after about 30 minutes (queues/jobs.ts), or the send itself failed.
+ */
+export const QUEUED_TIMEOUT_S = 60 * 60;
+
+const LOST_WHILE_RUNNING =
+  "The job stopped without reporting a result: the converter crashed or ran past the " +
+  "15-minute limit. Submit it again; if it fails again, try a lower quality or a smaller image.";
+const LOST_WHILE_QUEUED =
+  "No converter was free to run the job within an hour. Submit it again later.";
+
+/** Marks stuck jobs `failed` and returns their IDs, split by the status they were in. */
+export async function failStuckJobs(): Promise<{ running: string[]; queued: string[] }> {
+  const running = await db
+    .update(jobs)
+    .set({ status: "failed", error: LOST_WHILE_RUNNING, updatedAt: sql`(unixepoch())` })
+    .where(
+      and(
+        eq(jobs.status, "running"),
+        // updated_at is set when the job is claimed, so this is the time since the claim.
+        lt(jobs.updatedAt, sql`(unixepoch() - ${RUNNING_TIMEOUT_S})`),
+      ),
+    )
+    .returning({ id: jobs.id });
+  const queued = await db
+    .update(jobs)
+    .set({ status: "failed", error: LOST_WHILE_QUEUED, updatedAt: sql`(unixepoch())` })
+    .where(
+      and(
+        eq(jobs.status, "queued"),
+        // created_at, not updated_at: a job handed back for lack of a sandbox is
+        // `queued` again with a fresh updated_at, but it has still waited since creation.
+        lt(jobs.createdAt, sql`(unixepoch() - ${QUEUED_TIMEOUT_S})`),
+      ),
+    )
+    .returning({ id: jobs.id });
+  return { running: running.map((row) => row.id), queued: queued.map((row) => row.id) };
 }
 
 async function changeStatus(

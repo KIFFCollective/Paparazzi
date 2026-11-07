@@ -88,6 +88,10 @@ export const createUploadSchema = z.strictObject({
 
 export type CreateUploadRequest = z.infer<typeof createUploadSchema>;
 
+// Arguments of the MCP tools that name one upload or job. Over HTTP the ID is in the path.
+export const uploadIdSchema = z.strictObject({ uploadId: z.uuid() });
+export const jobIdSchema = z.strictObject({ jobId: z.uuid() });
+
 // --- Resolving an output against its source -------------------------------------
 
 /** What resolveOutput needs to know about the source (stored on the upload row). */

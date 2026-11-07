@@ -273,8 +273,8 @@ and JPEG XL after djxl); EXR, Radiance, BMP, DDS and KTX2 are rejected.
   mode), `supercompression` (default `none` for every tool), `frames`,
   `cubemap` (`cross`, `strip` or `panorama`, explicit, never guessed), and
   `flipY`. The live list is `GET /api/formats`.
-- `quality` mapping (proposal; M0 measured it locally, M1b retunes it with
-  Cloudflare timings):
+- `quality` mapping (measured locally in M0 and on Cloudflare in M1b; kept
+  as is, see below):
 
   | Ours     | ctt `--quality` | basisu SDR `-effort` | basisu `-hdr_6x6_level` | basisu `-uastc_level` |
   | -------- | --------------- | -------------------- | ----------------------- | --------------------- |
@@ -299,15 +299,35 @@ and JPEG XL after djxl); EXR, Radiance, BMP, DDS and KTX2 are rejected.
   | Animated WebP, 4 frames, to BC7 array | ~950 | ~1100  | ~1000 |
   | JPEG XL 2k to BC7 DDS (djxl, ctt)     | 662  | 695    | 676   |
 
-  Production is slower than these local numbers. On a Cloudflare
-  `standard-4` sandbox, `high` EXR 2k to ASTC HDR 4x4 took 20.8 s of basisu
-  time against about 6 s locally with the SSE build (2026-11-06, one run),
-  roughly 3.5 times slower. Use Cloudflare timings for the time budget and
-  the submit-time cost check (M1b).
+  Production is slower than these local numbers. Measured 2026-11-07 on
+  Cloudflare `standard-4` sandboxes with `scripts/bench-production.ts`
+  (encoder milliseconds per megapixel of input, mip chain included, three
+  jobs at a time; sky EXR 4096x2048 and 8192x4096, brick PNG 4096x4096):
 
-  Everything is far inside the 13-minute job budget. `-hdr_6x6_level 5` is
-  barely slower than level 2, so `high` could go higher; revisit with image
-  quality numbers in M2.
+  | Format (tool)          | Input  | fast | normal | high  |
+  | ---------------------- | ------ | ---- | ------ | ----- |
+  | ASTC HDR 4x4 (basisu)  | EXR 4k | 781  | 2351   | 9205  |
+  | ASTC HDR 4x4 (basisu)  | EXR 8k | 736  | 2223   | 10334 |
+  | ASTC HDR 6x6 (basisu)  | EXR 4k | 1786 | 1543   | 1540  |
+  | ASTC HDR 6x6 (basisu)  | EXR 8k | 1764 | 1938   | 1500  |
+  | UASTC HDR 6x6 (basisu) | EXR 4k | 1697 | 1409   | 2011  |
+  | UASTC HDR 6x6 (basisu) | EXR 8k | 1418 | 1368   | 1469  |
+  | BC6H (ctt)             | EXR 4k | 231  | 311    | 640   |
+  | BC6H (ctt)             | EXR 8k | 152  | 266    | 589   |
+  | BC7 (ctt)              | PNG 4k | 145  | 103    | 195   |
+  | BC1 (ctt)              | PNG 4k | 87   | 91     | 72    |
+  | ASTC 4x4 (ctt)         | PNG 4k | 218  | 450    | 1369  |
+  | ASTC 6x6 (ctt)         | PNG 4k | 146  | 269    | 1073  |
+  | ASTC 12x12 (ctt)       | PNG 4k | 118  | 163    | 919   |
+  | ETC2 RGBA (ctt)        | PNG 4k | 91   | 93     | 92    |
+
+  Cost per megapixel is about the same at 4k and 8k, so the cost check
+  (section 8, `server/services/cost.ts`) multiplies pixels by these figures
+  (slowest case per group plus about 10%). The slowest case, `high` ASTC HDR
+  4x4 on the 8k EXR, took 347 s of basisu time. With 10 minutes allowed for
+  encoding, that format and level fits up to about 52 megapixels (for example
+  7200x7200). `-hdr_6x6_level` barely changes the time, so `high` could go
+  higher; revisit with image quality numbers in M2.
 
 - Per-encoder knobs are not exposed in v1.
 
@@ -433,8 +453,11 @@ Option B, used: the Worker streams files.
   `OUTPUTS.put()`. [VOID]
 - No 100 MiB cap: streamed `writeFile` and `readFile` moved 150 MiB each
   way in M0, so chunked writes are not needed.
-- Outputs larger than one R2 `put` allows go through an R2 multipart upload
-  from the Worker side, reading the output stream in parts [?]. M1 item.
+- Outputs are streamed into R2 with one `put` (M1b): the Worker reads the
+  file's size with `sandbox.files.stat`, then pipes `readFile().body`
+  through a `FixedLengthStream` of that size, because R2 needs the length of
+  a stream up front. One `put` takes up to 5 GiB minus 5 MiB [CF], far above
+  any output we make, so multipart is not needed; larger outputs fail clearly.
 
 Errors
 
@@ -513,6 +536,14 @@ MCP tools
 - Parts are sent over HTTP even when the agent uses MCP; `create_upload`
   returns the part URLs and part size.
 - Validation errors must be readable by an agent so it can self-correct.
+- Endpoint (built in M1b): `POST /api/mcp`, Streamable HTTP, stateless,
+  `@modelcontextprotocol/server` 2.3.1 (`createMcpHandler`, web-standard
+  `fetch`). Same JWT gate as the HTTP API until M2. `create_upload` and
+  `get_result` return absolute URLs.
+- Errors: our own errors come back as tool errors (`isError`) carrying the
+  same JSON as the HTTP API. A request that does not match a tool's zod
+  schema is refused by the SDK before our code runs, as a tool error whose
+  text is zod's list of issues (for example `Unrecognized key: "colour"`).
 
 [STACK] How
 
@@ -598,16 +629,31 @@ Job time limit
 - A queue consumer may run for 15 minutes of wall-clock time. [CF] Each job
   gets a 13-minute `AbortSignal` budget, leaving time to record the result.
 - The `quality` mapping keeps `high` below basisu's very slow levels.
-- Jobs that clearly cannot fit are rejected at submit (pixel count times
-  format cost); others fail with a clear timeout error. Workflows stay
-  parked.
+- Jobs that clearly cannot fit fail at the start of the job, within seconds
+  (decided 2026-11-07): a measuring step reads the input's width, height and
+  layers inside the sandbox (`vipsheader` for PNG, JPEG, TIFF, GIF, WebP and
+  AVIF; `jxlinfo` for JPEG XL; our `image-size.ts` header reader for BMP,
+  EXR, Radiance, DDS and KTX2), and `server/services/cost.ts` multiplies the
+  pixel count by the measured cost of the format and quality (3.4). Over 10
+  minutes of encoding fails the job with a message naming the qualities that
+  would fit. The Worker cannot do this at submit: it does not know an image's
+  dimensions. Others fail with a clear timeout error that names the stage.
+  Workflows stay parked.
 
 Queue facts [CF][VOID]
 
 - Up to 250 concurrent consumer invocations; up to 100 retries; messages up
   to 128 KB (we send only IDs).
-- Void sets no dead-letter queue, so D1 is the source of truth. A cron marks
-  jobs stuck in `running` as `failed` and destroys their sandbox.
+- Void sets no dead-letter queue, so D1 is the source of truth. A cron
+  (`crons/sweep-stuck-jobs.ts`, every five minutes) marks jobs `running`
+  for over 20 minutes since their claim, and jobs `queued` for over an hour
+  since creation, as `failed`, and destroys the sandboxes of the running
+  ones. It does not expire anything (DECISIONS 2026-11-07).
+- Retries: `maxRetries = 30`, 60 s apart, for "no sandbox free"
+  (`SandboxLimitError`, caught as its parent `UsageLimit`, which hands the
+  job back to `queued`) and for errors before the claim. A retry that finds
+  the job already `running` stops, so a consumer that dies mid-job leaves it
+  to the sweeper.
 - Job statuses `queued`, `running`, `succeeded`, `failed`, `expired`;
   upload statuses `open`, `complete`, `aborted`, `expired`. All changed by
   conditional `UPDATE`.
@@ -690,7 +736,7 @@ To test in M0
   2026-11-01), the same as local workerd. Job timestamps stay in SQLite
   (DECISIONS 2026-11-05).
 
-To test in M1 (moved from M0 on 2026-11-06, DECISIONS)
+For M2's golden corpus (moved from M1 on 2026-11-07, DECISIONS)
 
 - [?] Cubemap face orientation inside ctt's cross and strip slicing.
 - [?] basisu HDR mipmap filtering (not documented).
