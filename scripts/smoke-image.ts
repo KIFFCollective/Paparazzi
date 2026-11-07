@@ -1,6 +1,7 @@
-// Runs every M0 preset's planned steps against the converter image with plain Docker,
-// without Void or Cloudflare. One container per case (like one sandbox per job), one
-// `docker exec` per step, the same argument arrays the sandbox would get.
+// Runs every smoke case (scripts/cases.ts) against the converter image with plain
+// Docker, without Void or Cloudflare. Each case goes through the real sniffer, option
+// resolver and routing function, then one container per case (like one sandbox per
+// job) and one `docker exec` per step, with the same argument arrays the sandbox gets.
 //
 // Exists because Void's local container development does not run on Windows (it needs
 // WSL), so this is how the tool chains and timings are checked locally.
@@ -9,44 +10,39 @@
 //   node scripts/smoke-image.ts [quality...]      e.g. fast normal high
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { type Quality, resolveOutput } from "../server/services/options.ts";
 import {
-  type Preset,
-  type Quality,
+  frameProbeStep,
   inputFileName,
   outputFileName,
   parseFrameCount,
   planSteps,
-  probeStep,
-} from "../server/services/steps.ts";
+} from "../server/services/routing.ts";
+import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
+import { CASES, type SmokeCase } from "./cases.ts";
 
 const IMAGE = "paparazzi-converter:dev";
-const qualities = (process.argv.length > 2 ? process.argv.slice(2) : ["normal"]) as Quality[];
 
-const CASES: Array<{ preset: Preset; fixture: string }> = [
-  { preset: "png-bc7-dds", fixture: "brick_2k.png" },
-  { preset: "png-bc7-dds", fixture: "brick_4k.png" },
-  { preset: "png-astc6x6-ktx2", fixture: "brick_2k.png" },
-  { preset: "normal-bc5-dds", fixture: "brick_normal_2k.png" },
-  { preset: "exr-bc6h-dds", fixture: "sky_2k.exr" },
-  { preset: "exr-astchdr4x4-ktx2", fixture: "sky_2k.exr" },
-  { preset: "exr-astchdr6x6-ktx2", fixture: "sky_2k.exr" },
-  { preset: "equirect-bc6h-cubemap-dds", fixture: "sky_2k.exr" },
-  { preset: "equirect-astchdr6x6-cubemap-ktx2", fixture: "sky_1k.exr" },
-  { preset: "webp-anim-bc7-array-dds", fixture: "anim.webp" },
-  { preset: "jxl-bc7-dds", fixture: "brick_2k.jxl" },
-];
+const qualities = (process.argv.length > 2 ? process.argv.slice(2) : ["normal"]) as Quality[];
 
 function docker(args: string[]): string {
   return execFileSync("docker", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
-function runCase(preset: Preset, fixture: string, quality: Quality): string {
-  const work = resolve("test/fixtures/work", `${preset}-${quality}`);
+function runCase(smoke: SmokeCase, quality: Quality): string {
+  const fixture = resolve("test/fixtures", smoke.fixture);
+  const bytes = readFileSync(fixture);
+  const sniffed = sniffInput(bytes.subarray(0, SNIFF_BYTES), smoke.fixture, bytes.length);
+  if (!sniffed.ok) return `REJECTED | ${sniffed.reason}`;
+  const { output } = resolveOutput({ ...smoke.output, quality }, sniffed, "outputs.0");
+  const job = { source: sniffed, output };
+
+  const work = resolve("test/fixtures/work", `${smoke.name}-${quality}`);
   rmSync(work, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
-  copyFileSync(resolve("test/fixtures", fixture), resolve(work, inputFileName(preset)));
+  copyFileSync(fixture, resolve(work, inputFileName(sniffed.kind)));
 
   const container = docker(["run", "-d", "--rm", "-v", `${work}:/workspace`, IMAGE]).trim();
   const timings: string[] = [];
@@ -60,24 +56,25 @@ function runCase(preset: Preset, fixture: string, quality: Quality): string {
       }
     };
 
-    const probe = probeStep(preset);
-    const frameCount = probe ? parseFrameCount(exec(probe.tool, probe.args), 256) : undefined;
-    for (const step of planSteps(preset, quality, { frameCount })) {
+    const probe = frameProbeStep(job);
+    const frameCount = probe ? parseFrameCount(exec(probe.tool, probe.args)) : undefined;
+    for (const step of planSteps(job, { frameCount })) {
       exec(step.tool, step.args);
     }
-    const kib = Math.round(statSync(resolve(work, outputFileName(preset))).size / 1024);
+    const kib = Math.round(statSync(resolve(work, outputFileName(output))).size / 1024);
     return `ok ${kib} KiB | ${timings.join(" ")}`;
   } catch (error) {
     const stderr = (error as { stderr?: string }).stderr ?? String(error);
-    return `FAILED | ${timings.join(" ")} | ${stderr.trim().split("\n").slice(-3).join(" / ")}`;
+    const lastLines = stderr.trim().split("\n").slice(-3).join(" / ");
+    return `FAILED | ${timings.join(" ")} | ${lastLines}`;
   } finally {
     docker(["rm", "-f", container]);
   }
 }
 
-console.log("quality | preset | fixture | result | step ms");
+console.log("quality | case | fixture | result | step ms");
 for (const quality of qualities) {
-  for (const { preset, fixture } of CASES) {
-    console.log(`${quality} | ${preset} | ${fixture} | ${runCase(preset, fixture, quality)}`);
+  for (const smoke of CASES) {
+    console.log(`${quality} | ${smoke.name} | ${smoke.fixture} | ${runCase(smoke, quality)}`);
   }
 }

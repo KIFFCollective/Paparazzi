@@ -4,7 +4,7 @@ Drafts of issues to report to the projects Paparazzi depends on. Each draft says
 it is going and whether it has been filed. When an issue is filed, add its link here
 and in `docs/REFERENCES.md`.
 
-None filed yet. Two drafts are below; the rest are candidates found in M0:
+None filed yet. Drafts are below; the rest are candidates:
 
 - Void: no way to mount R2 in a sandbox (`S3Mount`) through `getSandbox()`. Confirmed
   2026-11-06, not yet filed. See the draft below.
@@ -111,3 +111,33 @@ from the API reference until they work.
 
 Duplicate check (2026-11-06): no existing issue or PR mentions `S3Mount`, `S3Gateway`
 or mounting R2 in a sandbox. #433 (unfinished advertised features) does not cover it.
+
+## Draft: ctt-cli cannot read TGA files
+
+- **Goes to:** ctt (https://github.com/cwfitzgerald/ctt)
+- **Status:** not filed
+- **Version:** ctt-cli 0.6.1
+
+`ctt in.tga -o out.dds -f bc7` fails with `input decoding error: The image format could
+not be determined` for valid TGA files, with or without the TGA 2.0 footer (tested
+2026-11-06 with a 64x64 uncompressed 32-bit TGA).
+
+Why, from the 0.6.1 source: ctt-cli enables the `image` crate's default decoders, which
+include TGA, but decodes with `image::load_from_memory(data)` (`src/lib.rs`, around line
+444). That guesses the format from content only, and TGA has no signature. Suggested
+fix: when guessing fails, fall back to the input file's extension
+(`ImageFormat::from_path` with `load_from_memory_with_format`).
+
+## Draft: ctt cannot re-encode block-compressed DDS or KTX2 inputs
+
+- **Goes to:** ctt
+- **Status:** not filed
+- **Version:** ctt-cli 0.6.1
+
+Re-encoding a compressed texture fails. `ctt in.dds -o out.dds -f bc1` with a BC7 input
+gives `unsupported pixel format conversion: passthrough: input format BC7_SRGB_BLOCK
+does not match target BC1_RGBA_SRGB_BLOCK`; asking for `-f rgba8unorm` gives the same
+error, and adding `--mipmap` gives `cannot swizzle or mipmap a compressed input; decode
+it to an uncompressed format first`. There seems to be no way to decode a compressed
+input. Request: decode BC (and ETC/ASTC where an encoder's decoder exists) inputs to an
+uncompressed intermediate so they can be re-encoded or mipmapped.

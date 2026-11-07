@@ -1,0 +1,229 @@
+import { and, db, eq, sql } from "void/db";
+import { type Upload, uploadParts, uploads } from "../../db/schema.ts";
+import { ApiError, invalidField } from "./errors.ts";
+import { newId } from "./ids.ts";
+import { PART_SIZE, expectedPartLength, partCountFor } from "./multipart.ts";
+import type { CreateUploadRequest } from "./options.ts";
+import { readPartsFromPrimary, readUploadFromPrimary } from "./primary.ts";
+import { SNIFF_BYTES, sniffInput } from "./sniff.ts";
+
+// Multipart uploads through the Worker (docs/SPEC.md 7.1). The client asks for an
+// upload, sends each part with PUT, then completes it. R2 holds the bytes; D1 holds
+// the upload's state and every part's etag, because R2 does not track them for us.
+//
+// Every status change is a conditional UPDATE that names the status it expects.
+
+type Bucket = R2Bucket;
+
+export type UploadView = {
+  id: string;
+  status: Upload["status"];
+  fileName: string;
+  size: number;
+  partSize: number;
+  partCount: number;
+  /** Where to PUT part `n` (1-based), relative to the API host. */
+  partUrlTemplate: string;
+  kind?: string;
+  dynamicRange?: string;
+};
+
+export function toUploadView(upload: Upload): UploadView {
+  const view: UploadView = {
+    id: upload.id,
+    status: upload.status,
+    fileName: upload.fileName,
+    size: upload.size,
+    partSize: upload.partSize,
+    partCount: upload.partCount,
+    partUrlTemplate: `/api/uploads/${upload.id}/parts/{n}`,
+  };
+  if (upload.kind) view.kind = upload.kind;
+  if (upload.dynamicRange) view.dynamicRange = upload.dynamicRange;
+  return view;
+}
+
+export async function createUpload(
+  owner: string,
+  request: CreateUploadRequest,
+  bucket: Bucket,
+): Promise<Upload> {
+  const id = newId();
+  // The server picks the key, so nothing the client sends ends up in a path.
+  const objectKey = `uploads/${id}/input`;
+  const multipart = await bucket.createMultipartUpload(objectKey);
+  const [row] = await db
+    .insert(uploads)
+    .values({
+      id,
+      owner,
+      status: "open",
+      fileName: request.fileName,
+      size: request.size,
+      partSize: PART_SIZE,
+      partCount: partCountFor(request.size),
+      objectKey,
+      r2UploadId: multipart.uploadId,
+    })
+    .returning();
+  return row;
+}
+
+export async function getUpload(id: string): Promise<Upload> {
+  const rows = await db.select().from(uploads).where(eq(uploads.id, id)).limit(1);
+  if (!rows[0]) throw new ApiError("not_found", `No upload with ID ${id}.`);
+  return rows[0];
+}
+
+/**
+ * Stores one part. `contentLength` must match the part's expected size exactly: R2
+ * needs every part but the last to be the same size, and a stream of known length.
+ */
+export async function uploadPart(
+  id: string,
+  partNumber: number,
+  contentLength: number | undefined,
+  body: ReadableStream | null,
+  bucket: Bucket,
+): Promise<{ partNumber: number }> {
+  const upload = await getUpload(id);
+  if (upload.status !== "open") {
+    throw new ApiError(
+      "conflict",
+      `Upload ${id} is ${upload.status}; parts can only be added while it is open.`,
+    );
+  }
+  if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > upload.partCount) {
+    throw invalidField(
+      "partNumber",
+      `Part numbers run from 1 to ${upload.partCount} for this upload.`,
+    );
+  }
+  const expected = expectedPartLength(upload.size, upload.partSize, partNumber);
+  if (contentLength !== expected) {
+    throw invalidField(
+      "Content-Length",
+      `Part ${partNumber} must be exactly ${expected} bytes, with a Content-Length header.`,
+    );
+  }
+  if (!body) throw invalidField("body", "Send the part's bytes as the request body.");
+
+  let etag: string;
+  try {
+    const multipart = bucket.resumeMultipartUpload(upload.objectKey, upload.r2UploadId);
+    ({ etag } = await multipart.uploadPart(partNumber, body));
+  } catch (error) {
+    // resumeMultipartUpload does not check that the upload exists, so a missing or
+    // expired upload only shows up here (SPEC 7.1).
+    throw new ApiError("conflict", `R2 rejected part ${partNumber}: ${errorText(error)}`);
+  }
+
+  // A retried part replaces the etag of the earlier attempt.
+  await db
+    .insert(uploadParts)
+    .values({ uploadId: id, partNumber, etag })
+    .onConflictDoUpdate({
+      target: [uploadParts.uploadId, uploadParts.partNumber],
+      set: { etag },
+    });
+  return { partNumber };
+}
+
+/**
+ * Finishes the R2 upload, checks the size, then sniffs the first bytes. Files that are
+ * not an accepted image type are deleted and the upload is marked aborted.
+ */
+export async function completeUpload(id: string, bucket: Bucket): Promise<Upload> {
+  const upload = await readUploadFromPrimary(id);
+  if (!upload) throw new ApiError("not_found", `No upload with ID ${id}.`);
+  if (upload.status !== "open") {
+    throw new ApiError("conflict", `Upload ${id} is already ${upload.status}.`);
+  }
+
+  const parts = await readPartsFromPrimary(id);
+  const have = new Set(parts.map((part) => part.partNumber));
+  const missing = [];
+  for (let n = 1; n <= upload.partCount; n++) if (!have.has(n)) missing.push(n);
+  if (missing.length > 0) {
+    const shown = missing.slice(0, 20).join(", ") + (missing.length > 20 ? ", ..." : "");
+    throw invalidField("parts", `Parts still missing: ${shown}.`);
+  }
+
+  const multipart = bucket.resumeMultipartUpload(upload.objectKey, upload.r2UploadId);
+  let object: R2Object;
+  try {
+    object = await multipart.complete(parts);
+  } catch (error) {
+    throw new ApiError("conflict", `R2 could not complete upload ${id}: ${errorText(error)}`);
+  }
+
+  if (object.size !== upload.size) {
+    await rejectUpload(upload, bucket);
+    throw invalidField(
+      "size",
+      `The parts add up to ${object.size} bytes, but the upload was created for ${upload.size}.`,
+    );
+  }
+
+  const head = await readHead(bucket, upload.objectKey, upload.size);
+  const sniffed = sniffInput(head, upload.fileName, upload.size);
+  if (!sniffed.ok) {
+    await rejectUpload(upload, bucket);
+    throw new ApiError("unsupported_input", sniffed.reason);
+  }
+
+  const [row] = await db
+    .update(uploads)
+    .set({
+      status: "complete",
+      kind: sniffed.kind,
+      dynamicRange: sniffed.dynamicRange,
+      mayBeAnimated: sniffed.mayBeAnimated,
+      updatedAt: sql`(unixepoch())`,
+    })
+    .where(and(eq(uploads.id, id), eq(uploads.status, "open")))
+    .returning();
+  if (!row) throw new ApiError("conflict", `Upload ${id} changed while it was being completed.`);
+  return row;
+}
+
+/** Aborts an open upload. Completed uploads are left to expire (lifecycle rules). */
+export async function abortUpload(id: string, bucket: Bucket): Promise<Upload> {
+  const upload = await getUpload(id);
+  if (upload.status !== "open") {
+    throw new ApiError(
+      "conflict",
+      `Upload ${id} is ${upload.status}; only open uploads can be aborted.`,
+    );
+  }
+  await bucket.resumeMultipartUpload(upload.objectKey, upload.r2UploadId).abort();
+  const [row] = await db
+    .update(uploads)
+    .set({ status: "aborted", updatedAt: sql`(unixepoch())` })
+    .where(and(eq(uploads.id, id), eq(uploads.status, "open")))
+    .returning();
+  if (!row) throw new ApiError("conflict", `Upload ${id} changed while it was being aborted.`);
+  return row;
+}
+
+/** Reads the first bytes with a ranged get, for sniffing. */
+async function readHead(bucket: Bucket, key: string, size: number): Promise<Uint8Array> {
+  const object = await bucket.get(key, {
+    range: { offset: 0, length: Math.min(SNIFF_BYTES, size) },
+  });
+  if (!object) throw new ApiError("conflict", "The completed upload is missing from storage.");
+  return new Uint8Array(await object.arrayBuffer());
+}
+
+/** Deletes a completed object that will not be used, and marks the upload aborted. */
+async function rejectUpload(upload: Upload, bucket: Bucket): Promise<void> {
+  await bucket.delete(upload.objectKey);
+  await db
+    .update(uploads)
+    .set({ status: "aborted", updatedAt: sql`(unixepoch())` })
+    .where(and(eq(uploads.id, upload.id), eq(uploads.status, "open")));
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

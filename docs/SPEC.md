@@ -69,9 +69,13 @@ Dropped: sharp, bmp-js, bcn-encdec-wasm, a pure npm approach.
 - Repo https://github.com/cwfitzgerald/ctt, v0.6.1, 2026-10-28. Young
   (first release 2026-03-09, one main author). 0.6.1 fixes an etcpak crash
   on CPUs without AVX2.
-- Reads PNG (8 and 16 bit), JPG, TIFF, BMP, WebP, GIF, TGA, EXR, Radiance
-  HDR, DDS and KTX2, detected from bytes. Animated or multi-page files give
-  only the first frame.
+- Reads PNG (8 and 16 bit), JPG, TIFF, BMP, WebP, GIF, EXR, Radiance HDR,
+  and uncompressed DDS and KTX2, detected from bytes. Animated or multi-page
+  files give only the first frame. Tested 2026-11-06 in the image: TGA fails
+  ("format could not be determined"; ctt-cli uses `image::load_from_memory`,
+  which cannot detect TGA), and block-compressed DDS or KTX2 inputs fail
+  ("passthrough: input format ... does not match target"). Upstream drafts
+  in `docs/ISSUES.md`.
 - Format names (`-f`), optionally with an encoder prefix (`intel_bc7`):
   - `bc1` `bc2` `bc3` `bc4` `bc4s` `bc5` `bc5s` `bc6h` `bc6hsf` `bc7`
   - `etc1` (= `etc2_rgb`), `etc2_rgba1` (punch-through), `etc2_rgba`,
@@ -163,15 +167,20 @@ Dropped: sharp, bmp-js, bcn-encdec-wasm, a pure npm approach.
 
 ### 3.1 Inputs
 
-- SDR stills: PNG, JPG, TIFF, BMP, TGA, static GIF, static WebP
+- SDR stills: PNG, JPG, TIFF, BMP, static GIF, static WebP
 - Animated GIF and WebP
 - AVIF (through libvips), JPEG XL (through djxl)
 - HDR: EXR, Radiance HDR
-- Existing DDS and KTX2 files (ctt re-encodes them)
+- Existing uncompressed DDS and KTX2 files (ctt re-encodes them).
+  Block-compressed ones (BC, ETC, ASTC, Basis Universal) are rejected at
+  upload completion: ctt 0.6.1 cannot decode them (2.1).
 - Cubemaps: 4x3 or 3x4 cross, 6x1 strip, equirectangular panorama, or six
   separate faces
-- Not accepted for now: HEIC. Rejected at submit with a clear message.
-  Research item in `docs/TODO.md`.
+- Not accepted for now: HEIC (research item in `docs/TODO.md`) and TGA (no
+  tool in the image reads it, 2.1). Both are recognised and rejected at
+  upload completion with a clear message. TGA has no signature, so it is
+  only recognised when the file name ends in `.tga` and the header passes
+  a strict check (DECISIONS 2026-11-06).
 - Size: uploads go to R2 in parts, so there is no request-size limit on
   inputs (section 7). The limit on getting a file into the sandbox is in
   section 5.4.
@@ -181,7 +190,8 @@ Dropped: sharp, bmp-js, bcn-encdec-wasm, a pure npm approach.
 - BC1 to BC7, BC4/BC5 signed and unsigned, BC6H signed and unsigned
 - ASTC LDR at all 14 block sizes
 - ASTC HDR 4x4 and 6x6 (basisu)
-- ETC1 / ETC2 RGB, ETC2 RGBA, ETC2 RGB A1 (punch-through), EAC R and RG
+- ETC1 / ETC2 RGB, ETC2 RGBA, EAC R and RG. ETC2 RGB A1 (punch-through)
+  is not offered: ctt 0.6.1 has no encoder for it (tested 2026-11-06).
 - Basis Universal KTX2 (opt-in): ETC1S, UASTC LDR, XUASTC LDR, UASTC HDR 6x6
   intermediate
 - Uncompressed formats (for example `rgba16float`)
@@ -213,7 +223,7 @@ Container rules
 | EXR or HDR                   | ASTC HDR 4x4 or 6x6        | basisu                                |
 | EXR or HDR                   | UASTC HDR 6x6 intermediate | basisu                                |
 | HDR cross, strip or panorama | ASTC HDR                   | ctt (float cubemap), splitter, basisu |
-| Existing DDS or KTX2         | any format ctt writes      | ctt                                   |
+| Uncompressed DDS or KTX2     | any format ctt writes      | ctt                                   |
 | any output, opt-in           | Crunch, LZMA               | crunch or xz after the main chain     |
 
 HDR cubemaps for basisu: basisu takes six separate 2D faces and rejects a
@@ -238,20 +248,31 @@ texture array with one layer per frame (libvips writes the frames, ctt
 takes them as several inputs). Frame cap: 256 frames, the array size
 Vulkan and OpenGL ES 3.0 guarantee on all hardware (decided 2026-11-06).
 
+Static GIF and WebP go to ctt directly. The sniffer reads WebP's VP8X
+animation flag; GIF is always probed with `vipsheader -f n-pages` (a static
+WebP has no `n-pages` field, so it must not be probed).
+
 Orientation: no tool has a flip option. `flipY: true` adds `vips flip` at
-the start of the chain. Default: no flip, top-left origin.
+the start of the chain. Default: no flip, top-left origin. Only for
+sources libvips can read in the image (PNG, JPEG, TIFF, GIF, WebP, AVIF,
+and JPEG XL after djxl); EXR, Radiance, BMP, DDS and KTX2 are rejected.
 
 ### 3.4 Conversion options we expose
 
-- `usage: "color" | "normal" | "mask" | "hdr"` sets defaults:
-  - color: sRGB, BC7 (DDS) / ASTC 4x4 or ETC2 RGBA (KTX2)
-  - normal: linear, BC5 / ASTC with basisu `-normal_map` or ctt `--swizzle`
-  - mask: linear, BC4 / EAC R
-  - hdr: linear, BC6H (ctt) / ASTC HDR (basisu). Needs an HDR source.
+- `usage: "color" | "normal" | "mask" | "hdr"` (default `color`) picks the
+  format when `format` is left out, whatever the container (decided
+  2026-11-06, DECISIONS): color BC7, normal BC5, mask BC4, hdr BC6H (needs
+  an HDR source). normal and mask also read the source as linear. Callers
+  who want ASTC or ETC name the format.
 - HDR outputs (BC6H, ASTC HDR, UASTC HDR) from SDR sources are **rejected**
   at submit. basisu could upconvert SDR to HDR, but we do not offer it now.
-- `container`, `format`, `quality`, `mipmaps` (proposal: on, full chain),
-  `mipFilter`, `colorSpace`, `alpha`, `supercompression`, `frames`, `flipY`.
+- `container`, `format`, `quality` (default `normal`), `mipmaps` (default
+  on, full chain), `mipFilter` (`triangle`, `catmull-rom`, `gaussian`,
+  `lanczos3`; mapped to basisu's tent, catmullrom, gaussian, lanczos3),
+  `colorSpace` (how ctt reads the source), `alpha` (ctt's output alpha
+  mode), `supercompression` (default `none` for every tool), `frames`,
+  `cubemap` (`cross`, `strip` or `panorama`, explicit, never guessed), and
+  `flipY`. The live list is `GET /api/formats`.
 - `quality` mapping (proposal; M0 measured it locally, M1b retunes it with
   Cloudflare timings):
 
@@ -323,11 +344,12 @@ The `@cloudflare/sandbox` SDK and image are Apache-2.0. [OK]
 
 Routing and argument building
 
-- A plain function in `server/services/` turns a validated job into steps
-  `{ tool: "vips" | "ctt" | "basisu" | "crunch" | "xz", args: string[] }`.
-  No I/O, unit tested against the routing table.
-- Input type is sniffed from the first bytes in R2 (a ranged `get`) before
-  routing.
+- A plain function (`server/services/routing.ts`) turns a resolved job into
+  steps `{ tool, args: string[] }`. No I/O, unit tested against every row
+  of the routing table.
+- Input type is sniffed from the first 256 bytes in R2 (a ranged `get`)
+  when the upload completes (`server/services/sniff.ts`), and stored on the
+  upload row with its dynamic range and whether it may be animated.
 
 Options per sandbox [VOID]
 
@@ -472,11 +494,17 @@ Settings and conventions [STACK]
 
 ## 7. Interfaces
 
-HTTP API
+HTTP API (built in M1a; every route but health and formats needs a JWT,
+section 11)
 
-- uploads: create, upload part, complete, abort
-- jobs: submit, get status, get result URL
-- list formats
+- `POST /api/uploads` `{ fileName, size }`, `GET /api/uploads/:id`,
+  `PUT /api/uploads/:id/parts/:n`, `POST /api/uploads/:id/complete`,
+  `DELETE /api/uploads/:id` (abort, open uploads only)
+- `POST /api/jobs` `{ inputs: [uploadId], outputs: [spec] }` (202),
+  `GET /api/jobs/:id`, `GET /api/jobs/:id/result` (attachment, `nosniff`,
+  single byte ranges, 416 past the end)
+- `GET /api/formats` (public)
+- Upload size cap: 1 GiB, provisional (DECISIONS 2026-11-06).
 
 MCP tools
 
@@ -490,14 +518,23 @@ MCP tools
 
 - MCP tools and HTTP routes wrap the same service functions and share one
   zod schema per operation.
-- Impossible combinations are zod refinements: ASTC/ETC/EAC/Basis
-  Universal into explicit DDS, HDR outputs from SDR sources, HEIC input,
-  ASTC HDR 6x6 with alpha, LZMA inside KTX2, compressing a volume,
-  mismatched array inputs, too many animation frames.
+- zod checks each request's shape (unknown fields rejected). Impossible
+  combinations are checked in one function, `resolveOutput` in
+  `server/services/options.ts`, because most need the source's kind and
+  dynamic range: KTX2-only formats into explicit DDS, HDR outputs from SDR
+  sources, SDR compression of HDR images, basisu formats from non-EXR/HDR
+  sources, alpha or colorSpace on basisu formats, supercompression outside
+  KTX2, flipY on unflippable sources, animated cubemaps. HEIC, TGA and
+  compressed textures are rejected at upload completion; too many frames
+  fails the job at its probe step. LZMA, volumes and array inputs are not
+  offered yet.
 - `list_formats` returns every output format, its containers, accepted
   inputs and the `usage` presets.
-- [?] Error shape: one structured format (field path, message, allowed
-  values) for both HTTP and MCP.
+- Error shape (decided 2026-11-06): `{ error: { code, message, issues:
+  [{ path, message, allowed? }] } }` for HTTP and MCP alike
+  (`server/services/errors.ts`). Codes: `invalid_request` 400,
+  `unauthorized` 401, `not_found` 404, `conflict` 409, `unsupported_input`
+  422, `not_configured` 503.
 
 ### 7.1 Multipart uploads through the Worker
 

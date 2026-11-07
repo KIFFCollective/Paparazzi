@@ -3,15 +3,14 @@ import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
 import type { StepResult } from "./jobs.ts";
 import {
-  type Preset,
-  type Quality,
+  type PlanJob,
   type Step,
+  frameProbeStep,
   inputFileName,
   outputFileName,
   parseFrameCount,
   planSteps,
-  probeStep,
-} from "./steps.ts";
+} from "./routing.ts";
 
 // Runs one conversion in its own sandbox: copy the input in from R2, run the steps,
 // copy the output back to R2, destroy the sandbox. See docs/SPEC.md section 5.
@@ -19,13 +18,11 @@ import {
 type Storage = ReturnType<typeof createStorage>;
 
 const WORKDIR = "/workspace";
-const MAX_FRAMES = 256; // proposal; the real cap is an open decision (SPEC 11)
 const STDERR_LIMIT = 2000; // characters of stderr kept per step in D1
 
 export type ConvertRequest = {
   jobId: string;
-  preset: Preset;
-  quality: Quality;
+  plan: PlanJob;
   inputKey: string;
   uploads: Storage;
   outputs: Storage;
@@ -54,7 +51,7 @@ export class StepFailedError extends Error {
 }
 
 export async function convert(request: ConvertRequest): Promise<ConvertResult> {
-  const { jobId, preset, quality, inputKey, uploads, outputs, signal } = request;
+  const { jobId, plan, inputKey, uploads, outputs, signal } = request;
   const steps: StepResult[] = [];
   const sandbox = await getSandbox(`job-${jobId}`, {
     // The Worker moves every byte, so the sandbox needs no network (SPEC 5.1).
@@ -68,30 +65,34 @@ export async function convert(request: ConvertRequest): Promise<ConvertResult> {
     if (!source) {
       return { ok: false, error: `Input ${inputKey} not found in the uploads bucket.`, steps };
     }
-    await sandbox.files.writeFile(inputFileName(preset), source.body, { cwd: WORKDIR, signal });
+    await sandbox.files.writeFile(inputFileName(plan.source.kind), source.body, {
+      cwd: WORKDIR,
+      signal,
+    });
     const inMs = Date.now() - inStarted;
 
-    // 2. Probe, when the steps depend on the input (animated frame count).
-    const probe = probeStep(preset);
+    // 2. Probe, when the steps depend on the input (frame count of a GIF or WebP).
+    const probe = frameProbeStep(plan);
     let frameCount: number | undefined;
     if (probe) {
       const stdout = await runStep(sandbox, probe, steps, signal);
-      frameCount = parseFrameCount(stdout, MAX_FRAMES);
+      frameCount = parseFrameCount(stdout);
     }
 
     // 3. The conversion steps, in order. Any non-zero exit stops the job.
-    for (const step of planSteps(preset, quality, { frameCount })) {
+    for (const step of planSteps(plan, { frameCount })) {
       await runStep(sandbox, step, steps, signal);
     }
 
     // 4. Output: read the file back and store it.
-    // M0 buffers the output in Worker memory, because R2 `put` needs a known length and
-    // outputs are far below the 128 MB isolate limit. Streaming with a known length is
-    // an M1 item (SPEC 5.4).
+    // The output is buffered in Worker memory, because R2 `put` needs a known length.
+    // Outputs near the 128 MB isolate limit would fail here; streaming them is an M1b
+    // item (SPEC 5.4, roadmap).
     const outStarted = Date.now();
-    const file = await sandbox.files.readFile(outputFileName(preset), { cwd: WORKDIR, signal });
+    const outputName = outputFileName(plan.output);
+    const file = await sandbox.files.readFile(outputName, { cwd: WORKDIR, signal });
     const bytes = await file.arrayBuffer();
-    const outputKey = `jobs/${jobId}/${outputFileName(preset)}`;
+    const outputKey = `jobs/${jobId}/${outputName}`;
     await outputs.put(outputKey, bytes, {
       httpMetadata: { contentType: "application/octet-stream" },
     });

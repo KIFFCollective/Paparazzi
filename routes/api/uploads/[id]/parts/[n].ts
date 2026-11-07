@@ -1,0 +1,24 @@
+import { defineHandler } from "void";
+import { uploadsBucket } from "../../../../../server/buckets.ts";
+import { requireCaller } from "../../../../../server/auth.ts";
+import { errorResponse } from "../../../../../server/http.ts";
+import { uploadPart } from "../../../../../server/services/uploads.ts";
+
+// PUT /api/uploads/:id/parts/:n   raw bytes, with Content-Length
+// Parts may be sent in parallel and retried; a retry replaces the earlier attempt.
+export const PUT = defineHandler(requireCaller, async (c) => {
+  try {
+    const lengthHeader = c.req.header("content-length");
+    const contentLength = lengthHeader === undefined ? undefined : Number(lengthHeader);
+    const result = await uploadPart(
+      c.req.param("id") ?? "",
+      Number(c.req.param("n") ?? ""),
+      contentLength,
+      c.req.raw.body,
+      uploadsBucket(c.env.UPLOADS),
+    );
+    return c.json(result);
+  } catch (error) {
+    return errorResponse(error);
+  }
+});

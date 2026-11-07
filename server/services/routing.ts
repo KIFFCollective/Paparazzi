@@ -1,0 +1,222 @@
+import type { CubemapLayout, MipFilter, Quality, ResolvedOutput, SourceInfo } from "./options.ts";
+import { MAX_FRAMES } from "./options.ts";
+import type { InputKind } from "./sniff.ts";
+
+// Turns a resolved job into the commands to run inside the sandbox: the routing table
+// in docs/SPEC.md 3.3 as code. Plain functions with no I/O, unit tested against every
+// row of the table (test/routing.test.ts).
+//
+// Every command is an argument array, never a shell string (AGENTS.md).
+
+export type StepTool = "ctt" | "basisu" | "vips" | "vipsheader" | "djxl" | "node";
+
+export type Step = { tool: StepTool; args: string[] };
+
+/** Our cubemap splitter, copied into the image from container/tools/. */
+export const SPLIT_CUBEMAP_SCRIPT = "/opt/paparazzi/tools/split-cubemap-dds.ts";
+
+export type PlanJob = { source: SourceInfo; output: ResolvedOutput };
+
+/** Facts learned inside the sandbox before planning: the frame count of a GIF or WebP. */
+export type PlanInfo = { frameCount?: number };
+
+const EXTENSION: Record<InputKind, string> = {
+  png: "png",
+  jpeg: "jpg",
+  tiff: "tif",
+  bmp: "bmp",
+  gif: "gif",
+  webp: "webp",
+  avif: "avif",
+  jxl: "jxl",
+  exr: "exr",
+  radiance: "hdr",
+  dds: "dds",
+  ktx2: "ktx2",
+};
+
+/** The input's name inside the sandbox. Tools pick their decoder from the extension. */
+export function inputFileName(kind: InputKind): string {
+  return `in.${EXTENSION[kind]}`;
+}
+
+export function outputFileName(output: ResolvedOutput): string {
+  return `out.${output.container}`;
+}
+
+/** The probe to run first, when the plan depends on how many frames the input has. */
+export function frameProbeStep(job: PlanJob): Step | undefined {
+  if (!job.source.mayBeAnimated) return undefined;
+  return { tool: "vipsheader", args: ["-f", "n-pages", inputFileName(job.source.kind)] };
+}
+
+/** Parses `vipsheader -f n-pages` output. Rejects anything that is not a sane count. */
+export function parseFrameCount(stdout: string): number {
+  const count = Number.parseInt(stdout.trim(), 10);
+  if (!Number.isInteger(count) || count < 1) {
+    throw new Error(`Could not read the frame count from "${stdout.trim()}".`);
+  }
+  if (count > MAX_FRAMES) {
+    throw new Error(`The animation has ${count} frames; the limit is ${MAX_FRAMES}.`);
+  }
+  return count;
+}
+
+/** The full command list for a job. `info` carries the probe result where one ran. */
+export function planSteps(job: PlanJob, info: PlanInfo = {}): Step[] {
+  const decode = decodeSteps(job, info);
+  const flip = job.output.flipY ? flipSteps(decode.files) : { steps: [], files: decode.files };
+  const encode =
+    job.output.tool === "basisu"
+      ? basisuSteps(flip.files, job.output)
+      : [cttStep(flip.files, job.output)];
+  return [...decode.steps, ...flip.steps, ...encode];
+}
+
+// --- Stage 1: get the source into files the encoder reads ------------------------
+
+type Stage = { steps: Step[]; files: string[] };
+
+function decodeSteps(job: PlanJob, info: PlanInfo): Stage {
+  const input = inputFileName(job.source.kind);
+  switch (job.source.kind) {
+    case "avif":
+      // ctt has no AVIF decoder; libvips does (through libheif).
+      return { steps: [vips(["copy", input, "decoded.png"])], files: ["decoded.png"] };
+
+    case "jxl":
+      // djxl, because VIPS_BLOCK_UNTRUSTED blocks libvips's JXL loader (DECISIONS).
+      return { steps: [{ tool: "djxl", args: [input, "decoded.png"] }], files: ["decoded.png"] };
+
+    case "gif":
+    case "webp":
+      return frameSteps(job, input, info);
+
+    default:
+      // ctt reads PNG, JPEG, TIFF, BMP, EXR, Radiance HDR, DDS and KTX2 directly.
+      return { steps: [], files: [input] };
+  }
+}
+
+/** GIF and WebP: one frame goes to ctt as-is; an animation is split by libvips. */
+function frameSteps(job: PlanJob, input: string, info: PlanInfo): Stage {
+  if (!job.source.mayBeAnimated) return { steps: [], files: [input] };
+  const frameCount = info.frameCount;
+  if (frameCount === undefined) {
+    throw new Error("A possibly animated input needs the frame count from the probe step.");
+  }
+  if (frameCount === 1) return { steps: [], files: [input] };
+
+  const wanted = job.output.frames === "first" ? 1 : frameCount;
+  const files = Array.from({ length: wanted }, (_, i) => `frame_${i}.png`);
+  const steps = files.map((file, i) => vips(["copy", `${input}[page=${i}]`, file]));
+  return { steps, files };
+}
+
+// --- Stage 2: optional vertical flip ---------------------------------------------
+
+/** No tool has a flip option, so libvips flips each file first (SPEC 3.3). */
+function flipSteps(files: string[]): Stage {
+  const flipped = files.map((_, i) => `flipped_${i}.png`);
+  const steps = files.map((file, i) => vips(["flip", file, flipped[i], "vertical"]));
+  return { steps, files: flipped };
+}
+
+// --- Stage 3: encode -------------------------------------------------------------
+
+const CTT_QUALITY: Record<Quality, string> = { fast: "fast", normal: "basic", high: "slow" };
+const CTT_LAYOUT: Record<CubemapLayout, string> = {
+  cross: "cross",
+  strip: "strip",
+  panorama: "equirectangular",
+};
+
+/**
+ * One ctt command. Several files without --cubemap make a 2D texture array, one layer
+ * per file (animation frames).
+ */
+function cttStep(files: string[], output: ResolvedOutput): Step {
+  const args = [...files, "-o", outputFileName(output), "-f", output.format];
+  args.push("--quality", CTT_QUALITY[output.quality]);
+  if (output.mipmaps) {
+    args.push("--mipmap");
+    if (output.mipFilter) args.push("--mipmap-filter", output.mipFilter);
+  }
+  if (output.cubemap) {
+    args.push("--cubemap", "--cubemap-layout", CTT_LAYOUT[output.cubemap]);
+  }
+  if (output.colorSpace) args.push("--input-color-space", output.colorSpace);
+  if (output.alpha) args.push("--output-alpha", output.alpha);
+  // ctt takes the level attached with "=", or none for the default (docs/tools).
+  if (output.supercompression === "zstd") args.push("--zstd");
+  if (output.supercompression === "zlib") args.push("--zlib");
+  return { tool: "ctt", args };
+}
+
+// Quality mapping from docs/SPEC.md 3.4 (to be retuned with Cloudflare timings, M1b).
+const BASISU_UASTC_LEVEL: Record<Quality, string> = { fast: "0", normal: "1", high: "3" };
+const BASISU_6X6_LEVEL: Record<Quality, string> = { fast: "0", normal: "2", high: "5" };
+const BASISU_MIP_FILTER: Record<MipFilter, string> = {
+  triangle: "tent",
+  "catmull-rom": "catmullrom",
+  gaussian: "gaussian",
+  lanczos3: "lanczos3",
+};
+
+function basisuMode(output: ResolvedOutput): string[] {
+  switch (output.format) {
+    case "astc_hdr_4x4":
+      return ["-hdr", "-uastc_level", BASISU_UASTC_LEVEL[output.quality]];
+    case "astc_hdr_6x6":
+      return ["-hdr_6x6", "-hdr_6x6_level", BASISU_6X6_LEVEL[output.quality]];
+    case "uastc_hdr_6x6":
+      return ["-hdr_6x6i", "-hdr_6x6i_level", BASISU_6X6_LEVEL[output.quality]];
+    default:
+      throw new Error(`${output.format} is not a basisu format.`);
+  }
+}
+
+/**
+ * basisu commands. basisu takes six 2D faces and rejects a cubemap DDS, so a cubemap
+ * goes through ctt (projection into a float cubemap) and our splitter first (SPEC 3.3).
+ */
+function basisuSteps(files: string[], output: ResolvedOutput): Step[] {
+  const steps: Step[] = [];
+  let inputs = files;
+  if (output.cubemap) {
+    const faces = Array.from({ length: 6 }, (_, i) => `face_${i}.dds`);
+    steps.push({
+      tool: "ctt",
+      args: [
+        ...files,
+        "-o",
+        "cube.dds",
+        "-f",
+        "rgba16float",
+        "--cubemap",
+        "--cubemap-layout",
+        CTT_LAYOUT[output.cubemap],
+      ],
+    });
+    steps.push({ tool: "node", args: [SPLIT_CUBEMAP_SCRIPT, "cube.dds", "face"] });
+    inputs = faces;
+  }
+
+  const args = [...basisuMode(output)];
+  if (output.cubemap) args.push("-cubemap");
+  if (output.mipmaps) {
+    args.push("-mipmap");
+    if (output.mipFilter) args.push("-mip_filter", BASISU_MIP_FILTER[output.mipFilter]);
+  }
+  // basisu supercompresses 4x4 and 6x6 KTX2 files with zstd unless told not to.
+  if (output.supercompression === "none" && output.format !== "uastc_hdr_6x6") {
+    args.push("-ktx2_no_zstandard");
+  }
+  args.push(...inputs, "-output_file", outputFileName(output));
+  steps.push({ tool: "basisu", args });
+  return steps;
+}
+
+function vips(args: string[]): Step {
+  return { tool: "vips", args };
+}

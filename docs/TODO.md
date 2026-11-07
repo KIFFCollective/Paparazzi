@@ -31,11 +31,17 @@ items need a person (accounts, money, legal, decisions).
 - **[Operator] Pricing (milestone M3).** Design the pricing model, plans,
   quotas and retention per plan. Starting facts are in `docs/SPEC.md`
   section 12. Not started until the service works end to end.
-- **[Agent] UUID v7 for job and upload IDs (M1a).** The `uuid` package is approved
-  (2026-11-06); add it with an exact pin and replace `crypto.randomUUID()`.
-- **[Agent] Deploy the image without `fuse3` and `s3fs`** (removed 2026-11-06, smoke
-  tested locally only) and run the probe route afterwards. Can ride along with the
-  first M1a deploy.
+- **[Operator] Deploy M1a.** Needs a production secret first: generate at least 32
+  random bytes, keep a copy where you mint tokens, and run `void secret put JWT_SECRET`.
+  The deploy applies the destructive migration that drops the M0 `jobs` table (M0 test
+  rows only). The deploy also ships the image without `fuse3` and `s3fs`. Afterwards
+  run the probe route and `PAPARAZZI_TOKEN=... node scripts/smoke-convert.ts <worker>`,
+  and check that a large rejected part answers promptly (DECISIONS 2026-11-06).
+- **[Operator] File the ctt issues** drafted in `docs/ISSUES.md` (TGA detection,
+  decoding compressed inputs). When a ctt release fixes them, add TGA and compressed
+  DDS/KTX2 back (sniff.ts, SPEC 3.1).
+- **[Agent] Optional: decode compressed DDS/KTX2 with basisu `-unpack`** before ctt, if
+  users ask before ctt can decode them.
 - **[Operator] Retention periods (SPEC 11).** Still open; does not block M1.
 - **[Agent] Revisit JPEG XL through libvips.** JXL currently uses `djxl` because
   `VIPS_BLOCK_UNTRUSTED` blocks libvips's JXL loader (DECISIONS 2026-11-05). Check on

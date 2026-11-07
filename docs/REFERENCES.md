@@ -134,3 +134,18 @@ Tool version 2.50.0 (read 2026-11-05).
 | xz / liblzma            | https://raw.githubusercontent.com/tukaani-project/xz/master/COPYING                       |
 | Debian liblzma5         | https://packages.debian.org/trixie/liblzma5                                               |
 | Cloudflare sandbox SDK  | https://github.com/cloudflare/sandbox-sdk                                                 |
+
+## Added in M1a (2026-11-06)
+
+- Test fixture `fox.avif`: link-u/avif-sample-images,
+  https://github.com/link-u/avif-sample-images (CC-BY-SA 4.0). Downloaded by
+  `scripts/fetch-fixtures.ts` for local tests only; never committed or distributed.
+- `hono/jwt` (Hono 4.13.13): `verify` checks `exp` and `nbf` only when present
+  (`node_modules/hono/dist/utils/jwt/jwt.js`), so the gate requires `exp` itself.
+- `uuid` 14.0.3 (MIT), `v7()`.
+- Void D1 guide (`node_modules/void/docs/guide/database/d1.md`): read replication and
+  `withSession("first-primary")`. Void server routing guide: `withValidator` error shape.
+- ctt-cli 0.6.1 source (crates.io): `image` 0.25 with default features, decoded with
+  `image::load_from_memory`.
+- DXGI_FORMAT, D3DFORMAT and VkFormat values used by the sniffer; float and compressed
+  codes checked against files ctt and basisu wrote (`server/services/sniff.ts`).

@@ -1,35 +1,21 @@
 import { and, db, eq, sql } from "void/db";
 import { type Job, jobs } from "../../db/schema.ts";
-import type { Preset } from "./steps.ts";
+import { ApiError, fromZodError, invalidField } from "./errors.ts";
+import { newId } from "./ids.ts";
+import {
+  type ResolvedOutput,
+  type SourceInfo,
+  type SubmitJobRequest,
+  resolveOutput,
+  submitJobSchema,
+} from "./options.ts";
+import { readUploadFromPrimary } from "./primary.ts";
+import type { InputKind } from "./sniff.ts";
 
-// Job rows and their status changes. Every change is a conditional UPDATE that names
-// the status it expects, and the caller checks whether a row actually changed. That
-// is the whole concurrency story (TECH_STACK principle 5): a duplicate queue delivery
-// finds no `queued` row to claim and stops.
-
-export async function createJob(id: string, preset: Preset, inputKey: string): Promise<void> {
-  await db.insert(jobs).values({ id, status: "queued", preset, inputKey });
-}
-
-/** Moves a job from `queued` to `running`. Returns false if someone else got it first. */
-export async function claimJob(id: string): Promise<boolean> {
-  const changed = await db
-    .update(jobs)
-    .set({ status: "running", updatedAt: sql`(unixepoch())` })
-    .where(and(eq(jobs.id, id), eq(jobs.status, "queued")))
-    .returning({ id: jobs.id });
-  return changed.length === 1;
-}
-
-/** Moves a job from `running` back to `queued`, for example when no sandbox was free. */
-export async function releaseJob(id: string): Promise<boolean> {
-  const changed = await db
-    .update(jobs)
-    .set({ status: "queued", updatedAt: sql`(unixepoch())` })
-    .where(and(eq(jobs.id, id), eq(jobs.status, "running")))
-    .returning({ id: jobs.id });
-  return changed.length === 1;
-}
+// Job rows and their status changes (docs/SPEC.md 8). Every change is a conditional
+// UPDATE that names the status it expects, and the caller checks whether a row actually
+// changed. That is the whole concurrency story (TECH_STACK principle 5): a duplicate
+// queue delivery finds no `queued` row to claim and stops.
 
 export type StepResult = {
   tool: string;
@@ -38,28 +24,136 @@ export type StepResult = {
   stderr: string;
 };
 
+/** Validates a submit request and stores the job as `queued`. The caller enqueues it. */
+export async function submitJob(owner: string, body: unknown): Promise<Job> {
+  const parsed = submitJobSchema.safeParse(body);
+  if (!parsed.success) throw fromZodError(parsed.error);
+  const request: SubmitJobRequest = parsed.data;
+
+  // Read from the primary: an upload completed a moment ago must count as complete.
+  const uploadId = request.inputs[0];
+  const upload = await readUploadFromPrimary(uploadId);
+  if (!upload) throw invalidField("inputs.0", `No upload with ID ${uploadId}.`);
+  if (upload.status !== "complete" || !upload.kind || !upload.dynamicRange) {
+    throw invalidField(
+      "inputs.0",
+      `Upload ${uploadId} is ${upload.status}; only complete uploads can be used.`,
+    );
+  }
+
+  const source: SourceInfo = {
+    kind: upload.kind as InputKind,
+    dynamicRange: upload.dynamicRange,
+    mayBeAnimated: upload.mayBeAnimated ?? false,
+  };
+  const { output, notes } = resolveOutput(request.outputs[0], source, "outputs.0");
+
+  const [row] = await db
+    .insert(jobs)
+    .values({
+      id: newId(),
+      owner,
+      status: "queued",
+      inputs: JSON.stringify(request.inputs),
+      source: JSON.stringify(source),
+      inputKey: upload.objectKey,
+      outputs: JSON.stringify([output]),
+      notes: JSON.stringify(notes),
+    })
+    .returning();
+  return row;
+}
+
+export async function getJob(id: string): Promise<Job> {
+  const rows = await db.select().from(jobs).where(eq(jobs.id, id)).limit(1);
+  if (!rows[0]) throw new ApiError("not_found", `No job with ID ${id}.`);
+  return rows[0];
+}
+
+/** Moves a job from `queued` to `running`. Returns false if someone else got it first. */
+export async function claimJob(id: string): Promise<boolean> {
+  return changeStatus(id, "queued", { status: "running" });
+}
+
+/** Moves a job from `running` back to `queued`, for example when no sandbox was free. */
+export async function releaseJob(id: string): Promise<boolean> {
+  return changeStatus(id, "running", { status: "queued" });
+}
+
 export async function finishJob(
   id: string,
   outcome:
-    | { ok: true; outputKey: string; steps: StepResult[] }
+    | { ok: true; outputKey: string; outputBytes: number; steps: StepResult[] }
     | { ok: false; error: string; steps: StepResult[] },
 ): Promise<boolean> {
   const values = outcome.ok
     ? {
         status: "succeeded" as const,
         outputKey: outcome.outputKey,
+        outputBytes: outcome.outputBytes,
         steps: JSON.stringify(outcome.steps),
       }
     : { status: "failed" as const, error: outcome.error, steps: JSON.stringify(outcome.steps) };
+  return changeStatus(id, "running", values);
+}
+
+async function changeStatus(
+  id: string,
+  from: Job["status"],
+  values: Partial<typeof jobs.$inferInsert>,
+): Promise<boolean> {
   const changed = await db
     .update(jobs)
     .set({ ...values, updatedAt: sql`(unixepoch())` })
-    .where(and(eq(jobs.id, id), eq(jobs.status, "running")))
+    .where(and(eq(jobs.id, id), eq(jobs.status, from)))
     .returning({ id: jobs.id });
   return changed.length === 1;
 }
 
-export async function getJob(id: string): Promise<Job | undefined> {
-  const rows = await db.select().from(jobs).where(eq(jobs.id, id)).limit(1);
-  return rows[0];
+// --- What callers see ------------------------------------------------------------
+
+export type JobView = {
+  id: string;
+  status: Job["status"];
+  inputs: string[];
+  outputs: ResolvedOutput[];
+  notes: string[];
+  /** Present once the job succeeded. Relative to the API host. */
+  resultUrl?: string;
+  outputBytes?: number;
+  error?: string;
+  steps?: StepResult[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+export function toJobView(job: Job): JobView {
+  const view: JobView = {
+    id: job.id,
+    status: job.status,
+    inputs: JSON.parse(job.inputs),
+    outputs: JSON.parse(job.outputs),
+    notes: JSON.parse(job.notes),
+    createdAt: job.createdAt,
+    updatedAt: job.updatedAt,
+  };
+  if (job.status === "succeeded") {
+    view.resultUrl = `/api/jobs/${job.id}/result`;
+    if (job.outputBytes !== null) view.outputBytes = job.outputBytes;
+  }
+  if (job.error) view.error = job.error;
+  if (job.steps) view.steps = JSON.parse(job.steps);
+  return view;
+}
+
+/** The facts the consumer needs to plan and run a job. */
+export function jobPlan(job: Job): { source: SourceInfo; output: ResolvedOutput } {
+  const outputs: ResolvedOutput[] = JSON.parse(job.outputs);
+  return { source: JSON.parse(job.source), output: outputs[0] };
+}
+
+/** The download file name: the job ID plus the container's extension. */
+export function resultFileName(job: Job): string {
+  const output = jobPlan(job).output;
+  return `${job.id}.${output.container}`;
 }

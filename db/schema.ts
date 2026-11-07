@@ -1,26 +1,79 @@
 import { sql } from "void/db";
-import { integer, sqliteTable, text } from "void/schema-d1";
+import { integer, primaryKey, sqliteTable, text } from "void/schema-d1";
 
-// One row per conversion job. M0 keeps the columns minimal; M1 adds owner, upload and
-// option columns. Status changes always go through a conditional UPDATE
-// (see server/services/jobs.ts), never a plain overwrite.
+// Status changes always go through a conditional UPDATE that names the status it
+// expects (see server/services/uploads.ts and jobs.ts), never a plain overwrite.
+//
+// Timestamps come from SQLite, not from JS, because Temporal is not available in the
+// deployed runtime (docs/DECISIONS.md).
+
+const createdAt = () =>
+  integer("created_at")
+    .notNull()
+    .default(sql`(unixepoch())`);
+const updatedAt = () =>
+  integer("updated_at")
+    .notNull()
+    .default(sql`(unixepoch())`);
+
+/** One row per upload: an R2 multipart upload while open, a source file once complete. */
+export const uploads = sqliteTable("uploads", {
+  id: text("id").primaryKey(),
+  /** The `sub` claim of the token that created it. Checked from M2 on. */
+  owner: text("owner").notNull(),
+  status: text("status", { enum: ["open", "complete", "aborted", "expired"] }).notNull(),
+  /** Name the client gave. Used only for the TGA check and download names. */
+  fileName: text("file_name").notNull(),
+  size: integer("size").notNull(),
+  partSize: integer("part_size").notNull(),
+  partCount: integer("part_count").notNull(),
+  /** Key in the uploads bucket. Picked by the server, never by the client. */
+  objectKey: text("object_key").notNull(),
+  /** R2's multipart upload ID. */
+  r2UploadId: text("r2_upload_id").notNull(),
+  // Filled in when the upload completes and its bytes have been sniffed.
+  kind: text("kind"),
+  dynamicRange: text("dynamic_range", { enum: ["sdr", "hdr"] }),
+  mayBeAnimated: integer("may_be_animated", { mode: "boolean" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Etags of uploaded parts. A retried part overwrites its row. */
+export const uploadParts = sqliteTable(
+  "upload_parts",
+  {
+    uploadId: text("upload_id").notNull(),
+    partNumber: integer("part_number").notNull(),
+    etag: text("etag").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.uploadId, table.partNumber] })],
+);
+
+/** One row per conversion job. */
 export const jobs = sqliteTable("jobs", {
   id: text("id").primaryKey(),
-  status: text("status", { enum: ["queued", "running", "succeeded", "failed"] }).notNull(),
-  preset: text("preset").notNull(),
+  owner: text("owner").notNull(),
+  status: text("status", {
+    enum: ["queued", "running", "succeeded", "failed", "expired"],
+  }).notNull(),
+  /** JSON array of upload IDs. Exactly one in v1. */
+  inputs: text("inputs").notNull(),
+  /** JSON: the source facts routing needs (kind, dynamic range, animation). */
+  source: text("source").notNull(),
   inputKey: text("input_key").notNull(),
+  /** JSON array of resolved outputs, every default filled in. Exactly one in v1. */
+  outputs: text("outputs").notNull(),
+  /** JSON array of notes for the caller, for example "the output is KTX2". */
+  notes: text("notes").notNull(),
   outputKey: text("output_key"),
+  outputBytes: integer("output_bytes"),
   // JSON array of step results: tool, exit code, milliseconds, trimmed stderr.
   steps: text("steps"),
   error: text("error"),
-  // Timestamps come from SQLite, not from JS, because Temporal is not available in
-  // every runtime we test in yet (docs/DECISIONS.md).
-  createdAt: integer("created_at")
-    .notNull()
-    .default(sql`(unixepoch())`),
-  updatedAt: integer("updated_at")
-    .notNull()
-    .default(sql`(unixepoch())`),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
 
+export type Upload = typeof uploads.$inferSelect;
 export type Job = typeof jobs.$inferSelect;

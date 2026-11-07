@@ -1,0 +1,17 @@
+import { defineHandler } from "void";
+import { uploadsBucket } from "../../../../server/buckets.ts";
+import { requireCaller } from "../../../../server/auth.ts";
+import { errorResponse } from "../../../../server/http.ts";
+import { completeUpload, toUploadView } from "../../../../server/services/uploads.ts";
+
+// POST /api/uploads/:id/complete
+// Joins the parts, checks the size and sniffs the file type. Only complete uploads can
+// be used in a job.
+export const POST = defineHandler(requireCaller, async (c) => {
+  try {
+    const upload = await completeUpload(c.req.param("id") ?? "", uploadsBucket(c.env.UPLOADS));
+    return c.json(toUploadView(upload));
+  } catch (error) {
+    return errorResponse(error);
+  }
+});

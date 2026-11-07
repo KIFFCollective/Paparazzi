@@ -153,3 +153,47 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-11-06: `fuse3` and `s3fs` removed from the converter image, since R2 mounts are
   not possible through Void (option B is used). All 11 image smoke presets still pass.
   Add them back only if SPEC 5.4 option A returns.
+- 2026-11-06: TGA detection: the name gates the check, the bytes decide. TGA has no
+  signature, so the sniffer runs a strict 18-byte header check only for `.tga` names.
+  TGA is then rejected anyway: no tool in the image reads it (ctt-cli guesses formats
+  from content with `image::load_from_memory`, and libvips needs ImageMagick). Dropped
+  from v1; upstream request drafted for ctt (`docs/ISSUES.md`).
+- 2026-11-06: Compressed DDS and KTX2 inputs are rejected at upload completion. ctt 0.6.1
+  cannot decode block-compressed inputs ("passthrough: input format ... does not match
+  target"), even without mipmaps. Uncompressed textures still re-encode. Same approach as
+  TGA: drop for now, ask ctt upstream. Alternative for later: decode with basisu
+  `-unpack` first.
+- 2026-11-06: ETC2 RGB A1 removed from the outputs; ctt 0.6.1 has no encoder for it.
+  `flipY` is limited to sources libvips reads in the image (not EXR, Radiance, BMP, DDS,
+  KTX2). Static WebP is not probed for frames (it has no `n-pages`); the sniffer reads
+  WebP's VP8X animation flag instead, and GIF is always probed.
+- 2026-11-06: The cubemap layout is an explicit option (`cross`, `strip`, `panorama`),
+  never guessed from the aspect ratio.
+- 2026-11-06: One error shape, built by services (`ApiError` in
+  `server/services/errors.ts`), not Void's `withValidator` shape, which has no codes or
+  allowed values. Routes call zod themselves and answer with `errorResponse`.
+- 2026-11-06: Output rules live in one function, `resolveOutput`, rather than zod
+  refinements, because most depend on the source's kind and dynamic range. zod checks
+  shapes only (strict objects, so unknown fields such as `lzma` are rejected).
+- 2026-11-06: `usage` picks the format whatever the container (color BC7, normal BC5,
+  mask BC4, hdr BC6H). SPEC 3.4 had suggested "ASTC 4x4 or ETC2 RGBA" for KTX2 without
+  deciding; one rule is easier to explain. Supercompression defaults to `none` for every
+  tool, so basisu outputs are no longer zstd-compressed unless asked.
+- 2026-11-06: Upload size cap 1 GiB, provisional. A file must also be copied into the
+  sandbox (150 MiB proven in M0, 72 MB tested in M1a) and fit the time budget.
+- 2026-11-06: Work-deciding reads (the part list at completion, the upload's status at
+  submit) use raw D1 with `env.DB.withSession("first-primary")`, as Void's D1 guide says.
+  Void's request `db` reads from a replica that may lag, and Void exposes no primary
+  Drizzle session. Writes need nothing special.
+- 2026-11-06: The M0 `jobs` table is dropped and recreated (migration with Void's
+  `-- void:allow-destructive` pragma). It held only M0 test rows. drizzle-kit asks
+  interactively about renamed columns, so the change was generated as two migrations:
+  drop, then create.
+- 2026-11-06: The M0 presets and the dev route (`convert.dev.ts`) are gone. Smoke cases
+  live in `scripts/cases.ts` as job options, run by `smoke-image.ts` (plain Docker,
+  through the real sniffer, resolver and router) and `smoke-convert.ts` (the real API).
+- 2026-11-06: Local check: Node's `fetch` sending a large part that the Worker rejects
+  before reading it waits until the request times out; curl gets the 400 in 0.24 s. The
+  server answers correctly, so this is client and local proxy behaviour. Cancelling the
+  unread body did not change it, so no workaround is in the code. Recheck on the deployed
+  Worker.

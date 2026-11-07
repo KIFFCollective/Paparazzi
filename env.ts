@@ -2,6 +2,11 @@ import { defineEnv, string } from "void/env";
 
 // Server values. Set production values with `void secret put <NAME>`; local values go in .env.
 export default defineEnv({
+  // HMAC key for the HS256 tokens that gate the API (server/auth.ts). Optional so the
+  // app starts without it; API routes answer 503 until it is set. At least 32 random
+  // bytes. Mint tokens with scripts/mint-token.ts.
+  JWT_SECRET: string().optional(),
+
   // Bearer token for the M0 probe route (routes/api/m0/probe.ts). Optional: when it is
   // not set, the route answers 404. Remove together with the route.
   M0_PROBE_TOKEN: string().optional(),

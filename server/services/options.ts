@@ -1,0 +1,288 @@
+import { z } from "zod";
+import { invalidField } from "./errors.ts";
+import {
+  type Container,
+  FORMAT_IDS,
+  FORMATS,
+  type FormatInfo,
+  type Tool,
+  UNAVAILABLE_FORMATS,
+  findFormat,
+  supercompressionChoices,
+} from "./formats.ts";
+import type { DynamicRange, InputKind } from "./sniff.ts";
+
+// Request schemas and the rules that decide whether a requested output can be made
+// from a given source (docs/SPEC.md 3.2 to 3.4 and 7).
+//
+// zod checks the shape of each request. Rules that depend on the source file (its kind
+// and dynamic range) or on several fields at once live in resolveOutput below, in one
+// readable list, so every rule is in one place and unit tested (test/options.test.ts).
+
+export const QUALITIES = ["fast", "normal", "high"] as const;
+export const USAGES = ["color", "normal", "mask", "hdr"] as const;
+export const MIP_FILTERS = ["triangle", "catmull-rom", "gaussian", "lanczos3"] as const;
+export const COLOR_SPACES = ["srgb", "linear"] as const;
+export const ALPHA_MODES = ["straight", "premultiplied", "opaque"] as const;
+export const SUPERCOMPRESSIONS = ["none", "zstd", "zlib"] as const;
+export const FRAME_MODES = ["array", "first"] as const;
+export const CUBEMAP_LAYOUTS = ["cross", "strip", "panorama"] as const;
+
+export type Quality = (typeof QUALITIES)[number];
+export type Usage = (typeof USAGES)[number];
+export type MipFilter = (typeof MIP_FILTERS)[number];
+export type ColorSpace = (typeof COLOR_SPACES)[number];
+export type AlphaMode = (typeof ALPHA_MODES)[number];
+export type Supercompression = (typeof SUPERCOMPRESSIONS)[number];
+export type FrameMode = (typeof FRAME_MODES)[number];
+export type CubemapLayout = (typeof CUBEMAP_LAYOUTS)[number];
+
+/** Animated inputs become a texture array with at most this many layers (SPEC 3.3). */
+export const MAX_FRAMES = 256;
+
+/**
+ * Largest upload accepted. Provisional: files must also be copied into the sandbox
+ * (SPEC 5.4, 150 MiB proven) and fit the job time budget. Revisit with pricing (M3).
+ */
+export const MAX_UPLOAD_BYTES = 1024 * 1024 * 1024;
+
+// --- Request shapes -------------------------------------------------------------
+
+export const outputSpecSchema = z.strictObject({
+  // A plain string here, checked against the catalog in resolveOutput, so that formats
+  // v1 does not write get their specific reason instead of a generic enum error.
+  format: z.string().optional(),
+  usage: z.enum(USAGES).optional(),
+  container: z.enum(["dds", "ktx2"]).optional(),
+  quality: z.enum(QUALITIES).optional(),
+  mipmaps: z.boolean().optional(),
+  mipFilter: z.enum(MIP_FILTERS).optional(),
+  colorSpace: z.enum(COLOR_SPACES).optional(),
+  alpha: z.enum(ALPHA_MODES).optional(),
+  supercompression: z.enum(SUPERCOMPRESSIONS).optional(),
+  frames: z.enum(FRAME_MODES).optional(),
+  cubemap: z.enum(CUBEMAP_LAYOUTS).optional(),
+  flipY: z.boolean().optional(),
+});
+
+export type OutputSpec = z.infer<typeof outputSpecSchema>;
+
+export const submitJobSchema = z.strictObject({
+  // Lists from the start so batches and multi-file inputs can be added later without
+  // breaking clients. v1 takes exactly one of each (DECISIONS 2026-11-06).
+  inputs: z.array(z.uuid()).length(1, "v1 takes exactly one input per job."),
+  outputs: z
+    .array(outputSpecSchema)
+    .length(1, "v1 writes exactly one output per job; submit one job per output."),
+});
+
+export type SubmitJobRequest = z.infer<typeof submitJobSchema>;
+
+export const createUploadSchema = z.strictObject({
+  fileName: z.string().min(1).max(255),
+  size: z
+    .int()
+    .positive()
+    .max(MAX_UPLOAD_BYTES, `Uploads are limited to ${MAX_UPLOAD_BYTES} bytes for now.`),
+});
+
+export type CreateUploadRequest = z.infer<typeof createUploadSchema>;
+
+// --- Resolving an output against its source -------------------------------------
+
+/** What resolveOutput needs to know about the source (stored on the upload row). */
+export type SourceInfo = {
+  kind: InputKind;
+  dynamicRange: DynamicRange;
+  mayBeAnimated: boolean;
+};
+
+/** A fully decided output: every default filled in. Stored on the job row. */
+export type ResolvedOutput = {
+  format: string;
+  tool: Tool;
+  container: Container;
+  usage: Usage;
+  quality: Quality;
+  mipmaps: boolean;
+  mipFilter?: MipFilter;
+  colorSpace?: ColorSpace;
+  alpha?: AlphaMode;
+  supercompression: Supercompression;
+  frames: FrameMode;
+  cubemap?: CubemapLayout;
+  flipY: boolean;
+};
+
+/** The format each usage picks when the caller names none (SPEC 3.4). */
+const USAGE_FORMAT: Record<Usage, string> = {
+  color: "bc7",
+  normal: "bc5",
+  mask: "bc4",
+  hdr: "bc6h",
+};
+
+/** basisu reads EXR and Radiance HDR; it is not given DDS or KTX2 sources (SPEC 3.3). */
+const BASISU_SOURCES: readonly InputKind[] = ["exr", "radiance"];
+
+/** Sources vips can read, which `flipY` needs (EXR, Radiance, BMP, DDS, KTX2 it cannot). */
+const FLIPPABLE_SOURCES: readonly InputKind[] = [
+  "png",
+  "jpeg",
+  "tiff",
+  "gif",
+  "webp",
+  "avif",
+  "jxl",
+];
+
+/** Existing textures may be re-encoded to any format ctt writes (SPEC 3.3). */
+const TEXTURE_SOURCES: readonly InputKind[] = ["dds", "ktx2"];
+
+export type Resolution = { output: ResolvedOutput; notes: string[] };
+
+/**
+ * Checks one requested output against the source and fills in the defaults. Throws an
+ * ApiError naming the field for anything that cannot be made. `path` is the field
+ * prefix used in errors, for example `outputs.0`.
+ */
+export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string): Resolution {
+  const field = (name: string) => `${path}.${name}`;
+  const notes: string[] = [];
+
+  // 1. The format, from the request or from the usage preset.
+  const usage = spec.usage ?? "color";
+  const formatId = spec.format ?? USAGE_FORMAT[usage];
+  const format = findFormat(formatId);
+  if (!format) {
+    const reason = UNAVAILABLE_FORMATS[formatId] ?? `Unknown format "${formatId}".`;
+    throw invalidField(field("format"), reason, FORMAT_IDS);
+  }
+
+  // 2. Dynamic range: no HDR from SDR, and no SDR compression of HDR sources except
+  //    re-encoding existing textures.
+  if (usage === "hdr" && source.dynamicRange !== "hdr") {
+    throw invalidField(
+      field("usage"),
+      'usage "hdr" needs an HDR source: EXR, Radiance HDR, or a float DDS or KTX2.',
+      USAGES.filter((u) => u !== "hdr"),
+    );
+  }
+  if (format.range === "hdr" && source.dynamicRange !== "hdr") {
+    throw invalidField(
+      field("format"),
+      `${format.id} is an HDR format and the source is SDR. HDR outputs from SDR sources are not offered.`,
+      idsWhere((f) => f.range !== "hdr"),
+    );
+  }
+  if (
+    format.range === "sdr" &&
+    source.dynamicRange === "hdr" &&
+    !TEXTURE_SOURCES.includes(source.kind)
+  ) {
+    throw invalidField(
+      field("format"),
+      `${format.id} is an SDR format and the source is HDR. Choose an HDR or uncompressed format.`,
+      idsWhere((f) => f.range !== "sdr"),
+    );
+  }
+
+  // 3. Tool limits.
+  if (format.tool === "basisu" && !BASISU_SOURCES.includes(source.kind)) {
+    throw invalidField(
+      field("format"),
+      `${format.id} is encoded by basisu, which takes EXR or Radiance HDR sources only.`,
+      idsWhere((f) => f.tool === "ctt" && f.range !== "sdr"),
+    );
+  }
+  if (format.tool === "basisu" && spec.colorSpace !== undefined) {
+    throw invalidField(field("colorSpace"), `${format.id} is always linear; leave colorSpace out.`);
+  }
+  if (format.tool === "basisu" && spec.alpha !== undefined && spec.alpha !== "opaque") {
+    throw invalidField(field("alpha"), `${format.id} has no alpha channel.`, ["opaque"]);
+  }
+
+  // 4. Container: DDS by default, KTX2 for formats DDS cannot hold (SPEC 3.2).
+  const container = resolveContainer(format, spec.container, field("container"), notes);
+
+  // 5. Supercompression is a KTX2 feature, and each tool offers its own set.
+  const supercompression = spec.supercompression ?? "none";
+  if (supercompression !== "none" && container !== "ktx2") {
+    throw invalidField(field("supercompression"), "Supercompression needs a KTX2 container.", [
+      "none",
+    ]);
+  }
+  const choices = supercompressionChoices(format);
+  if (!choices.includes(supercompression)) {
+    throw invalidField(
+      field("supercompression"),
+      `${format.id} does not support ${supercompression} supercompression.`,
+      choices,
+    );
+  }
+
+  // 6. Mipmaps and their filter.
+  const mipmaps = spec.mipmaps ?? true;
+  if (spec.mipFilter !== undefined && !mipmaps) {
+    throw invalidField(field("mipFilter"), "mipFilter needs mipmaps to be on.");
+  }
+
+  // 7. Orientation and layout.
+  const flipY = spec.flipY ?? false;
+  if (flipY && !FLIPPABLE_SOURCES.includes(source.kind)) {
+    throw invalidField(
+      field("flipY"),
+      `flipY is not available for ${source.kind} sources yet (no tool in the image can flip them).`,
+    );
+  }
+  const frames = spec.frames ?? "array";
+  if (spec.cubemap !== undefined && source.mayBeAnimated && frames === "array") {
+    throw invalidField(
+      field("frames"),
+      'An animated input cannot become a cubemap. Set frames to "first" to use its first frame.',
+      ["first"],
+    );
+  }
+
+  // 8. Normal maps and masks hold data, not colors, so they are read as linear.
+  const colorSpace =
+    spec.colorSpace ?? (usage === "normal" || usage === "mask" ? "linear" : undefined);
+
+  const output: ResolvedOutput = {
+    format: format.id,
+    tool: format.tool,
+    container,
+    usage,
+    quality: spec.quality ?? "normal",
+    mipmaps,
+    supercompression,
+    frames,
+    flipY,
+  };
+  if (spec.mipFilter !== undefined) output.mipFilter = spec.mipFilter;
+  if (colorSpace !== undefined) output.colorSpace = colorSpace;
+  if (spec.alpha !== undefined) output.alpha = spec.alpha;
+  if (spec.cubemap !== undefined) output.cubemap = spec.cubemap;
+  return { output, notes };
+}
+
+function resolveContainer(
+  format: FormatInfo,
+  requested: Container | undefined,
+  path: string,
+  notes: string[],
+): Container {
+  if (requested !== undefined) {
+    if (!format.containers.includes(requested)) {
+      throw invalidField(path, `${format.id} can only be written as KTX2.`, format.containers);
+    }
+    return requested;
+  }
+  if (format.containers.includes("dds")) return "dds";
+  notes.push(`${format.id} can only be written as KTX2, so the output is KTX2.`);
+  return "ktx2";
+}
+
+function idsWhere(test: (format: FormatInfo) => boolean): string[] {
+  return FORMATS.filter(test).map((format) => format.id);
+}
