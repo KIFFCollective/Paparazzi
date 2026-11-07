@@ -24,6 +24,13 @@ const DOWNLOADS: Record<string, string> = {
     "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/brick_wall_001/brick_wall_001_diffuse_4k.png",
   "brick_normal_2k.png":
     "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brick_wall_001/brick_wall_001_nor_gl_2k.png",
+  // Large inputs for scripts/bench-production.ts (cost table, SPEC 3.4). 75, 291 and 73 MB.
+  "sky_4k.exr":
+    "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/4k/kloofendal_48d_partly_cloudy_puresky_4k.exr",
+  "sky_8k.exr":
+    "https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/8k/kloofendal_48d_partly_cloudy_puresky_8k.exr",
+  "brick_8k.png":
+    "https://dl.polyhaven.org/file/ph-assets/Textures/png/8k/brick_wall_001/brick_wall_001_diffuse_8k.png",
   "fox.avif":
     "https://raw.githubusercontent.com/link-u/avif-sample-images/master/fox.profile0.8bpc.yuv420.avif",
 };

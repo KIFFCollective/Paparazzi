@@ -244,3 +244,6 @@ One short entry per non-obvious choice. Newest at the bottom.
   install scripts not listed in `allowScripts`, so after `npm ci` the `better-sqlite3`
   addon was built by hand (`npx node-gyp rebuild` in its folder). `package.json` is
   unchanged.
+- 2026-11-07: Uncompressed formats measured on production (rgba32float 205 ms per megapixel,
+  twice the bc1 figure `cost.ts` had assumed); the group now uses 230. The 4k and 8k bench
+  inputs are in `scripts/fetch-fixtures.ts`.

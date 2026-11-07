@@ -72,8 +72,9 @@ export const MS_PER_MEGAPIXEL: Record<CostGroup, Record<Quality, number>> = {
   ctt_etc: { fast: 110, normal: 110, high: 110 },
   // astc_4x4, 6x6 and 12x12 measured; 4x4 is the slowest at every level.
   ctt_astc: { fast: 250, normal: 500, high: 1500 },
-  // Not measured: ctt only converts pixels and builds mips, assumed no slower than bc1.
-  ctt_uncompressed: { fast: 100, normal: 100, high: 100 },
+  // rgba8unorm, rgba16float and rgba32float measured; wider formats are slower (205 ms
+  // for rgba32float). ctt ignores the quality level here.
+  ctt_uncompressed: { fast: 230, normal: 230, high: 230 },
   basisu_astc_hdr_4x4: { fast: 860, normal: 2600, high: 11400 },
   // -hdr_6x6_level barely changes the time (SPEC 3.4); the numbers are noise around 1.7 s.
   basisu_astc_hdr_6x6: { fast: 2000, normal: 2100, high: 2100 },

@@ -320,6 +320,11 @@ and JPEG XL after djxl); EXR, Radiance, BMP, DDS and KTX2 are rejected.
   | ASTC 6x6 (ctt)         | PNG 4k | 146  | 269    | 1073  |
   | ASTC 12x12 (ctt)       | PNG 4k | 118  | 163    | 919   |
   | ETC2 RGBA (ctt)        | PNG 4k | 91   | 93     | 92    |
+  | BC7 (ctt)              | PNG 8k |      | 130    |       |
+  | ASTC 4x4 (ctt)         | PNG 8k |      | 280    |       |
+  | RGBA8 unorm (ctt)      | PNG 4k | 101  |        |       |
+  | RGBA16 float (ctt)     | PNG 4k | 148  |        |       |
+  | RGBA32 float (ctt)     | PNG 4k | 205  |        |       |
 
   Cost per megapixel is about the same at 4k and 8k, so the cost check
   (section 8, `server/services/cost.ts`) multiplies pixels by these figures
@@ -458,6 +463,8 @@ Option B, used: the Worker streams files.
   through a `FixedLengthStream` of that size, because R2 needs the length of
   a stream up front. One `put` takes up to 5 GiB minus 5 MiB [CF], far above
   any output we make, so multipart is not needed; larger outputs fail clearly.
+  Checked on production 2026-11-07 with outputs of 85, 171 and 341 MiB, the
+  last two over the 128 MB isolate memory limit that buffering would hit.
 
 Errors
 
