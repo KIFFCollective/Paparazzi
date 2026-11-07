@@ -197,3 +197,9 @@ One short entry per non-obvious choice. Newest at the bottom.
   server answers correctly, so this is client and local proxy behaviour. Cancelling the
   unread body did not change it, so no workaround is in the code. Recheck on the deployed
   Worker.
+- 2026-11-07: The large-rejected-part hang is local only. On the deployed Worker, Node's
+  `fetch` sending a 64 MiB part to the wrong part number gets the 400 after 5.8 s (it
+  finishes sending, then reads the answer). No code change needed.
+- 2026-11-07: Local `.env` now holds the production `JWT_SECRET` (the maintainer's
+  choice), so tokens minted locally work in production. Acceptable while the maintainer
+  is the only user; M2 replaces the gate with API keys.
