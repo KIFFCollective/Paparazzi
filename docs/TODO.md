@@ -31,11 +31,10 @@ items need a person (accounts, money, legal, decisions).
 - **[Operator] Pricing (milestone M3).** Design the pricing model, plans,
   quotas and retention per plan. Starting facts are in `docs/SPEC.md`
   section 12. Not started until the service works end to end.
-- **[Operator] Deploy M1b.** Rebuilds the image (adds `image-size.ts`). Afterwards run
-  `node --env-file=.env scripts/smoke-convert.ts <worker>` and
-  `node --env-file=.env scripts/smoke-mcp.ts <worker>`, then check streaming with an
-  output near 90 MB: `node --env-file=.env scripts/bench-production.ts <worker>
-  brick_8k.png bc7,astc_4x4 normal` (8k fixture from Poly Haven, REFERENCES M1b).
+- **[Agent] Check streaming of a large output on production** (deployed 2026-11-07; smoke
+  and MCP smoke pass): `node --env-file=.env scripts/bench-production.ts <worker>
+  brick_8k.png bc7,astc_4x4 normal` (about 90 MB outputs; fixture from Poly Haven,
+  REFERENCES M1b).
 - **[Agent] Add the 4k and 8k fixtures** (`sky_4k.exr`, `sky_8k.exr`, `brick_8k.png`) to
   `scripts/fetch-fixtures.ts`, so the bench runs are repeatable.
 - **[Agent] Measure the uncompressed formats** (`rgba8unorm`, `rgba16float`) with
