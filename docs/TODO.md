@@ -17,8 +17,6 @@ items need a person (accounts, money, legal, decisions).
 
 ## Later
 
-- **[Agent] Remove `fuse3` and `s3fs` from `container/Dockerfile`** if Void still has
-  no mount support when M1 starts. They were only for SPEC 5.4 option A.
 - **[Operator] Probe route: decide when to retire it.** `POST /api/m0/probe` is kept as a
   regression check on the deployed container (cpuinfo, cold start, 150 MiB round trip).
   Run it after deploys that touch the image or the sandbox code. When it stops being
@@ -35,12 +33,9 @@ items need a person (accounts, money, legal, decisions).
   section 12. Not started until the service works end to end.
 - **[Agent] UUID v7 for job and upload IDs (M1a).** The `uuid` package is approved
   (2026-11-06); add it with an exact pin and replace `crypto.randomUUID()`.
-- **[Agent] Fix stale doc notes before M1a.** `void.config.ts` still says "VERIFY in M0"
-  about bucket creation (answered: Void does not create them). SPEC 5.2's apt list
-  omits `fuse3` and `s3fs` (moot once they are removed). SPEC 3.4's timings are local
-  only and still say "tune in M0"; add the Cloudflare figure. SPEC 10's M1 and M2 lists
-  were flattened by the formatter. `docs/ISSUES.md` opens with "None yet" above two
-  drafts.
+- **[Agent] Deploy the image without `fuse3` and `s3fs`** (removed 2026-11-06, smoke
+  tested locally only) and run the probe route afterwards. Can ride along with the
+  first M1a deploy.
 - **[Operator] Retention periods (SPEC 11).** Still open; does not block M1.
 - **[Agent] Revisit JPEG XL through libvips.** JXL currently uses `djxl` because
   `VIPS_BLOCK_UNTRUSTED` blocks libvips's JXL loader (DECISIONS 2026-11-05). Check on

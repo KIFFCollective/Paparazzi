@@ -252,7 +252,8 @@ the start of the chain. Default: no flip, top-left origin.
   at submit. basisu could upconvert SDR to HDR, but we do not offer it now.
 - `container`, `format`, `quality`, `mipmaps` (proposal: on, full chain),
   `mipFilter`, `colorSpace`, `alpha`, `supercompression`, `frames`, `flipY`.
-- `quality` mapping (proposal, tune in M0):
+- `quality` mapping (proposal; M0 measured it locally, M1b retunes it with
+  Cloudflare timings):
 
   | Ours     | ctt `--quality` | basisu SDR `-effort` | basisu `-hdr_6x6_level` | basisu `-uastc_level` |
   | -------- | --------------- | -------------------- | ----------------------- | --------------------- |
@@ -276,6 +277,12 @@ the start of the chain. Default: no flip, top-left origin.
   | EXR 2k panorama to BC6H cubemap (ctt) | 342  | 322    | 387   |
   | Animated WebP, 4 frames, to BC7 array | ~950 | ~1100  | ~1000 |
   | JPEG XL 2k to BC7 DDS (djxl, ctt)     | 662  | 695    | 676   |
+
+  Production is slower than these local numbers. On a Cloudflare
+  `standard-4` sandbox, `high` EXR 2k to ASTC HDR 4x4 took 20.8 s of basisu
+  time against about 6 s locally with the SSE build (2026-11-06, one run),
+  roughly 3.5 times slower. Use Cloudflare timings for the time budget and
+  the submit-time cost check (M1b).
 
   Everything is far inside the 13-minute job budget. `-hdr_6x6_level 5` is
   barely slower than level 2, so `high` could go higher; revisit with image
@@ -386,7 +393,8 @@ Option A, not available through Void today: mount R2 in the sandbox. [CF]
   access mode, then signs each request.
 - We would mount `uploads/<jobId>/` read-only and `outputs/<jobId>/`
   read-write. Tools read and write files there directly. No size cap.
-- Needs: `fuse3` and `s3fs` in the image, an R2 API token (S3 access key
+- Needs: `fuse3` and `s3fs` in the image (removed 2026-11-06, add back
+  if this option returns), an R2 API token (S3 access key
   pair) as Worker secrets, and the Worker exporting `S3Gateway` from
   `@cloudflare/sandbox`.
 - Checked in M0 (Void 1.4.0): `S3Mount` runs inside the sandbox's Durable
@@ -596,8 +604,14 @@ Queue facts [CF][VOID]
      a texture array. Record timings for each `quality` level.
   3. Deployed, driven from a queue consumer. Test R2 mounting (5.4 option
      A), a file over 100 MiB, `/proc/cpuinfo`, cold start time.
-- M1 (it works) 4. Multipart uploads (7.1) and downloads. 5. Routing function, argument builder and validation for every route. 6. Job lifecycle: state machine, time budget, sweeper cron, retries. 7. HTTP API, then MCP route over the same services.
-- M2 (it is safe to open) 8. API keys, ownership checks, concurrency caps, lifecycle rules. 9. Basis Universal outputs, Crunch and LZMA, only if users ask.
+- M1 (it works), split into M1a and M1b (`docs/roadmap/v1.md`)
+  - M1a: multipart uploads (7.1) and downloads; sniffing, routing function,
+    argument builder and validation for every route; HTTP API.
+  - M1b: job lifecycle (state machine, time budget, sweeper cron,
+    retries); MCP route over the same services.
+- M2 (it is safe to open)
+  - API keys, ownership checks, concurrency caps.
+  - Basis Universal outputs, Crunch and LZMA, only if users ask.
 - M3 (pricing): see section 12.
 
 ## 11. Gaps and open questions

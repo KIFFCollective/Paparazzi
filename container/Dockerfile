@@ -44,10 +44,10 @@ FROM node:26.12.1-trixie-slim
 # VIPS_BLOCK_UNTRUSTED below blocks libvips's own JXL loader (docs/DECISIONS.md);
 # xz for the opt-in LZMA wrapper.
 # --no-install-recommends keeps the image small and keeps out libheif's GPL x265 plugin.
-# fuse3 and s3fs are only for the M0 test of mounting R2 in the sandbox
-# (docs/SPEC.md 5.4 option A). Remove them if that option is dropped.
+# No fuse3 or s3fs: Void cannot mount R2 in a sandbox, so files are streamed by the
+# Worker instead (docs/SPEC.md 5.4, docs/DECISIONS.md 2026-11-06).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libvips-tools libjxl-tools xz-utils fuse3 s3fs \
+ && apt-get install -y --no-install-recommends libvips-tools libjxl-tools xz-utils \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ctt /opt/ctt/bin/ctt /usr/local/bin/ctt

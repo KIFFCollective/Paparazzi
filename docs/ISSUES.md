@@ -4,7 +4,7 @@ Drafts of issues to report to the projects Paparazzi depends on. Each draft says
 it is going and whether it has been filed. When an issue is filed, add its link here
 and in `docs/REFERENCES.md`.
 
-None yet. Candidates to watch in M0:
+None filed yet. Two drafts are below; the rest are candidates found in M0:
 
 - Void: no way to mount R2 in a sandbox (`S3Mount`) through `getSandbox()`. Confirmed
   2026-11-06, not yet filed. See the draft below.

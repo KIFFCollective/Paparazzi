@@ -24,7 +24,8 @@ export default defineConfig({
 
     // Two buckets so each has its own lifecycle rules (docs/SPEC.md 6.1).
     // Code wraps them with createStorage(env.UPLOADS) and createStorage(env.OUTPUTS).
-    // VERIFY in M0: whether `void deploy` creates custom buckets or they must exist first.
+    // Both buckets must exist before `void deploy`: Void creates D1 and queues but not
+    // buckets declared here (checked in M0, docs/ISSUES.md).
     r2_buckets: [
       { binding: "UPLOADS", bucket_name: "paparazzi-uploads" },
       { binding: "OUTPUTS", bucket_name: "paparazzi-outputs" },

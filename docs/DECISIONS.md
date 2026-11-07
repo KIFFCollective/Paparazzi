@@ -150,3 +150,6 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-11-06: M1 is split into M1a (uploads, downloads, sniffing, routing, validation,
   HTTP API, JWT gate) and M1b (lifecycle hardening, cost check, streamed outputs, MCP,
   smoke scripts), because the original list was too large for one session.
+- 2026-11-06: `fuse3` and `s3fs` removed from the converter image, since R2 mounts are
+  not possible through Void (option B is used). All 11 image smoke presets still pass.
+  Add them back only if SPEC 5.4 option A returns.
