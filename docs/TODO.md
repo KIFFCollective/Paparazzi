@@ -36,7 +36,6 @@ items need a person (accounts, money, legal, decisions).
   DDS/KTX2 back (sniff.ts, SPEC 3.1).
 - **[Agent] Optional: decode compressed DDS/KTX2 with basisu `-unpack`** before ctt, if
   users ask before ctt can decode them.
-- **[Operator] Retention periods (SPEC 11).** Still open; does not block M1.
 - **[Agent] Revisit JPEG XL through libvips.** JXL currently uses `djxl` because
   `VIPS_BLOCK_UNTRUSTED` blocks libvips's JXL loader (DECISIONS 2026-11-05). Check on
   each libvips upgrade whether the loader is trusted; if so, drop `libjxl-tools`.

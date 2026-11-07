@@ -2,10 +2,20 @@ import type { Job } from "../../db/schema.ts";
 import { ApiError } from "./errors.ts";
 import { resultFileName } from "./jobs.ts";
 import { parseRange } from "./ranges.ts";
+import { RETENTION_DAYS } from "./retention.ts";
 
 // Serving a finished output (docs/SPEC.md 7.1, Downloads). Outputs are untrusted bytes
 // from the client's point of view, so they always go out as attachments with `nosniff`.
 // Single byte ranges are supported so clients can resume big downloads.
+
+/** The answer for a result past its retention period (retention.ts). */
+export function resultExpiredError(jobId: string): ApiError {
+  return new ApiError(
+    "not_found",
+    `The result of job ${jobId} has expired: results are kept for ` +
+      `${RETENTION_DAYS.results} days. Submit the job again to get a new one.`,
+  );
+}
 
 /** Builds the download response for a succeeded job. */
 export async function resultResponse(
@@ -13,6 +23,7 @@ export async function resultResponse(
   rangeHeader: string | undefined,
   outputs: R2Bucket,
 ): Promise<Response> {
+  if (job.status === "expired") throw resultExpiredError(job.id);
   if (job.status !== "succeeded" || !job.outputKey) {
     throw new ApiError(
       "conflict",

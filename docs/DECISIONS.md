@@ -252,3 +252,16 @@ One short entry per non-obvious choice. Newest at the bottom.
   writes them. A clean `npm ci` in WSL (npm 11.20) now builds better-sqlite3 without the
   manual step. When one of these packages changes version, run `npm install-scripts ls`
   in WSL and approve the new version. Windows npm 11.12 ignores the field.
+- 2026-11-07: Retention confirmed (maintainer): uploads 2 days, unfinished uploads 1 day,
+  results 7 days. The periods live in `server/services/retention.ts`, the one place to
+  change them; `scripts/r2-lifecycle.ts` generates `infra/r2/*.json` from it, and
+  `test/retention.test.ts` fails while the files are stale. The generated rules equal the
+  ones applied in M0, so the buckets needed no change. A TypeScript constant rather than
+  an environment variable: the R2 rules are applied by hand per bucket anyway, so a value
+  that differed per deployment would only make D1 and R2 disagree.
+- 2026-11-07: The sweeper now also marks rows `expired` (maintainer's choice; supersedes
+  "only fails stuck jobs" above): succeeded jobs by finish time, completed uploads by
+  completion time, open uploads by creation time. Failed jobs are left alone, as they
+  have no result. D1 may say `expired` up to a day before R2 actually deletes the bytes
+  (R2 deletes within about 24 hours of the rule's age); erring that way is safer than
+  pointing at a missing file.

@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { listFormats } from "./catalog.ts";
+import { resultExpiredError } from "./download.ts";
 import { ApiError } from "./errors.ts";
 import { getJob, resultFileName, submitJob, toJobView } from "./jobs.ts";
 import { createUploadSchema, jobIdSchema, submitJobSchema, uploadIdSchema } from "./options.ts";
@@ -134,6 +135,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     ({ jobId }) =>
       answer(async () => {
         const job = await getJob(jobId);
+        if (job.status === "expired") throw resultExpiredError(jobId);
         if (job.status !== "succeeded") {
           throw new ApiError("conflict", `Job ${jobId} is ${job.status}; it has no result.`);
         }

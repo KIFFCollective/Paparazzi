@@ -495,7 +495,7 @@ Errors
 Two buckets, so each gets its own lifecycle rules and nothing a client
 uploads can be mistaken for an output.
 
-| Bucket              | Holds                                  | Lifecycle rules (proposal)                                          |
+| Bucket              | Holds                                  | Lifecycle rules (decided 2026-11-07)                                |
 | ------------------- | -------------------------------------- | ------------------------------------------------------------------- |
 | `paparazzi-uploads` | Source files, `uploads/<uploadId>/...` | delete after 2 days; abort incomplete multipart uploads after 1 day |
 | `paparazzi-outputs` | Results and logs, `jobs/<jobId>/...`   | delete after 7 days                                                 |
@@ -508,7 +508,11 @@ uploads can be mistaken for an output.
   of expiry. New buckets already abort multipart uploads after 7 days. Set
   with `wrangler r2 bucket lifecycle set <bucket> --file <file>` and commit
   the rule files under `infra/r2/`. [CF]
-- [?] Retention periods are proposals. Retention also becomes a product
+- Retention periods decided 2026-11-07 and set in one place,
+  `server/services/retention.ts`. `scripts/r2-lifecycle.ts` writes the
+  rule files in `infra/r2/` from it, and a unit test fails while they
+  differ. After changing a period, rerun the script and apply the files
+  (`infra/r2/README.md`). Retention also becomes a product
   feature later (longer for paid plans).
 
 Settings and conventions [STACK]
@@ -655,7 +659,12 @@ Queue facts [CF][VOID]
   (`crons/sweep-stuck-jobs.ts`, every five minutes) marks jobs `running`
   for over 20 minutes since their claim, and jobs `queued` for over an hour
   since creation, as `failed`, and destroys the sandboxes of the running
-  ones. It does not expire anything (DECISIONS 2026-11-07).
+  ones. The same cron marks succeeded jobs past the result retention period,
+  completed uploads past the upload period and open uploads past the
+  unfinished-upload period as `expired` (6.1), so D1 matches what R2's
+  lifecycle rules delete. It deletes nothing itself. An expired result
+  answers 404 saying how long results are kept; an expired upload is
+  refused at submit.
 - Retries: `maxRetries = 30`, 60 s apart, for "no sandbox free"
   (`SandboxLimitError`, caught as its parent `UsageLimit`, which hands the
   job back to `queued`) and for errors before the claim. A retry that finds
@@ -725,7 +734,9 @@ Open decisions
   (`hono/jwt`, signed with a `JWT_SECRET` Worker secret, minted by a local
   script) with `sub` and `exp`. `sub` is stored as the owner of uploads
   and jobs. M2 adds ownership checks and moves to Better Auth (9).
-- [?] Retention periods for the two buckets.
+- Retention periods: decided 2026-11-07 (6.1): uploads 2 days, unfinished
+  uploads 1 day, results 7 days, configurable in
+  `server/services/retention.ts`.
 
 To test in M0
 
