@@ -203,3 +203,6 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-11-07: Local `.env` now holds the production `JWT_SECRET` (the maintainer's
   choice), so tokens minted locally work in production. Acceptable while the maintainer
   is the only user; M2 replaces the gate with API keys.
+- 2026-11-07: Rotated `M0_PROBE_TOKEN` because the old value was lost. The new value is in
+  local `.env` (gitignored) and was set with `void secret put` through stdin, so it never
+  appeared in a command line or log.

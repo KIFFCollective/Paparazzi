@@ -31,11 +31,6 @@ items need a person (accounts, money, legal, decisions).
 - **[Operator] Pricing (milestone M3).** Design the pricing model, plans,
   quotas and retention per plan. Starting facts are in `docs/SPEC.md`
   section 12. Not started until the service works end to end.
-- **[Operator] Run the probe route on the M1a deployment** (needs `M0_PROBE_TOKEN`).
-  Everything else was checked on 2026-11-07: all 25 smoke cases pass against production
-  (`node --env-file=.env scripts/smoke-convert.ts <worker>`, with `PAPARAZZI_TOKEN` in
-  `.env`), and a rejected 64 MiB part answers 400 in 5.8 s. The first deploy attempt
-  failed with "Cloudflare Container image push failed" and no detail; a retry succeeded.
 - **[Operator] File the ctt issues** drafted in `docs/ISSUES.md` (TGA detection,
   decoding compressed inputs). When a ctt release fixes them, add TGA and compressed
   DDS/KTX2 back (sniff.ts, SPEC 3.1).
