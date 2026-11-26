@@ -4,8 +4,7 @@ import { integer, primaryKey, sqliteTable, text } from "void/schema-d1";
 // Status changes always go through a conditional UPDATE that names the status it
 // expects (see server/services/uploads.ts and jobs.ts), never a plain overwrite.
 //
-// Timestamps come from SQLite, not from JS, because Temporal is not available in the
-// deployed runtime (docs/DECISIONS.md).
+// Timestamps come from SQLite, not from JS (docs/DECISIONS.md).
 
 const createdAt = () =>
   integer("created_at")

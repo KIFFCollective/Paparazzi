@@ -25,10 +25,6 @@ export const GET = defineHandler(async (c) => {
     }
   }
 
-  // TECH_STACK asks each project to verify Temporal support in its runtime.
-  checks.temporal =
-    typeof (globalThis as { Temporal?: unknown }).Temporal === "undefined" ? "missing" : "ok";
-
   const ok = checks.d1 === "ok" && checks.uploads === "ok" && checks.outputs === "ok";
   return c.json({ ok, checks }, ok ? 200 : 503);
 });

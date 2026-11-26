@@ -509,8 +509,7 @@ Settings and conventions [STACK]
 - Secrets in `env.ts` plus `void secret put` (R2 S3 access keys only if
   option A in 5.4 is used).
 - Job and upload IDs UUID v7 from the `uuid` package (approved
-  2026-11-06, exact pin). Timestamps from SQLite: `Temporal` is not
-  available in the deployed runtime (section 11).
+  2026-11-06, exact pin). Timestamps from SQLite.
 - Work-deciding reads use `withSession("first-primary")`.
 - `void project logs` is a live tail only. [VOID]
 - `worker.limits.cpu_ms`: default 30 s, up to 300000 on Workers Paid. [CF]
@@ -731,10 +730,6 @@ To test in M0
   first command 571, 215 and 202 ms, second command about 50 ms. The very
   first request after a deploy took 4.6 s end to end. Cloudflare may keep
   instances warm, so treat sub-second starts as typical, not guaranteed.
-- `Temporal` in the deployed runtime: not available. `/api/health` on the
-  deployed Worker reports `temporal: missing` (2026-11-06, compatibility date
-  2026-11-01), the same as local workerd. Job timestamps stay in SQLite
-  (DECISIONS 2026-11-05).
 
 For M2's golden corpus (moved from M1 on 2026-11-07, DECISIONS)
 

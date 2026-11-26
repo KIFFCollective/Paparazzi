@@ -42,7 +42,6 @@ Last checked: 2026-11-05, against the versions pinned in section 3.
 | Server routes   | Void `routes/` (Hono underneath)                             | hono `4.13.13` | Handlers may return a raw `Response`                                                       |
 | Validation      | `zod`                                                        | `4.6.7`        | Env, forms, and tool inputs                                                                |
 | Database        | D1 + Drizzle via `void/db`                                   | via Void       | Migrations from `void db generate`, committed                                              |
-| Dates           | `Temporal`                                                   | native         | VERIFY runtime support per project; add a test that `Temporal.Now` is sane                 |
 | IDs             | UUID v7                                                      | n/a            | Workers only has `crypto.randomUUID()` (v4). Ask before adding a package                   |
 | Secrets         | `env.ts` + `void secret put`                                 | n/a            | Never committed, never logged                                                              |
 | Deploy          | `void deploy`                                                | n/a            | Commit `void.lock.json`. Debug deploys with `void project logs`                            |
