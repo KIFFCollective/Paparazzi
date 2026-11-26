@@ -244,3 +244,5 @@ One short entry per non-obvious choice. Newest at the bottom.
   install scripts not listed in `allowScripts`, so after `npm ci` the `better-sqlite3`
   addon was built by hand (`npx node-gyp rebuild` in its folder). `package.json` is
   unchanged.
+- 2026-11-26: Dropped `Temporal` from the stack; we do not need it. Removed the stack rule
+  and the `temporal` check in `/api/health`. Job timestamps stay in SQLite.
