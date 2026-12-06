@@ -17,16 +17,16 @@
     "postinstall": "void prepare"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "2.3.1",
-    "hono": "4.13.13",
+    "@modelcontextprotocol/server": "2.4.0",
+    "hono": "4.13.23",
     "uuid": "14.0.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "typescript": "7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
-    "vite-plus": "1.4.0",
-    "void": "1.4.0"
+    "vite-plus": "1.8.0",
+    "void": "1.12.2"
   },
   "overrides": {
     "@cloudflare/sandbox": "1.0.2",
