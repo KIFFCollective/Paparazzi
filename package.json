@@ -24,12 +24,12 @@
   },
   "devDependencies": {
     "typescript": "7.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "vite-plus": "1.8.0",
     "void": "1.12.2"
   },
   "overrides": {
-    "@cloudflare/sandbox": "1.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0"
+    "@cloudflare/sandbox": "1.0.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
   }
 }

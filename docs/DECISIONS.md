@@ -246,3 +246,6 @@ One short entry per non-obvious choice. Newest at the bottom.
   unchanged.
 - 2026-11-26: Dropped `Temporal` from the stack; we do not need it. Removed the stack rule
   and the `temporal` check in `/api/health`. Job timestamps stay in SQLite.
+- 2026-12-09: void 1.12.2 and vite-plus 1.8.0 (Dependabot). The `vite` alias moves to
+  vite-plus-core 8.3.8001, which vite-plus requires, and the Sandbox SDK and helper image
+  move to 1.0.3, which void requires. The container image was not rebuilt at this change.

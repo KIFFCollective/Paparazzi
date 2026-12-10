@@ -53,9 +53,9 @@ RUN apt-get update \
 COPY --from=ctt /opt/ctt/bin/ctt /usr/local/bin/ctt
 COPY --from=basisu /opt/basisu/bin/basisu /usr/local/bin/basisu
 
-# The Sandbox helper must match Void's Sandbox SDK version: 1.0.2 at Void 1.4.0.
+# The Sandbox helper must match Void's Sandbox SDK version: 1.0.3 at Void 1.12.2.
 # Compare with node_modules/void/sandbox.Dockerfile on every Void upgrade.
-COPY --from=docker.io/cloudflare/sandbox:1.0.2 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
+COPY --from=docker.io/cloudflare/sandbox:1.0.3 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 
 # Our own small helpers, run with Node's built-in TypeScript support. The cubemap
 # splitter feeds ctt's cubemap faces to basisu (docs/SPEC.md 3.3); image-size reads the
