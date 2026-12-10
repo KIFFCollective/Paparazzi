@@ -53,7 +53,7 @@ RUN apt-get update \
 COPY --from=ctt /opt/ctt/bin/ctt /usr/local/bin/ctt
 COPY --from=basisu /opt/basisu/bin/basisu /usr/local/bin/basisu
 
-# The Sandbox helper must match Void's Sandbox SDK version: 1.0.3 at Void 1.12.2.
+# The Sandbox helper must match Void's Sandbox SDK version: 1.0.3 at Void 1.14.0.
 # Compare with node_modules/void/sandbox.Dockerfile on every Void upgrade.
 COPY --from=docker.io/cloudflare/sandbox:1.0.3 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 

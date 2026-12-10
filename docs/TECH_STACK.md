@@ -35,12 +35,12 @@ Last checked: 2026-11-05, against the versions pinned in section 3.
 | Concern         | Choice                                                       | Pinned at      | Notes                                                                                      |
 | --------------- | ------------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------ |
 | Runtime         | Cloudflare Workers                                           | n/a            | Deployed to the owner's own Cloudflare account                                             |
-| App framework   | Void, native app mode (not framework mode)                   | `1.4.0`        | https://void.cloud/guide/ . Version-matched docs in `node_modules/void/docs/`              |
+| App framework   | Void, native app mode (not framework mode)                   | `^1.14.0`      | https://void.cloud/guide/ . Version-matched docs in `node_modules/void/docs/`              |
 | Package manager | npm                                                          | n/a            | Caret ranges plus the lockfile; exact pins only for holds recorded in `docs/DECISIONS.md`  |
-| Toolchain       | Vite+ (`vite-plus`, `vp` CLI): Vite, Vitest, Oxlint, Oxfmt   | `1.4.0`        | `vite` is overridden to `npm:@voidzero-dev/vite-plus-core@1.4.0`                           |
+| Toolchain       | Vite+ (`vite-plus`, `vp` CLI): Vite, Vitest, Oxlint, Oxfmt   | `^1.8.0`       | `vite` is overridden to `npm:@voidzero-dev/vite-plus-core@^8.3.8001`                       |
 | Language        | TypeScript 7, strict                                         | `7.0.2`        | Type-checked by `vp check` (`.ts` files only, see 9.4)                                     |
 | UI              | Svelte 5 through Void pages (`@void/svelte`, `voidSvelte()`) | `5.57.2`       | Server-rendered loaders and actions first. No React, no UI kits, no client state libraries |
-| Server routes   | Void `routes/` (Hono underneath)                             | hono `4.13.13` | Handlers may return a raw `Response`                                                       |
+| Server routes   | Void `routes/` (Hono underneath)                             | hono `4.13.23` | Handlers may return a raw `Response`                                                       |
 | Validation      | `zod`                                                        | `4.6.7`        | Env, forms, and tool inputs                                                                |
 | Database        | D1 + Drizzle via `void/db`                                   | via Void       | Migrations from `void db generate`, committed                                              |
 | IDs             | UUID v7                                                      | n/a            | Workers only has `crypto.randomUUID()` (v4). Ask before adding a package                   |
@@ -238,10 +238,10 @@ Source: `node_modules/void/docs/guide/sandboxes.md` and `reference/config.md` (`
 - Keep the image in a top-level `container/` folder with its own `package.json`,
   outside the Void app build.
 - The image's final stage must copy the helper that matches Void's Sandbox SDK and must
-  not run a server. At Void 1.4.0:
+  not run a server. At Void 1.14.0:
   ```dockerfile
   FROM node:26.12.1-trixie-slim
-  COPY --from=docker.io/cloudflare/sandbox:1.0.2 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
+  COPY --from=docker.io/cloudflare/sandbox:1.0.3 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
   WORKDIR /workspace
   CMD ["sleep", "infinity"]
   ```

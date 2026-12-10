@@ -407,9 +407,9 @@ Options per sandbox [VOID]
   - Runtime `FROM node:26.12.1-trixie-slim`:
     `apt-get install --no-install-recommends libvips-tools libjxl-tools xz-utils`, the
     two binaries, the Sandbox helper, `ENV VIPS_BLOCK_UNTRUSTED=1`.
-- Sandbox helper, matching Void 1.4.0: [VOID]
+- Sandbox helper, matching `node_modules/void/sandbox.Dockerfile` at Void 1.14.0: [VOID]
   ```dockerfile
-  COPY --from=docker.io/cloudflare/sandbox:1.0.2 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
+  COPY --from=docker.io/cloudflare/sandbox:1.0.3 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
   WORKDIR /workspace
   CMD ["sleep", "infinity"]
   ```
@@ -444,7 +444,8 @@ Worker (2026-11-06; write 12.3 s, read 8.9 s, zero-filled data, so real files
 may move more slowly if the transport compresses).
 
 Decided 2026-11-06: option B. Option A does not work through Void 1.4.0's
-API (below); revisit when Void supports mounts (`docs/ISSUES.md`).
+API (below); revisit when Void supports mounts (`docs/ISSUES.md`). Void 1.14.0's
+`SandboxClient` type still has no mount operation (checked 2026-12-10).
 
 Option A, not available through Void today: mount R2 in the sandbox. [CF]
 
