@@ -26,10 +26,24 @@ default (section 3.2).
 
 Non-goals
 
-- [?] Not yet written. Candidates: no image editing, no texture preview in
-  the browser, no self-hosted deployment, no Void managed platform
-  deployment, no compression of 3D (volume) textures, no jobs longer than
-  the job time limit (section 8), no HEIC input for now (`docs/TODO.md`).
+Decided 2026-12-09 (DECISIONS):
+
+- No web image delivery. Paparazzi does not store or serve images to
+  browsers; that is Cloudflare Images' job. A small preview of a result
+  (roadmap v2, M6) is a download, not a delivery service.
+- No Resonite variant files. Paparazzi can produce the same compressed
+  data and a "Resonite-like" preset, but not the variant files, MeshX
+  meshes or anything only Resonite's cloud makes
+  (`docs/research/cloudflare-and-asset-variants.md`).
+- No shader work (compiling or shipping shader variants).
+- No general image editing. Preparing a texture (resize, pad to a power
+  of two, swizzle, normal-map layout; roadmap v2, M4) is in scope; colour
+  edits, overlays and the like are not.
+
+- [?] Still candidates: no texture preview in the browser, no self-hosted
+  deployment, no Void managed platform deployment, no compression of 3D
+  (volume) textures, no jobs longer than the job time limit (section 8),
+  no HEIC input for now (`docs/TODO.md`).
 
 ## 1.1 Vocabulary
 
@@ -693,8 +707,11 @@ Queue facts [CF][VOID]
     retries); MCP route over the same services.
 - M2 (it is safe to open)
   - API keys, ownership checks, concurrency caps.
-  - Basis Universal outputs, Crunch and LZMA, only if users ask.
+  - Basis Universal outputs, only if users ask.
 - M3 (pricing): see section 12.
+- M4 to M6 (asset pipeline, after M2's safety items): prepare step; LZMA,
+  Crunch, presets and several outputs per job; instant inspect, previews
+  and signed result links. See `docs/roadmap/v2.md`.
 
 ## 11. Gaps and open questions
 
