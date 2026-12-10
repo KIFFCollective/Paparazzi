@@ -34,7 +34,7 @@
   },
   "allowScripts": {
     "better-sqlite3@13.2.0": true,
-    "workerd@1.20261123.1": true,
+    "workerd@1.20261207.1": true,
     "esbuild@0.28.2": true,
     "esbuild@0.25.12": true,
     "esbuild@0.18.20": true
