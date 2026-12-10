@@ -1,4 +1,4 @@
-import { defineEnv, string } from "void/env";
+import { defineEnv, number, string } from "void/env";
 
 // Server values. Set production values with `void secret put <NAME>`; local values go in .env.
 export default defineEnv({
@@ -6,6 +6,12 @@ export default defineEnv({
   // app starts without it; API routes answer 503 until it is set. At least 32 random
   // bytes. Mint tokens with scripts/mint-token.ts.
   JWT_SECRET: string().optional(),
+
+  // How many of one owner's jobs may be queued or running at once
+  // (server/services/jobs.ts). Queued jobs count because they reserve the owner a
+  // place in the queue; running ones are whole sandboxes. Default 3; override per
+  // deployment with `void secret put MAX_CONCURRENT_JOBS_PER_OWNER`.
+  MAX_CONCURRENT_JOBS_PER_OWNER: number().default(3),
 
   // Bearer token for the M0 probe route (routes/api/m0/probe.ts). Optional: when it is
   // not set, the route answers 404. Remove together with the route.

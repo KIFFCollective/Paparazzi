@@ -4,7 +4,8 @@ import { ApiError, invalidField } from "./errors.ts";
 import { newId } from "./ids.ts";
 import { PART_SIZE, expectedPartLength, partCountFor } from "./multipart.ts";
 import type { CreateUploadRequest } from "./options.ts";
-import { readPartsFromPrimary, readUploadFromPrimary } from "./primary.ts";
+import { ownedUpload } from "./ownership.ts";
+import { primarySql, readPartsFromPrimary } from "./primary.ts";
 import { retentionSeconds } from "./retention.ts";
 import { SNIFF_BYTES, sniffInput } from "./sniff.ts";
 
@@ -70,10 +71,13 @@ export async function createUpload(
   return row;
 }
 
-export async function getUpload(id: string): Promise<Upload> {
-  const rows = await db.select().from(uploads).where(eq(uploads.id, id)).limit(1);
-  if (!rows[0]) throw new ApiError("not_found", `No upload with ID ${id}.`);
-  return rows[0];
+/**
+ * The upload row for its owner, on the primary so a state change just recorded answers
+ * on the next request. A missing upload and another owner's upload are the same 404
+ * (ownership.ts).
+ */
+export async function getOwnedUpload(id: string, owner: string): Promise<Upload> {
+  return ownedUpload(primarySql(), id, owner);
 }
 
 /**
@@ -82,12 +86,13 @@ export async function getUpload(id: string): Promise<Upload> {
  */
 export async function uploadPart(
   id: string,
+  owner: string,
   partNumber: number,
   contentLength: number | undefined,
   body: ReadableStream | null,
   bucket: Bucket,
 ): Promise<{ partNumber: number }> {
-  const upload = await getUpload(id);
+  const upload = await getOwnedUpload(id, owner);
   if (upload.status !== "open") {
     throw new ApiError(
       "conflict",
@@ -134,9 +139,10 @@ export async function uploadPart(
  * Finishes the R2 upload, checks the size, then sniffs the first bytes. Files that are
  * not an accepted image type are deleted and the upload is marked aborted.
  */
-export async function completeUpload(id: string, bucket: Bucket): Promise<Upload> {
-  const upload = await readUploadFromPrimary(id);
-  if (!upload) throw new ApiError("not_found", `No upload with ID ${id}.`);
+export async function completeUpload(id: string, owner: string, bucket: Bucket): Promise<Upload> {
+  // The owner is part of the read, so completing someone else's upload looks like
+  // completing one that is not there (ownership.ts).
+  const upload = await ownedUpload(primarySql(), id, owner);
   if (upload.status !== "open") {
     throw new ApiError("conflict", `Upload ${id} is already ${upload.status}.`);
   }
@@ -188,9 +194,9 @@ export async function completeUpload(id: string, bucket: Bucket): Promise<Upload
   return row;
 }
 
-/** Aborts an open upload. Completed uploads are left to expire (lifecycle rules). */
-export async function abortUpload(id: string, bucket: Bucket): Promise<Upload> {
-  const upload = await getUpload(id);
+/** Aborts an open upload owned by the caller. Completed uploads are left to expire. */
+export async function abortUpload(id: string, owner: string, bucket: Bucket): Promise<Upload> {
+  const upload = await getOwnedUpload(id, owner);
   if (upload.status !== "open") {
     throw new ApiError(
       "conflict",

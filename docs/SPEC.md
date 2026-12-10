@@ -701,9 +701,15 @@ Queue facts [CF][VOID]
     version that matches the Better Auth version Void bundles (1.7.12).
   - Rate limits: `rateLimit: { storage: "database" }`. [VOID]
 - Uploads and jobs belong to the key or user that created them; every
-  route checks ownership.
-- Concurrency caps per key through D1. Usage quotas wait for the pricing
-  milestone, but we record sandbox seconds per job from day one.
+  route checks ownership. (Built 2026-12-10 for the JWT gate's owner, in one
+  module so HTTP and MCP share it; a foreign ID answers exactly like a missing
+  one. Per key when keys land.)
+- Concurrency caps per key through D1. (Built per owner 2026-12-10: queued
+  plus running jobs, one conditional INSERT, `MAX_CONCURRENT_JOBS_PER_OWNER`,
+  default 3, 409 for both interfaces. Per key when keys land.) Usage quotas
+  wait for the pricing milestone, but we record sandbox seconds per job from
+  day one (fractional seconds, first file operation to sandbox destroy,
+  `jobs.sandbox_seconds`).
 - Outputs served as attachments with `nosniff`. [VOID]
 
 ## 10. Milestones
@@ -753,7 +759,8 @@ Open decisions
 - Auth before M2: decided 2026-11-06. M1 routes require an HS256 JWT
   (`hono/jwt`, signed with a `JWT_SECRET` Worker secret, minted by a local
   script) with `sub` and `exp`. `sub` is stored as the owner of uploads
-  and jobs. M2 adds ownership checks and moves to Better Auth (9).
+  and jobs. M2's ownership checks and per-owner cap are built on it
+  (2026-12-10); the move to Better Auth (9) is still open.
 - Retention periods: decided 2026-11-07 (6.1): uploads 2 days, unfinished
   uploads 1 day, results 7 days, configurable in
   `server/services/retention.ts`.

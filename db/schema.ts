@@ -1,5 +1,5 @@
 import { sql } from "void/db";
-import { integer, primaryKey, sqliteTable, text } from "void/schema-d1";
+import { integer, primaryKey, real, sqliteTable, text } from "void/schema-d1";
 
 // Status changes always go through a conditional UPDATE that names the status it
 // expects (see server/services/uploads.ts and jobs.ts), never a plain overwrite.
@@ -70,6 +70,13 @@ export const jobs = sqliteTable("jobs", {
   // JSON array of step results: tool, exit code, milliseconds, trimmed stderr.
   steps: text("steps"),
   error: text("error"),
+  /**
+   * Seconds the job's sandbox existed, from the first file operation to its destroy
+   * (services/convert.ts). Memory and disk are billed for exactly that window
+   * (SPEC 5.3, 12), so it is recorded from day one (SPEC 9) and pricing reads it in
+   * M3. Null while the job is queued or running.
+   */
+  sandboxSeconds: real("sandbox_seconds"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

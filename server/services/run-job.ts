@@ -28,9 +28,9 @@ export async function runJob(
   const job = await getJob(jobId);
 
   const started = Date.now();
-  let result;
+  let outcome;
   try {
-    result = await convert({
+    outcome = await convert({
       jobId,
       plan: jobPlan(job),
       inputKey: job.inputKey,
@@ -45,6 +45,7 @@ export async function runJob(
     }
     throw error;
   }
+  const { result, sandboxSeconds } = outcome;
   const totalMs = Date.now() - started;
 
   if (result.ok) {
@@ -53,6 +54,7 @@ export async function runJob(
       outputKey: result.outputKey,
       outputBytes: result.outputBytes,
       steps: result.steps,
+      sandboxSeconds,
     });
     return {
       status: "succeeded",
@@ -61,6 +63,6 @@ export async function runJob(
       totalMs,
     };
   }
-  await finishJob(jobId, { ok: false, error: result.error, steps: result.steps });
+  await finishJob(jobId, { ok: false, error: result.error, steps: result.steps, sandboxSeconds });
   return { status: "failed", error: result.error, totalMs };
 }

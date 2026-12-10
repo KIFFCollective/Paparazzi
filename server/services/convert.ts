@@ -43,6 +43,17 @@ export type ConvertResult =
     }
   | { ok: false; error: string; steps: StepResult[] };
 
+/** What convert() reports about one job: its result and the sandbox's lifetime. */
+export type ConvertOutcome = {
+  result: ConvertResult;
+  /**
+   * Seconds the sandbox existed: from the first file operation to the destroy() in the
+   * finally block. Memory and disk are billed for exactly that window (SPEC 5.3, 12),
+   * so the job records it (SPEC 9). Zero when the sandbox never started.
+   */
+  sandboxSeconds: number;
+};
+
 export class StepFailedError extends Error {
   constructor(
     readonly step: StepResult,
@@ -61,23 +72,68 @@ export function sandboxIdFor(jobId: string): string {
 /** R2's single `put` limit is 5 GiB minus 5 MiB. Outputs above it would need multipart. */
 const MAX_OUTPUT_BYTES = 5 * 1024 * 1024 * 1024 - 5 * 1024 * 1024;
 
-export async function convert(request: ConvertRequest): Promise<ConvertResult> {
-  const { jobId, plan, inputKey, uploads, outputs, signal } = request;
+export async function convert(request: ConvertRequest): Promise<ConvertOutcome> {
+  const { jobId } = request;
   const steps: StepResult[] = [];
   const sandbox = await getSandbox(sandboxIdFor(jobId), {
     // The Worker moves every byte, so the sandbox needs no network (SPEC 5.1).
     enableInternet: false,
   });
+
+  let outcome: StepsOutcome | undefined;
+  try {
+    outcome = await runSteps(request, sandbox, steps);
+  } finally {
+    // Memory is billed while the sandbox exists, so never leave one behind.
+    await sandbox.destroy().catch(() => {});
+  }
+
+  // Only the no-sandbox-capacity error leaves no outcome, and it is rethrown inside
+  // runSteps, so this line is not reached without one.
+  if (!outcome) throw new Error("The conversion ended without a result.");
+  return {
+    result: outcome.result,
+    // The window from the first file operation to the finished destroy() above is what
+    // memory and disk are billed for (SPEC 5.3), so it is what the job records (SPEC 9).
+    // Zero when the sandbox never started (the input was missing from R2).
+    sandboxSeconds:
+      outcome.sandboxStartedAt === 0 ? 0 : (Date.now() - outcome.sandboxStartedAt) / 1000,
+  };
+}
+
+/** What runSteps reports: its result, and when the sandbox came to life. */
+type StepsOutcome = {
+  result: ConvertResult;
+  /** Date.now() just before the first file operation, which is what starts the sandbox.
+   *  Zero when no file operation ever ran. */
+  sandboxStartedAt: number;
+};
+
+/** The steps of one conversion, inside a sandbox that is already created. */
+async function runSteps(
+  request: ConvertRequest,
+  sandbox: Sandbox,
+  steps: StepResult[],
+): Promise<StepsOutcome> {
+  const { jobId, plan, inputKey, uploads, outputs, signal } = request;
+
   // What the job is doing, for the timeout message.
   let stage = "copying the input into the sandbox";
+  // getSandbox() starts nothing: the first file operation starts the sandbox, and that
+  // is where its billed lifetime begins (SPEC 5.3).
+  let sandboxStartedAt = 0;
 
   try {
     // 1. Input: stream the R2 object straight into the sandbox.
-    const inStarted = Date.now();
     const source = await uploads.get(inputKey);
     if (!source) {
-      return { ok: false, error: `Input ${inputKey} not found in the uploads bucket.`, steps };
+      return {
+        result: { ok: false, error: `Input ${inputKey} not found in the uploads bucket.`, steps },
+        sandboxStartedAt,
+      };
     }
+    sandboxStartedAt = Date.now();
+    const inStarted = sandboxStartedAt;
     await sandbox.files.writeFile(inputFileName(plan.source.kind), source.body, {
       cwd: WORKDIR,
       signal,
@@ -96,7 +152,9 @@ export async function convert(request: ConvertRequest): Promise<ConvertResult> {
     );
     const size = { ...measured, layers: layersToEncode(plan, measured.layers, frameCount) };
     const cost = checkCost(plan.output, size);
-    if (!cost.ok) return { ok: false, error: cost.message, steps };
+    if (!cost.ok) {
+      return { result: { ok: false, error: cost.message, steps }, sandboxStartedAt };
+    }
 
     // 3. The conversion steps, in order. Any non-zero exit stops the job.
     for (const step of planSteps(plan, { frameCount })) {
@@ -115,9 +173,12 @@ export async function convert(request: ConvertRequest): Promise<ConvertResult> {
     );
     if (outputBytes > MAX_OUTPUT_BYTES) {
       return {
-        ok: false,
-        error: `The result is ${outputBytes} bytes, over the 5 GiB limit.`,
-        steps,
+        result: {
+          ok: false,
+          error: `The result is ${outputBytes} bytes, over the 5 GiB limit.`,
+          steps,
+        },
+        sandboxStartedAt,
       };
     }
     const file = await sandbox.files.readFile(outputName, { cwd: WORKDIR, signal });
@@ -128,19 +189,25 @@ export async function convert(request: ConvertRequest): Promise<ConvertResult> {
     });
     const outMs = Date.now() - outStarted;
 
-    return { ok: true, outputKey, outputBytes, steps, transferMs: { in: inMs, out: outMs } };
+    return {
+      result: { ok: true, outputKey, outputBytes, steps, transferMs: { in: inMs, out: outMs } },
+      sandboxStartedAt,
+    };
   } catch (error) {
     // No sandbox capacity is not a failed conversion: let the caller retry the job.
     if (error instanceof UsageLimit) {
       throw error;
     }
     if (signal.aborted) {
-      return { ok: false, error: `The job ran out of time while ${stage}.`, steps };
+      return {
+        result: { ok: false, error: `The job ran out of time while ${stage}.`, steps },
+        sandboxStartedAt,
+      };
     }
-    return { ok: false, error: error instanceof Error ? error.message : String(error), steps };
-  } finally {
-    // Memory is billed while the sandbox exists, so never leave one behind.
-    await sandbox.destroy().catch(() => {});
+    return {
+      result: { ok: false, error: error instanceof Error ? error.message : String(error), steps },
+      sandboxStartedAt,
+    };
   }
 }
 

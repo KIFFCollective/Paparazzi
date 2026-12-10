@@ -1,4 +1,5 @@
 import { and, db, eq, lt, sql } from "void/db";
+import { env } from "void/env";
 import { queues } from "void/queues";
 import { type Job, jobs } from "../../db/schema.ts";
 import { ApiError, fromZodError, invalidField } from "./errors.ts";
@@ -10,14 +11,16 @@ import {
   resolveOutput,
   submitJobSchema,
 } from "./options.ts";
-import { readUploadFromPrimary } from "./primary.ts";
+import { insertJobUnderCap, ownedJob, readUploadOwnedBy } from "./ownership.ts";
+import { primarySql } from "./primary.ts";
 import { retentionSeconds } from "./retention.ts";
 import type { InputKind } from "./sniff.ts";
 
 // Job rows and their status changes (docs/SPEC.md 8). Every change is a conditional
 // UPDATE that names the status it expects, and the caller checks whether a row actually
 // changed. That is the whole concurrency story (TECH_STACK principle 5): a duplicate
-// queue delivery finds no `queued` row to claim and stops.
+// queue delivery finds no `queued` row to claim and stops. Submits follow the same idea
+// for the owner's cap: the count and the insert are one statement (ownership.ts).
 
 export type StepResult = {
   tool: string;
@@ -40,9 +43,10 @@ async function storeJob(owner: string, body: unknown): Promise<Job> {
   if (!parsed.success) throw fromZodError(parsed.error);
   const request: SubmitJobRequest = parsed.data;
 
-  // Read from the primary: an upload completed a moment ago must count as complete.
+  // Read from the primary as this owner: an upload completed a moment ago must count as
+  // complete, and another owner's upload must look the same as a missing one.
   const uploadId = request.inputs[0];
-  const upload = await readUploadFromPrimary(uploadId);
+  const upload = await readUploadOwnedBy(primarySql(), uploadId, owner);
   if (!upload) throw invalidField("inputs.0", `No upload with ID ${uploadId}.`);
   if (upload.status !== "complete" || !upload.kind || !upload.dynamicRange) {
     throw invalidField(
@@ -58,26 +62,47 @@ async function storeJob(owner: string, body: unknown): Promise<Job> {
   };
   const { output, notes } = resolveOutput(request.outputs[0], source, "outputs.0");
 
-  const [row] = await db
-    .insert(jobs)
-    .values({
+  // The insert itself enforces the owner's concurrency cap, so two submits that race
+  // each other cannot both get under it (ownership.ts).
+  const cap = env.MAX_CONCURRENT_JOBS_PER_OWNER;
+  const job = await insertJobUnderCap(
+    primarySql(),
+    {
       id: newId(),
       owner,
-      status: "queued",
       inputs: JSON.stringify(request.inputs),
       source: JSON.stringify(source),
       inputKey: upload.objectKey,
       outputs: JSON.stringify([output]),
       notes: JSON.stringify(notes),
-    })
-    .returning();
-  return row;
+    },
+    cap,
+  );
+  if (!job) {
+    throw new ApiError(
+      "conflict",
+      `You already have ${cap} jobs queued or running. Wait for one to finish before submitting another.`,
+    );
+  }
+  return job;
 }
 
+/**
+ * The job row for the queue consumer, which runs any owner's job. Routes and MCP tools
+ * must not use this: they call getOwnedJob, so a foreign job looks missing (SPEC 9).
+ */
 export async function getJob(id: string): Promise<Job> {
   const rows = await db.select().from(jobs).where(eq(jobs.id, id)).limit(1);
   if (!rows[0]) throw new ApiError("not_found", `No job with ID ${id}.`);
   return rows[0];
+}
+
+/**
+ * A job for its owner, on the primary so a job just submitted answers on the next
+ * request. A missing job and another owner's job are the same 404 (ownership.ts).
+ */
+export async function getOwnedJob(id: string, owner: string): Promise<Job> {
+  return ownedJob(primarySql(), id, owner);
 }
 
 /** Moves a job from `queued` to `running`. Returns false if someone else got it first. */
@@ -93,8 +118,15 @@ export async function releaseJob(id: string): Promise<boolean> {
 export async function finishJob(
   id: string,
   outcome:
-    | { ok: true; outputKey: string; outputBytes: number; steps: StepResult[] }
-    | { ok: false; error: string; steps: StepResult[] },
+    | {
+        ok: true;
+        outputKey: string;
+        outputBytes: number;
+        steps: StepResult[];
+        /** How long the job's sandbox existed (services/convert.ts, SPEC 9). */
+        sandboxSeconds: number;
+      }
+    | { ok: false; error: string; steps: StepResult[]; sandboxSeconds: number },
 ): Promise<boolean> {
   const values = outcome.ok
     ? {
@@ -102,8 +134,14 @@ export async function finishJob(
         outputKey: outcome.outputKey,
         outputBytes: outcome.outputBytes,
         steps: JSON.stringify(outcome.steps),
+        sandboxSeconds: outcome.sandboxSeconds,
       }
-    : { status: "failed" as const, error: outcome.error, steps: JSON.stringify(outcome.steps) };
+    : {
+        status: "failed" as const,
+        error: outcome.error,
+        steps: JSON.stringify(outcome.steps),
+        sandboxSeconds: outcome.sandboxSeconds,
+      };
   return changeStatus(id, "running", values);
 }
 

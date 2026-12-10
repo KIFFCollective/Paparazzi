@@ -319,3 +319,35 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-10: Verified the retention branch locally in WSL on a rebuilt image: 25 image
   cases, 25 HTTP smoke cases, MCP smoke, and expiry through the cron. Production still
   runs the code of commit 9d8e099 (compared file by file); nothing newer was deployed.
+  Main was deployed later the same day, so the "decide when to deploy main" TODO is
+  closed.
+- 2026-12-10: M2 is split like M1 was: ownership checks, the concurrency cap and
+  sandbox seconds first (no new dependency, still behind the HS256 JWT gate with
+  `sub` as the owner); API keys, MCP OAuth and the golden corpus in later sessions.
+  Decided by the maintainer with the dispatch.
+- 2026-12-10: Ownership checks live in one new module, `server/services/ownership.ts`,
+  so HTTP routes and MCP tools cannot drift: both call the same functions with the
+  caller's `sub`. A missing row and another owner's row are answered by the same code
+  path with the same 404, so IDs reveal nothing about other owners. The queries are raw
+  SQL on the primary session (the pattern primary.ts already used for work-deciding
+  reads) and take the session as a parameter; that is what makes them testable:
+  `test/ownership.test.ts` runs the committed migrations on `node:sqlite` (a Node
+  built-in, nothing added to package.json) and exercises the real statements.
+  Owned reads also stop reading the replica, so a job or upload answers on the first
+  poll after submit/complete instead of 404ing until the replica catches up.
+- 2026-12-10: The per-owner cap counts jobs `queued` or `running`: queued jobs reserve
+  the owner a place in the queue, running ones hold a whole sandbox. Enforced by a
+  conditional INSERT (`INSERT ... SELECT ... WHERE (SELECT COUNT(*)) < cap`), the same
+  one-statement idea as the state machine's conditional UPDATEs, so two submits racing
+  cannot both get under it; D1 serializes writes. Configurable per deployment as
+  `MAX_CONCURRENT_JOBS_PER_OWNER` (env.ts, `void secret put`), default 3, chosen as
+  enough to pipeline a few conversions while one owner cannot fill the queue. Refusal
+  is `conflict` (409) through the shared ApiError shape, so HTTP and MCP answer alike.
+- 2026-12-10: Sandbox seconds per job (SPEC 9) are measured in `convert.ts` from the
+  first file operation (which is what starts the sandbox; `getSandbox()` starts
+  nothing) to the finished `destroy()`, stored as a fractional REAL in the new
+  `jobs.sandbox_seconds` column (migration 20261210235135) and written for both
+  succeeded and failed jobs by `finishJob`. That window is what Cloudflare bills memory
+  and disk for, which is what M3's quotas need; per-step encoder milliseconds were
+  already kept in `steps`. Jobs the sweeper fails record nothing, and a job handed
+  back for lack of capacity records only the attempt that finally ran.

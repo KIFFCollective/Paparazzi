@@ -1,0 +1,204 @@
+import type { Job, Upload } from "../../db/schema.ts";
+import { ApiError } from "./errors.ts";
+
+// Who may see and create rows (docs/SPEC.md 9). Every read an HTTP route or MCP tool
+// reaches goes through this module and names its owner, so a row that belongs to
+// someone else answers exactly like a row that does not exist: one code path builds
+// the 404 for both, and callers cannot tell the difference.
+//
+// The submit cap lives here too: the check and the insert are one SQL statement, so
+// two submits racing cannot both win (the same conditional-write idea the state
+// machine uses, docs/DECISIONS.md 2026-11-06).
+//
+// Queries take the database as a parameter and run on the primary session in
+// production (primary.ts). The unit tests pass an in-memory SQLite loaded with the
+// committed migrations instead, so the SQL itself is what gets tested.
+
+/**
+ * The part of D1's API these queries use. `prepare(...).bind(...)` returns a statement
+ * with `all()` for reads and `run()` for writes; `run()` reports how many rows changed.
+ * The type matches a `withSession("first-primary")` session (primary.ts) and is small
+ * enough for the tests to fake (test/ownership.test.ts).
+ */
+export type Sql = {
+  prepare(query: string): {
+    bind(...values: unknown[]): {
+      all<T>(): Promise<{ results: T[] }>;
+      run(): Promise<{ meta: { changes?: number } }>;
+    };
+  };
+};
+
+// --- Reading one row for its owner ------------------------------------------------
+
+type UploadRow = {
+  id: string;
+  owner: string;
+  status: Upload["status"];
+  file_name: string;
+  size: number;
+  part_size: number;
+  part_count: number;
+  object_key: string;
+  r2_upload_id: string;
+  kind: string | null;
+  dynamic_range: Upload["dynamicRange"];
+  may_be_animated: number | null;
+  created_at: number;
+  updated_at: number;
+};
+
+type JobRow = {
+  id: string;
+  owner: string;
+  status: Job["status"];
+  inputs: string;
+  source: string;
+  input_key: string;
+  outputs: string;
+  notes: string;
+  output_key: string | null;
+  output_bytes: number | null;
+  steps: string | null;
+  error: string | null;
+  sandbox_seconds: number | null;
+  created_at: number;
+  updated_at: number;
+};
+
+/**
+ * The upload row as its owner sees it, or undefined when the upload is missing or
+ * belongs to someone else. The caller decides which of those to pretend it was.
+ */
+export async function readUploadOwnedBy(
+  db: Sql,
+  id: string,
+  owner: string,
+): Promise<Upload | undefined> {
+  const { results } = await db
+    .prepare("SELECT * FROM uploads WHERE id = ? AND owner = ?")
+    .bind(id, owner)
+    .all<UploadRow>();
+  return results[0] ? toUpload(results[0]) : undefined;
+}
+
+/** The upload row for its owner. A missing upload and a foreign one answer the same 404. */
+export async function ownedUpload(db: Sql, id: string, owner: string): Promise<Upload> {
+  const upload = await readUploadOwnedBy(db, id, owner);
+  if (!upload) throw new ApiError("not_found", `No upload with ID ${id}.`);
+  return upload;
+}
+
+/** The job row for its owner. A missing job and a foreign one answer the same 404. */
+export async function ownedJob(db: Sql, id: string, owner: string): Promise<Job> {
+  const { results } = await db
+    .prepare("SELECT * FROM jobs WHERE id = ? AND owner = ?")
+    .bind(id, owner)
+    .all<JobRow>();
+  const row = results[0];
+  if (!row) throw new ApiError("not_found", `No job with ID ${id}.`);
+  return toJob(row);
+}
+
+// --- Creating a job under the owner's concurrency cap ------------------------------
+
+/** The columns a submit fills in; the rest get their defaults in SQL. */
+export type NewJob = {
+  id: string;
+  owner: string;
+  /** JSON array of upload IDs. */
+  inputs: string;
+  /** JSON source facts for routing. */
+  source: string;
+  inputKey: string;
+  /** JSON array of resolved outputs. */
+  outputs: string;
+  /** JSON array of notes for the caller. */
+  notes: string;
+};
+
+/**
+ * Stores a `queued` job unless `owner` already has `cap` jobs queued or running, in
+ * which case nothing is written and undefined comes back. The count and the insert are
+ * one statement, so two submits that race each other cannot both get under the cap:
+ * D1 serializes writes, and the second statement sees the first one's row.
+ */
+export async function insertJobUnderCap(
+  db: Sql,
+  job: NewJob,
+  cap: number,
+): Promise<Job | undefined> {
+  const insert = await db
+    .prepare(
+      "INSERT INTO jobs (id, owner, status, inputs, source, input_key, outputs, notes) " +
+        "SELECT ?, ?, 'queued', ?, ?, ?, ?, ? " +
+        "WHERE (SELECT COUNT(*) FROM jobs WHERE owner = ? AND status IN ('queued', 'running')) < ?",
+    )
+    .bind(
+      job.id,
+      job.owner,
+      job.inputs,
+      job.source,
+      job.inputKey,
+      job.outputs,
+      job.notes,
+      job.owner,
+      cap,
+    )
+    .run();
+  if (insert.meta.changes !== 1) return undefined;
+
+  // Read the stored row back for its defaults (timestamps, status). The same primary
+  // session sees its own write, so the row is there.
+  const { results } = await db
+    .prepare("SELECT * FROM jobs WHERE id = ?")
+    .bind(job.id)
+    .all<JobRow>();
+  const row = results[0];
+  if (!row) throw new ApiError("conflict", `Job ${job.id} was stored but cannot be read back.`);
+  return toJob(row);
+}
+
+// --- Row mapping -------------------------------------------------------------------
+
+// Raw rows come back with SQLite's column names; the services use the drizzle schema's
+// names, so each row is mapped the way primary.ts used to map uploads.
+
+function toUpload(row: UploadRow): Upload {
+  return {
+    id: row.id,
+    owner: row.owner,
+    status: row.status,
+    fileName: row.file_name,
+    size: row.size,
+    partSize: row.part_size,
+    partCount: row.part_count,
+    objectKey: row.object_key,
+    r2UploadId: row.r2_upload_id,
+    kind: row.kind,
+    dynamicRange: row.dynamic_range,
+    mayBeAnimated: row.may_be_animated === null ? null : row.may_be_animated === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function toJob(row: JobRow): Job {
+  return {
+    id: row.id,
+    owner: row.owner,
+    status: row.status,
+    inputs: row.inputs,
+    source: row.source,
+    inputKey: row.input_key,
+    outputs: row.outputs,
+    notes: row.notes,
+    outputKey: row.output_key,
+    outputBytes: row.output_bytes,
+    steps: row.steps,
+    error: row.error,
+    sandboxSeconds: row.sandbox_seconds,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
