@@ -313,3 +313,9 @@ One short entry per non-obvious choice. Newest at the bottom.
   recorded here. save-exact removed.
 - 2026-12-10: Hold: @cloudflare/sandbox exact, same version as the sandbox-shim image in
   container/Dockerfile.
+- 2026-12-10: `npm audit fix` applied without `--force` (void 1.14.0, miniflare, workerd,
+  ws), clearing the six high findings. The five moderate ones are one esbuild advisory
+  under `drizzle-kit`; npm's only offered fix downgrades void to 0.1.6.
+- 2026-12-10: Verified the retention branch locally in WSL on a rebuilt image: 25 image
+  cases, 25 HTTP smoke cases, MCP smoke, and expiry through the cron. Production still
+  runs the code of commit 9d8e099 (compared file by file); nothing newer was deployed.

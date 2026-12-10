@@ -5,6 +5,9 @@ items need a person (accounts, money, legal, decisions).
 
 ## Now
 
+- **[Operator] Decide when to deploy `main`.** Production runs the 2026-11-07 code (commit
+  `9d8e099`, void 1.4.0). After a deploy, run `scripts/smoke-convert.ts`,
+  `scripts/smoke-mcp.ts` and `scripts/bench-production.ts` against it.
 - **[Operator] Before M2: approve `@better-auth/api-key`** (TECH_STACK 8.2) and decide how
   keys are issued (by hand, or self-service sign-up). See `docs/roadmap/v1.md`, M2.
 - **[Operator] File the drafted issues** in `docs/ISSUES.md`: two for Void (R2 bucket
