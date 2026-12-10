@@ -283,3 +283,7 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-09: The research found no Cloudflare MCP server with image-processing tools. The
   Cloudflare API MCP server can reach the stored-Images REST endpoints only, not
   transformations or bindings. Extending Paparazzi's own MCP is the opening.
+- 2026-12-10: Version policy: caret ranges plus the lockfile; exact pins only for holds
+  recorded here. save-exact removed.
+- 2026-12-10: Hold: @cloudflare/sandbox exact, same version as the sandbox-shim image in
+  container/Dockerfile.
