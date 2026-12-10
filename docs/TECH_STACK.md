@@ -18,7 +18,8 @@ Last checked: 2026-11-05, against the versions pinned in section 3.
 
 1. Simple and readable beats clever and fast. Pick the version a newcomer understands.
 2. Lego blocks: prefer what Void and Cloudflare already provide over custom code.
-3. Boring dependencies. Ask before adding any. Pin exact versions.
+3. Boring dependencies. Ask before adding any. Caret ranges plus the lockfile; exact
+   pins only for holds recorded in `docs/DECISIONS.md`.
 4. When simplicity and correctness conflict, flag the tradeoff in a comment and in the
    reply. Never silently pick either side.
 5. No lock-free tricks. Concurrency control is plain database status transitions
@@ -35,7 +36,7 @@ Last checked: 2026-11-05, against the versions pinned in section 3.
 | --------------- | ------------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------ |
 | Runtime         | Cloudflare Workers                                           | n/a            | Deployed to the owner's own Cloudflare account                                             |
 | App framework   | Void, native app mode (not framework mode)                   | `1.4.0`        | https://void.cloud/guide/ . Version-matched docs in `node_modules/void/docs/`              |
-| Package manager | npm                                                          | n/a            | `.npmrc` sets `save-exact=true`. No `^` or `~`                                             |
+| Package manager | npm                                                          | n/a            | Caret ranges plus the lockfile; exact pins only for holds recorded in `docs/DECISIONS.md`  |
 | Toolchain       | Vite+ (`vite-plus`, `vp` CLI): Vite, Vitest, Oxlint, Oxfmt   | `1.4.0`        | `vite` is overridden to `npm:@voidzero-dev/vite-plus-core@1.4.0`                           |
 | Language        | TypeScript 7, strict                                         | `7.0.2`        | Type-checked by `vp check` (`.ts` files only, see 9.4)                                     |
 | UI              | Svelte 5 through Void pages (`@void/svelte`, `voidSvelte()`) | `5.57.2`       | Server-rendered loaders and actions first. No React, no UI kits, no client state libraries |
@@ -83,13 +84,15 @@ These are project-independent. Copy them from Postarella and adjust only the mar
 
 | File             | What it does                                                                 | Adjust                                  |
 | ---------------- | ---------------------------------------------------------------------------- | --------------------------------------- |
-| `.npmrc`         | `save-exact=true`                                                            | nothing                                 |
 | `.editorconfig`  | UTF-8, LF, two-space indent; Markdown keeps trailing spaces                  | nothing                                 |
 | `.gitattributes` | `* text=auto eol=lf`, binaries marked, lockfile and migration meta generated | nothing                                 |
 | `.gitignore`     | ignores `.void/`, `.wrangler/`, `.void-wrangler.jsonc`, `.env*`, `dist/`     | nothing                                 |
 | `tsconfig.json`  | extends `.void/tsconfig.json`, strict, `allowImportingTsExtensions`          | `include` list                          |
 | `vite.config.ts` | Void plugins off under Vitest, type-aware lint, fmt ignores                  | `fmt.ignorePatterns`                    |
 | `void.config.ts` | compatibility date and flags                                                 | date; flags only if a module needs them |
+
+Version policy: caret ranges plus the lockfile; exact pins only for holds recorded in
+`docs/DECISIONS.md`.
 
 `package.json` scripts:
 

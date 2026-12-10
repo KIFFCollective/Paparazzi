@@ -309,3 +309,7 @@ One short entry per non-obvious choice. Newest at the bottom.
   13.2.0, workerd 1.20261123.1; the esbuild versions are unchanged). Checked on Windows
   with npm 11.21.3, not in WSL. The merged code passed check, test and build, but was not
   run locally or deployed.
+- 2026-12-10: Version policy: caret ranges plus the lockfile; exact pins only for holds
+  recorded here. save-exact removed.
+- 2026-12-10: Hold: @cloudflare/sandbox exact, same version as the sandbox-shim image in
+  container/Dockerfile.
