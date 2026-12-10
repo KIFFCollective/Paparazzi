@@ -3,8 +3,8 @@
 Project: Paparazzi. Read `docs/SPEC.md` first, then the roadmap file the maintainer
 names. Check `docs/TODO.md` for open items flagged **[Agent]** or **[Operator]**.
 
-Milestone names: M0 is called "the Test shot" (the foundation spike). If the
-maintainer says "get started on M0", read `docs/roadmap/v1.md` and begin there.
+Milestone names: M0 is called "the Test shot" (the foundation spike). For any
+milestone the maintainer names, read its section in `docs/roadmap/v1.md` and begin there.
 
 ## Where things live
 
@@ -18,7 +18,8 @@ maintainer says "get started on M0", read `docs/roadmap/v1.md` and begin there.
 - `docs/ISSUES.md`: upstream bugs being tracked.
 - `docs/TECH_STACK.md`: the shared KIFF stack description.
 - `container/Dockerfile`: the converter image (ctt, basisu, libvips).
-- `infra/r2/`: R2 lifecycle rule files, applied with wrangler.
+- `infra/r2/`: R2 lifecycle rule files, generated from `server/services/retention.ts`
+  by `scripts/r2-lifecycle.ts` and applied with wrangler.
 
 ## Session rules
 

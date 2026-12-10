@@ -1,10 +1,11 @@
-import { and, db, eq, sql } from "void/db";
+import { and, db, eq, lt, sql } from "void/db";
 import { type Upload, uploadParts, uploads } from "../../db/schema.ts";
 import { ApiError, invalidField } from "./errors.ts";
 import { newId } from "./ids.ts";
 import { PART_SIZE, expectedPartLength, partCountFor } from "./multipart.ts";
 import type { CreateUploadRequest } from "./options.ts";
 import { readPartsFromPrimary, readUploadFromPrimary } from "./primary.ts";
+import { retentionSeconds } from "./retention.ts";
 import { SNIFF_BYTES, sniffInput } from "./sniff.ts";
 
 // Multipart uploads through the Worker (docs/SPEC.md 7.1). The client asks for an
@@ -204,6 +205,29 @@ export async function abortUpload(id: string, bucket: Bucket): Promise<Upload> {
     .returning();
   if (!row) throw new ApiError("conflict", `Upload ${id} changed while it was being aborted.`);
   return row;
+}
+
+/**
+ * Marks uploads whose bytes R2 has deleted (or soon will) as `expired`: completed ones
+ * past the upload retention period, counted from completion, and open ones past the
+ * unfinished-upload period, whose multipart upload R2 aborts. Called by the sweeper.
+ * A job submitted against an expired upload is refused at submit.
+ */
+export async function expireOldUploads(): Promise<{ complete: string[]; open: string[] }> {
+  const complete = await expireUploads("complete", retentionSeconds("uploads"));
+  const open = await expireUploads("open", retentionSeconds("unfinishedUploads"));
+  return { complete, open };
+}
+
+async function expireUploads(from: "complete" | "open", ageSeconds: number): Promise<string[]> {
+  // updated_at is the completion time for complete uploads and the creation time for
+  // open ones (parts are stored in upload_parts, which leaves the upload row alone).
+  const expired = await db
+    .update(uploads)
+    .set({ status: "expired", updatedAt: sql`(unixepoch())` })
+    .where(and(eq(uploads.status, from), lt(uploads.updatedAt, sql`(unixepoch() - ${ageSeconds})`)))
+    .returning({ id: uploads.id });
+  return expired.map((row) => row.id);
 }
 
 /** Reads the first bytes with a ranged get, for sniffing. */

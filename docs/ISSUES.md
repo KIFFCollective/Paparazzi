@@ -21,13 +21,19 @@ None filed yet. Drafts are below; the rest are candidates:
   sidecar container running until the dev server stops, even after `sandbox.destroy()`.
   Local only; stopping the dev server removes them.
 - better-sqlite3 13.0.3 (pulled in by Void's database tooling) has no prebuilt binary for
-  Node 26 on Linux, so `npm ci` needs `make` and a C++ compiler there.
+  Node 26 on Linux, so `npm ci` needs `make` and a C++ compiler there. With npm 11.20+
+  it also needs an `allowScripts` entry (added 2026-11-07, DECISIONS).
+- Void: `void deploy` sometimes fails with "Cloudflare Container image push failed" and no
+  further detail, in the console or the JSONL log; a retry worked each time (two of three
+  deploys on 2026-11-07). Worth a draft if it keeps happening: at least the log should
+  carry the registry's error.
 
 ## Draft: `void deploy` refuses to create R2 buckets, and the docs do not say so
 
 - **Goes to:** Void
 - **Status:** not filed
-- **Void version:** 1.4.0
+- **Void version:** 1.4.0. At 1.14.0 the guard message and the single `desired.r2`
+  object are still in the source (read 2026-12-10, not reproduced). Reproduce before filing.
 
 On a first deploy, `void deploy` created the D1 database and the queue on its own
 (the deploy log shows `cloudflare_provisioned: d1:created, queue:created`). It then
@@ -84,7 +90,8 @@ skipped (see above).
 
 - **Goes to:** Void
 - **Status:** not filed
-- **Void version:** 1.4.0 (`@cloudflare/sandbox` 1.0.2)
+- **Void version:** 1.4.0 (`@cloudflare/sandbox` 1.0.2). At 1.14.0 (`@cloudflare/sandbox`
+  1.0.3) the `SandboxClient` type still has no mount operation (checked 2026-12-10).
 
 `void/sandbox` re-exports `S3Mount` and `S3Gateway` from `@cloudflare/sandbox`, and the
 API reference lists "the SDK 1.0 file, backup, and mount helpers". But nothing in an

@@ -167,3 +167,5 @@ Tool version 2.50.0 (read 2026-11-05).
 - Bench fixtures (CC0, Poly Haven, local use only, `dl.polyhaven.org/file/ph-assets/`):
   `HDRIs/exr/{4k,8k}/kloofendal_48d_partly_cloudy_puresky_{4k,8k}.exr` and
   `Textures/png/8k/brick_wall_001/brick_wall_001_diffuse_8k.png`.
+- npm 11.20 `npm help install-scripts`: dependency install scripts are blocked unless
+  listed in `allowScripts`; `approve` writes version-pinned entries (read 2026-11-07, WSL).

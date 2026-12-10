@@ -244,6 +244,27 @@ One short entry per non-obvious choice. Newest at the bottom.
   install scripts not listed in `allowScripts`, so after `npm ci` the `better-sqlite3`
   addon was built by hand (`npx node-gyp rebuild` in its folder). `package.json` is
   unchanged.
+- 2026-11-07: Uncompressed formats measured on production (rgba32float 205 ms per megapixel,
+  twice the bc1 figure `cost.ts` had assumed); the group now uses 230. The 4k and 8k bench
+  inputs are in `scripts/fetch-fixtures.ts`.
+- 2026-11-07: `allowScripts` added to `package.json` (maintainer's choice) for better-sqlite3,
+  workerd and esbuild, pinned to the installed versions as `npm install-scripts approve`
+  writes them. A clean `npm ci` in WSL (npm 11.20) now builds better-sqlite3 without the
+  manual step. When one of these packages changes version, run `npm install-scripts ls`
+  in WSL and approve the new version. Windows npm 11.12 ignores the field.
+- 2026-11-07: Retention confirmed (maintainer): uploads 2 days, unfinished uploads 1 day,
+  results 7 days. The periods live in `server/services/retention.ts`, the one place to
+  change them; `scripts/r2-lifecycle.ts` generates `infra/r2/*.json` from it, and
+  `test/retention.test.ts` fails while the files are stale. The generated rules equal the
+  ones applied in M0, so the buckets needed no change. A TypeScript constant rather than
+  an environment variable: the R2 rules are applied by hand per bucket anyway, so a value
+  that differed per deployment would only make D1 and R2 disagree.
+- 2026-11-07: The sweeper now also marks rows `expired` (maintainer's choice; supersedes
+  "only fails stuck jobs" above): succeeded jobs by finish time, completed uploads by
+  completion time, open uploads by creation time. Failed jobs are left alone, as they
+  have no result. D1 may say `expired` up to a day before R2 actually deletes the bytes
+  (R2 deletes within about 24 hours of the rule's age); erring that way is safer than
+  pointing at a missing file.
 - 2026-11-26: Dropped `Temporal` from the stack; we do not need it. Removed the stack rule
   and the `temporal` check in `/api/health`. Job timestamps stay in SQLite.
 - 2026-12-09: void 1.12.2 and vite-plus 1.8.0 (Dependabot). The `vite` alias moves to
@@ -283,7 +304,18 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-09: The research found no Cloudflare MCP server with image-processing tools. The
   Cloudflare API MCP server can reach the stored-Images REST endpoints only, not
   transformations or bindings. Extending Paparazzi's own MCP is the opening.
+- 2026-12-09: Merged the unpushed 2026-11-07 retention work with the void 1.12.2 upgrade.
+  The `allowScripts` pins moved to the versions now in the lock file (better-sqlite3
+  13.2.0, workerd 1.20261123.1; the esbuild versions are unchanged). Checked on Windows
+  with npm 11.21.3, not in WSL. The merged code passed check, test and build, but was not
+  run locally or deployed.
 - 2026-12-10: Version policy: caret ranges plus the lockfile; exact pins only for holds
   recorded here. save-exact removed.
 - 2026-12-10: Hold: @cloudflare/sandbox exact, same version as the sandbox-shim image in
   container/Dockerfile.
+- 2026-12-10: `npm audit fix` applied without `--force` (void 1.14.0, miniflare, workerd,
+  ws), clearing the six high findings. The five moderate ones are one esbuild advisory
+  under `drizzle-kit`; npm's only offered fix downgrades void to 0.1.6.
+- 2026-12-10: Verified the retention branch locally in WSL on a rebuilt image: 25 image
+  cases, 25 HTTP smoke cases, MCP smoke, and expiry through the cron. Production still
+  runs the code of commit 9d8e099 (compared file by file); nothing newer was deployed.

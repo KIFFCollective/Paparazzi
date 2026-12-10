@@ -11,6 +11,7 @@ import {
   submitJobSchema,
 } from "./options.ts";
 import { readUploadFromPrimary } from "./primary.ts";
+import { retentionSeconds } from "./retention.ts";
 import type { InputKind } from "./sniff.ts";
 
 // Job rows and their status changes (docs/SPEC.md 8). Every change is a conditional
@@ -152,6 +153,25 @@ export async function failStuckJobs(): Promise<{ running: string[]; queued: stri
     )
     .returning({ id: jobs.id });
   return { running: running.map((row) => row.id), queued: queued.map((row) => row.id) };
+}
+
+/**
+ * Marks succeeded jobs whose result has passed its retention period `expired`, so status
+ * and downloads say so instead of pointing at a file R2 has deleted (or soon will: R2
+ * deletes within about a day of the rule's age). updated_at is the finish time.
+ */
+export async function expireOldResults(): Promise<string[]> {
+  const expired = await db
+    .update(jobs)
+    .set({ status: "expired", updatedAt: sql`(unixepoch())` })
+    .where(
+      and(
+        eq(jobs.status, "succeeded"),
+        lt(jobs.updatedAt, sql`(unixepoch() - ${retentionSeconds("results")})`),
+      ),
+    )
+    .returning({ id: jobs.id });
+  return expired.map((row) => row.id);
 }
 
 async function changeStatus(

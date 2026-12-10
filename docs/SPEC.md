@@ -334,6 +334,11 @@ and JPEG XL after djxl); EXR, Radiance, BMP, DDS and KTX2 are rejected.
   | ASTC 6x6 (ctt)         | PNG 4k | 146  | 269    | 1073  |
   | ASTC 12x12 (ctt)       | PNG 4k | 118  | 163    | 919   |
   | ETC2 RGBA (ctt)        | PNG 4k | 91   | 93     | 92    |
+  | BC7 (ctt)              | PNG 8k |      | 130    |       |
+  | ASTC 4x4 (ctt)         | PNG 8k |      | 280    |       |
+  | RGBA8 unorm (ctt)      | PNG 4k | 101  |        |       |
+  | RGBA16 float (ctt)     | PNG 4k | 148  |        |       |
+  | RGBA32 float (ctt)     | PNG 4k | 205  |        |       |
 
   Cost per megapixel is about the same at 4k and 8k, so the cost check
   (section 8, `server/services/cost.ts`) multiplies pixels by these figures
@@ -402,9 +407,9 @@ Options per sandbox [VOID]
   - Runtime `FROM node:26.12.1-trixie-slim`:
     `apt-get install --no-install-recommends libvips-tools libjxl-tools xz-utils`, the
     two binaries, the Sandbox helper, `ENV VIPS_BLOCK_UNTRUSTED=1`.
-- Sandbox helper, matching Void 1.4.0: [VOID]
+- Sandbox helper, matching `node_modules/void/sandbox.Dockerfile` at Void 1.14.0: [VOID]
   ```dockerfile
-  COPY --from=docker.io/cloudflare/sandbox:1.0.2 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
+  COPY --from=docker.io/cloudflare/sandbox:1.0.3 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
   WORKDIR /workspace
   CMD ["sleep", "infinity"]
   ```
@@ -439,7 +444,8 @@ Worker (2026-11-06; write 12.3 s, read 8.9 s, zero-filled data, so real files
 may move more slowly if the transport compresses).
 
 Decided 2026-11-06: option B. Option A does not work through Void 1.4.0's
-API (below); revisit when Void supports mounts (`docs/ISSUES.md`).
+API (below); revisit when Void supports mounts (`docs/ISSUES.md`). Void 1.14.0's
+`SandboxClient` type still has no mount operation (checked 2026-12-10).
 
 Option A, not available through Void today: mount R2 in the sandbox. [CF]
 
@@ -472,6 +478,8 @@ Option B, used: the Worker streams files.
   through a `FixedLengthStream` of that size, because R2 needs the length of
   a stream up front. One `put` takes up to 5 GiB minus 5 MiB [CF], far above
   any output we make, so multipart is not needed; larger outputs fail clearly.
+  Checked on production 2026-11-07 with outputs of 85, 171 and 341 MiB, the
+  last two over the 128 MB isolate memory limit that buffering would hit.
 
 Errors
 
@@ -502,7 +510,7 @@ Errors
 Two buckets, so each gets its own lifecycle rules and nothing a client
 uploads can be mistaken for an output.
 
-| Bucket              | Holds                                  | Lifecycle rules (proposal)                                          |
+| Bucket              | Holds                                  | Lifecycle rules (decided 2026-11-07)                                |
 | ------------------- | -------------------------------------- | ------------------------------------------------------------------- |
 | `paparazzi-uploads` | Source files, `uploads/<uploadId>/...` | delete after 2 days; abort incomplete multipart uploads after 1 day |
 | `paparazzi-outputs` | Results and logs, `jobs/<jobId>/...`   | delete after 7 days                                                 |
@@ -515,7 +523,11 @@ uploads can be mistaken for an output.
   of expiry. New buckets already abort multipart uploads after 7 days. Set
   with `wrangler r2 bucket lifecycle set <bucket> --file <file>` and commit
   the rule files under `infra/r2/`. [CF]
-- [?] Retention periods are proposals. Retention also becomes a product
+- Retention periods decided 2026-11-07 and set in one place,
+  `server/services/retention.ts`. `scripts/r2-lifecycle.ts` writes the
+  rule files in `infra/r2/` from it, and a unit test fails while they
+  differ. After changing a period, rerun the script and apply the files
+  (`infra/r2/README.md`). Retention also becomes a product
   feature later (longer for paid plans).
 
 Settings and conventions [STACK]
@@ -661,7 +673,12 @@ Queue facts [CF][VOID]
   (`crons/sweep-stuck-jobs.ts`, every five minutes) marks jobs `running`
   for over 20 minutes since their claim, and jobs `queued` for over an hour
   since creation, as `failed`, and destroys the sandboxes of the running
-  ones. It does not expire anything (DECISIONS 2026-11-07).
+  ones. The same cron marks succeeded jobs past the result retention period,
+  completed uploads past the upload period and open uploads past the
+  unfinished-upload period as `expired` (6.1), so D1 matches what R2's
+  lifecycle rules delete. It deletes nothing itself. An expired result
+  answers 404 saying how long results are kept; an expired upload is
+  refused at submit.
 - Retries: `maxRetries = 30`, 60 s apart, for "no sandbox free"
   (`SandboxLimitError`, caught as its parent `UsageLimit`, which hands the
   job back to `queued`) and for errors before the claim. A retry that finds
@@ -691,7 +708,7 @@ Queue facts [CF][VOID]
 
 ## 10. Milestones
 
-- M0 (foundation spike)
+- M0 (foundation spike), done 2026-11-06
   1. Void app skeleton, one route, one D1 table, both buckets, deployed on
      Workers Paid.
   2. Image with ctt, basisu and libvips, built locally. From a dev route:
@@ -700,13 +717,16 @@ Queue facts [CF][VOID]
      a texture array. Record timings for each `quality` level.
   3. Deployed, driven from a queue consumer. Test R2 mounting (5.4 option
      A), a file over 100 MiB, `/proc/cpuinfo`, cold start time.
-- M1 (it works), split into M1a and M1b (`docs/roadmap/v1.md`)
+- M1 (it works), split into M1a and M1b (`docs/roadmap/v1.md`), done and
+  deployed 2026-11-07
   - M1a: multipart uploads (7.1) and downloads; sniffing, routing function,
     argument builder and validation for every route; HTTP API.
   - M1b: job lifecycle (state machine, time budget, sweeper cron,
-    retries); MCP route over the same services.
+    retries, expiry), cost check, streamed outputs; MCP route over the
+    same services.
 - M2 (it is safe to open)
-  - API keys, ownership checks, concurrency caps.
+  - API keys, ownership checks, concurrency caps, sandbox seconds per job.
+  - Golden test corpus; the quality questions in section 11.
   - Basis Universal outputs, only if users ask.
 - M3 (pricing): see section 12.
 - M4 to M6 (asset pipeline, after M2's safety items): prepare step; LZMA,
@@ -734,7 +754,9 @@ Open decisions
   (`hono/jwt`, signed with a `JWT_SECRET` Worker secret, minted by a local
   script) with `sub` and `exp`. `sub` is stored as the owner of uploads
   and jobs. M2 adds ownership checks and moves to Better Auth (9).
-- [?] Retention periods for the two buckets.
+- Retention periods: decided 2026-11-07 (6.1): uploads 2 days, unfinished
+  uploads 1 day, results 7 days, configurable in
+  `server/services/retention.ts`.
 
 To test in M0
 
