@@ -48,6 +48,7 @@ items need a person (accounts, money, legal, decisions).
 - **[Agent] Optional: decode compressed DDS/KTX2 with basisu `-unpack`** before ctt, if
   users ask before ctt can decode them.
 - **[Operator] Retention periods (SPEC 11).** Still open; does not block M1.
+
 ## Asset pipeline (roadmap v2, from the 2026-12-09 research)
 
 - **[Operator] Test DDS import in Resonite by hand** before the `resonite-like` preset
