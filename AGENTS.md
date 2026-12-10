@@ -9,7 +9,9 @@ milestone the maintainer names, read its section in `docs/roadmap/v1.md` and beg
 ## Where things live
 
 - `docs/SPEC.md`: the stable contract.
-- `docs/roadmap/v1.md`: milestones and checklists.
+- `docs/roadmap/v1.md`: milestones and checklists (M0 to M3).
+- `docs/roadmap/v2.md`: asset pipeline milestones (M4 to M6), after M2's safety items.
+- `docs/research/`: research reports behind roadmap decisions.
 - `docs/DECISIONS.md`: one entry per non-obvious choice, newest at the bottom.
 - `docs/TODO.md`: open work, flagged [Operator] (needs the maintainer) or [Agent].
 - `docs/REFERENCES.md`: docs, sources, and upstream issues behind the spec.

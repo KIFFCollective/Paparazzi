@@ -265,3 +265,47 @@ One short entry per non-obvious choice. Newest at the bottom.
   have no result. D1 may say `expired` up to a day before R2 actually deletes the bytes
   (R2 deletes within about 24 hours of the rule's age); erring that way is safer than
   pointing at a missing file.
+- 2026-11-26: Dropped `Temporal` from the stack; we do not need it. Removed the stack rule
+  and the `temporal` check in `/api/health`. Job timestamps stay in SQLite.
+- 2026-12-09: void 1.12.2 and vite-plus 1.8.0 (Dependabot). The `vite` alias moves to
+  vite-plus-core 8.3.8001, which vite-plus requires, and the Sandbox SDK and helper image
+  move to 1.0.3, which void requires. The container image was not rebuilt at this change.
+
+- 2026-12-09: Researched Cloudflare's image products and Resonite's asset variants
+  (`docs/research/cloudflare-and-asset-variants.md`). The Operator accepted all ten
+  recommendations in its section 8; the entries below record them. New milestones live in
+  `docs/roadmap/v2.md`.
+- 2026-12-09: A prepare step (resize, max size, power of two, swizzle, normal-map layout,
+  cubemap face size) becomes its own milestone, M4, after the M2 safety items. It is the
+  biggest gap found and needs no new dependency (libvips and ctt are in the image).
+- 2026-12-09: Resizing HDR sources (EXR, Radiance) is rejected at first with a clear
+  message. libvips cannot read EXR and blocks Radiance; choosing a ctt mip level is tested
+  later and enabled only if it works.
+- 2026-12-09: LZMA is built in M5 (`xz` is already in the image). Crunch follows only
+  after the licence and fork check in SPEC 11. This replaces "only if users ask" for both.
+- 2026-12-09: A "Resonite-like" preset is offered (M5), named so in UI copy, with a plain
+  statement that Paparazzi cannot make Resonite variant files. Before it ships, the
+  Operator tests by hand whether Resonite keeps BCn data and mipmaps from an imported DDS.
+- 2026-12-09: The Cloudflare `images` binding is added in M6 for its free `.info()` and
+  for previews, after checking that Void supports the binding. It is a new product on the
+  bill; transformations cost $0.50 per 1,000 past 5,000 a month.
+- 2026-12-09: Signed result links are built in our own Worker (HMAC, about 15 minutes,
+  one result per link), not with Cloudflare Images signed URLs, which only cover images
+  stored in Cloudflare Images.
+- 2026-12-09: Several outputs per job are enabled in M5 together with presets. The API
+  already takes `outputs: [...]`.
+- 2026-12-09: Meshes are not planned now. Decide when users of the texture product ask.
+  Paparazzi would never write MeshX.
+- 2026-12-09: Video to flipbook through Cloudflare Media Transformations waits until its
+  Workers binding leaves beta (after beta every binding call is billed).
+- 2026-12-09: SPEC 1 non-goals now include: no web image delivery, no Resonite variant
+  files, no shader work, and no general image editing beyond preparing textures. "No image
+  editing" was a candidate; it is narrowed because M4 adds resize, pad and swizzle.
+- 2026-12-09: The research found no Cloudflare MCP server with image-processing tools. The
+  Cloudflare API MCP server can reach the stored-Images REST endpoints only, not
+  transformations or bindings. Extending Paparazzi's own MCP is the opening.
+- 2026-12-09: Merged the unpushed 2026-11-07 retention work with the void 1.12.2 upgrade.
+  The `allowScripts` pins moved to the versions now in the lock file (better-sqlite3
+  13.2.0, workerd 1.20261123.1; the esbuild versions are unchanged). Checked on Windows
+  with npm 11.21.3, not in WSL. The merged code passed check, test and build, but was not
+  run locally or deployed.

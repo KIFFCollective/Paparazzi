@@ -40,3 +40,20 @@ items need a person (accounts, money, legal, decisions).
   `VIPS_BLOCK_UNTRUSTED` blocks libvips's JXL loader (DECISIONS 2026-11-05). Check on
   each libvips upgrade whether the loader is trusted; if so, drop `libjxl-tools`
   (keep `jxlinfo`, which the cost check's measuring step uses, or measure JXL another way).
+
+## Asset pipeline (roadmap v2, from the 2026-12-09 research)
+
+- **[Operator] Test DDS import in Resonite by hand** before the `resonite-like` preset
+  ships (M5): does Resonite keep the BCn data and custom mipmaps of an imported DDS, or
+  re-encode it? Do not post anything to Resonite or its wiki for this.
+- **[Agent] Crunch licence and fork check** (SPEC 11) before M5 adds it: which fork
+  (Unity's has ETC2), licence, maintenance, build. Ask before adding it to the image.
+- **[Agent] Check Void support for the `images` binding** (and later `media`) in
+  `node_modules/void/docs/` before M6.
+- **[Agent] Check unverified items from the research report, section 9**, as each
+  milestone needs them: Resonite's LZMA framing, the meaning of `HDRsRGB`, `LogLUV` and
+  `RGBM`, licences of mesh tools (only if meshes are ever planned), basisu 3D ASTC.
+- **[Agent] Measure Crunch speed** on `standard-4` with `bench-production.ts` and add it to
+  `cost.ts` (M5).
+- **[Operator] Watch for the Media Transformations binding leaving beta** (flipbooks wait
+  on it).
