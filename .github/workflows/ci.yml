@@ -1,0 +1,29 @@
+# Runs the same checks a developer runs locally: format, lint and types, unit tests and
+# the build. Smoke scripts need Docker or a running server and stay out of CI.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Void needs Node 24.22+ or 26.12+. Take the latest 26 LTS release.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          check-latest: true
+          cache: npm
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
