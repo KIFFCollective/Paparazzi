@@ -30,7 +30,7 @@ in section 8 on 2026-12-09; they are recorded in `docs/DECISIONS.md` and planned
   BC6H, BC7 and ASTC formats, mipmaps, quality, Crunch and LZMA in Resonite's texture
   variant table [WIKI] are the same formats Paparazzi encodes, plus the Crunch and LZMA
   extras that SPEC 3.2 already lists as opt-ins. Paparazzi cannot produce a Resonite
-  variant *file*: the file format is not documented, and only Resonite's cloud makes
+  variant _file_: the file format is not documented, and only Resonite's cloud makes
   variants [WIKI]. What Paparazzi can do is produce the same compressed data, and
   prepare assets before they are imported.
 - **Recommended order:** (1) a "prepare" step (resize, max size, power of two, swizzle,
@@ -154,39 +154,39 @@ Sources: [Cloudflare's own MCP servers](https://developers.cloudflare.com/agents
   OpenAPI spec through that server's `search` tool and found `/accounts/{account_id}/images/v1`
   (upload, list, details, blob, update, delete), `/images/v1/variants`, `/images/v1/keys`
   (signing keys), `/images/v1/direct_upload`, `/images/v1/stats`, `/images/v2` and zone
-  `/images/v1/flows`. So an agent can manage *stored* Cloudflare Images through MCP today,
+  `/images/v1/flows`. So an agent can manage _stored_ Cloudflare Images through MCP today,
   with raw API calls.
 - Transformations by URL and the `IMAGES` and `MEDIA` bindings are not REST endpoints,
   so no Cloudflare MCP server can resize, convert or overlay an image. Nor can any of them
   produce a texture.
 
-Conclusion: an MCP server that *processes* images (edit, encode, inspect) does not exist
+Conclusion: an MCP server that _processes_ images (edit, encode, inspect) does not exist
 from Cloudflare. Paparazzi could be that server.
 
 ### 3.4 Comparison table: Cloudflare against Paparazzi
 
-| Capability | Cloudflare | Paparazzi today | Recommendation |
-| --- | --- | --- | --- |
-| GPU texture encoding (BCn, ETC, ASTC, DDS, KTX2) | No | Yes, the core product | Paparazzi's own ground |
-| HDR inputs (EXR, Radiance) and BC6H, ASTC HDR | No | Yes | Paparazzi's own |
-| Cubemaps, texture arrays, mipmaps | No | Yes | Paparazzi's own |
-| Web formats out (WebP, AVIF, JPEG, PNG) | Yes | No | **Wrap** (previews, thumbnails); not a product line |
-| Resize, fit, crop, pad | Yes | No | **Build in the sandbox** (libvips), because inputs are often over 20 MB, HDR or 16-bit; Cloudflare only for previews |
-| Rotate, flip | Yes | flipY only | Build in the sandbox with libvips (already there) |
-| Colour edits (brightness, gamma, sharpen, blur) | Yes | No | Leave; texture users rarely want them |
-| Trim, border, background fill | Yes | No | Leave, except background fill for alpha removal (build) |
-| Overlay and text (`draw`, `text`) | Yes | No | Leave; possible later for contact sheets (wrap) |
-| Background removal (`segment`) | Yes | No | Leave; maybe wrap later for sprite cut-outs |
-| AI upscale (`upscale=generate`) | Yes | No | Leave for now; flag as a possible paid extra |
-| Metadata (`.info`, `format=json`) | Yes, `.info()` free | Only inside a job's measuring step | **Wrap** `.info()` for a free, instant `inspect` tool on web formats; sandbox for the rest |
-| Image storage, named variants, delivery | Yes (Images Paid) | R2, 7-day outputs, auth-gated download | **Leave**; textures are not served to browsers, and R2 is cheaper |
-| Signed URLs | Yes (hosted images only) | JWT on every download | **Use the idea, not the product**: signed, expiring download links for results (HMAC in our own Worker), so agents can hand a link to tools without our token |
-| Direct creator upload | Yes (hosted images only) | Multipart through the Worker | Leave; ours handles 1 GiB and HDR |
-| Video frames, spritesheets, audio | Yes (Media Transformations) | No | **Wrap later**: video to frame or flipbook atlas, then encode; the binding is free during beta |
-| Web page screenshots | Yes (Browser Run) | No | Leave; unrelated to textures |
-| Text-to-image | Yes (Workers AI) | No | Leave; generation is another product. Possible later: seamless texture generation into the same pipeline |
-| Image description, tagging | Yes (vision models) | No | Leave for now; possibly auto-detect "this looks like a normal map" later |
-| MCP | API server only; no processing tools | Yes, six tools | **Paparazzi's opening**: extend our MCP with prepare, inspect and preset tools |
+| Capability                                       | Cloudflare                           | Paparazzi today                        | Recommendation                                                                                                                                                |
+| ------------------------------------------------ | ------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GPU texture encoding (BCn, ETC, ASTC, DDS, KTX2) | No                                   | Yes, the core product                  | Paparazzi's own ground                                                                                                                                        |
+| HDR inputs (EXR, Radiance) and BC6H, ASTC HDR    | No                                   | Yes                                    | Paparazzi's own                                                                                                                                               |
+| Cubemaps, texture arrays, mipmaps                | No                                   | Yes                                    | Paparazzi's own                                                                                                                                               |
+| Web formats out (WebP, AVIF, JPEG, PNG)          | Yes                                  | No                                     | **Wrap** (previews, thumbnails); not a product line                                                                                                           |
+| Resize, fit, crop, pad                           | Yes                                  | No                                     | **Build in the sandbox** (libvips), because inputs are often over 20 MB, HDR or 16-bit; Cloudflare only for previews                                          |
+| Rotate, flip                                     | Yes                                  | flipY only                             | Build in the sandbox with libvips (already there)                                                                                                             |
+| Colour edits (brightness, gamma, sharpen, blur)  | Yes                                  | No                                     | Leave; texture users rarely want them                                                                                                                         |
+| Trim, border, background fill                    | Yes                                  | No                                     | Leave, except background fill for alpha removal (build)                                                                                                       |
+| Overlay and text (`draw`, `text`)                | Yes                                  | No                                     | Leave; possible later for contact sheets (wrap)                                                                                                               |
+| Background removal (`segment`)                   | Yes                                  | No                                     | Leave; maybe wrap later for sprite cut-outs                                                                                                                   |
+| AI upscale (`upscale=generate`)                  | Yes                                  | No                                     | Leave for now; flag as a possible paid extra                                                                                                                  |
+| Metadata (`.info`, `format=json`)                | Yes, `.info()` free                  | Only inside a job's measuring step     | **Wrap** `.info()` for a free, instant `inspect` tool on web formats; sandbox for the rest                                                                    |
+| Image storage, named variants, delivery          | Yes (Images Paid)                    | R2, 7-day outputs, auth-gated download | **Leave**; textures are not served to browsers, and R2 is cheaper                                                                                             |
+| Signed URLs                                      | Yes (hosted images only)             | JWT on every download                  | **Use the idea, not the product**: signed, expiring download links for results (HMAC in our own Worker), so agents can hand a link to tools without our token |
+| Direct creator upload                            | Yes (hosted images only)             | Multipart through the Worker           | Leave; ours handles 1 GiB and HDR                                                                                                                             |
+| Video frames, spritesheets, audio                | Yes (Media Transformations)          | No                                     | **Wrap later**: video to frame or flipbook atlas, then encode; the binding is free during beta                                                                |
+| Web page screenshots                             | Yes (Browser Run)                    | No                                     | Leave; unrelated to textures                                                                                                                                  |
+| Text-to-image                                    | Yes (Workers AI)                     | No                                     | Leave; generation is another product. Possible later: seamless texture generation into the same pipeline                                                      |
+| Image description, tagging                       | Yes (vision models)                  | No                                     | Leave for now; possibly auto-detect "this looks like a normal map" later                                                                                      |
+| MCP                                              | API server only; no processing tools | Yes, six tools                         | **Paparazzi's opening**: extend our MCP with prepare, inspect and preset tools                                                                                |
 
 ## 4. Resonite asset variants: what they are and how they compare
 
@@ -265,36 +265,36 @@ as Ogg Vorbis [WIKI].
 Tool licences in this table are from memory and marked [UNVERIFIED] unless the SPEC
 already records them.
 
-| Variant item | Linux tools that could produce it | Paparazzi today | Only Resonite can produce |
-| --- | --- | --- | --- |
-| BC1, BC3, BC4, BC6H, BC7 data | ctt (MIT/Apache/Zlib, in image) | **Yes** | The variant file around the data |
-| ETC2 RGB, ETC2 RGBA8 data | ctt | **Yes** | Same |
-| ASTC 4x4 to 12x12 data | ctt, basisu (Apache-2.0) | **Yes** | Same |
-| `RawRGBA`, `RawRGBAHalf` | ctt (`rgba8unorm`, `rgba16float`) | **Yes** | Same |
-| `BC3nm` normal layout | ctt `--swizzle` (for example `0ggr`) then BC3 | **No**: ctt can do it, but swizzle is not exposed | The `IsNormalMap` flag and variant file |
-| `_LZMA` (LZMA over BCn) | xz / liblzma (0BSD, in image) | **No**: opt-in in SPEC, not built. Resonite's exact LZMA framing is unknown [UNVERIFIED] | Byte-exact Resonite LZMA files |
-| `_Crunched` (Crunch over BCn and ETC2) | crunch; the ETC2 mode is only in Unity's fork (Zlib licence [UNVERIFIED]) | **No**: opt-in in SPEC, licence still "not checked" (SPEC 11) | Which crunch fork Resonite uses is unknown [UNVERIFIED] |
-| `_Non_Perceptual` | crunch's perceptual flag, or ctt `--output-color-space linear` | Partly (`colorSpace` exists for ctt) | — |
-| `width`, `height`, `MaxSize` downsizing | libvips `resize` (in image), ctt mip chain | **No resize** | — |
-| `mips` | ctt, basisu | **Yes** | — |
-| `filtering` `Bilinear`, `Lanczos3` | ctt `triangle`, `lanczos3` | **Yes**, approximately | — |
-| `filtering` `Box` | basisu `-mip_filter box`; ctt has none | **No** (basisu not used for LDR yet) | — |
-| `quality` integer | ctt preset or basisu `-quality 1..100` | Three levels only | Mapping to Resonite's scale is unknown |
-| `colorPreprocess` sRGB | ctt colour spaces | **Yes** | — |
-| `HDRsRGB`, `LogLUV`, `RGBM` | Short pixel maths in our own tool, or libvips arithmetic | **No** | Resonite's exact formulas are not published [UNVERIFIED] |
-| Texture3D | ctt `--volume` (passthrough only); basisu cannot do 3D ASTC [UNVERIFIED] | **No**; volumes are a candidate non-goal (SPEC 1) | — |
-| `.cube` LUT to volume | Small parser of our own (text format) | **No** | — |
-| Cubemap from cross, strip, panorama | ctt (+ splitter, basisu for HDR) | **Yes** | — |
-| Cubemap `size` (face size) | ctt `--cubemap-face-size` | **No**: not exposed | — |
-| Mesh `LZ4` / `LZMA` | lz4 (BSD-2), xz | **No** | MeshX itself |
-| Mesh simplification, LODs, compression | meshoptimizer and gltfpack (MIT), Draco (Apache-2.0), Assimp (BSD-3) [UNVERIFIED] | **No** | MeshX itself |
-| `ConvexHullCollider` | qhull, V-HACD (BSD-3), CoACD (MIT) [UNVERIFIED] | **No** | Resonite's collider data |
-| Shader variants | None outside Resonite | **No** | **Yes, entirely** (compiled for Resonite's renderer per platform) |
-| Audio (not a variant) | ffmpeg (LGPL build), opus-tools, vorbis-tools [UNVERIFIED] | **No** | — |
+| Variant item                            | Linux tools that could produce it                                                 | Paparazzi today                                                                          | Only Resonite can produce                                         |
+| --------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| BC1, BC3, BC4, BC6H, BC7 data           | ctt (MIT/Apache/Zlib, in image)                                                   | **Yes**                                                                                  | The variant file around the data                                  |
+| ETC2 RGB, ETC2 RGBA8 data               | ctt                                                                               | **Yes**                                                                                  | Same                                                              |
+| ASTC 4x4 to 12x12 data                  | ctt, basisu (Apache-2.0)                                                          | **Yes**                                                                                  | Same                                                              |
+| `RawRGBA`, `RawRGBAHalf`                | ctt (`rgba8unorm`, `rgba16float`)                                                 | **Yes**                                                                                  | Same                                                              |
+| `BC3nm` normal layout                   | ctt `--swizzle` (for example `0ggr`) then BC3                                     | **No**: ctt can do it, but swizzle is not exposed                                        | The `IsNormalMap` flag and variant file                           |
+| `_LZMA` (LZMA over BCn)                 | xz / liblzma (0BSD, in image)                                                     | **No**: opt-in in SPEC, not built. Resonite's exact LZMA framing is unknown [UNVERIFIED] | Byte-exact Resonite LZMA files                                    |
+| `_Crunched` (Crunch over BCn and ETC2)  | crunch; the ETC2 mode is only in Unity's fork (Zlib licence [UNVERIFIED])         | **No**: opt-in in SPEC, licence still "not checked" (SPEC 11)                            | Which crunch fork Resonite uses is unknown [UNVERIFIED]           |
+| `_Non_Perceptual`                       | crunch's perceptual flag, or ctt `--output-color-space linear`                    | Partly (`colorSpace` exists for ctt)                                                     | —                                                                 |
+| `width`, `height`, `MaxSize` downsizing | libvips `resize` (in image), ctt mip chain                                        | **No resize**                                                                            | —                                                                 |
+| `mips`                                  | ctt, basisu                                                                       | **Yes**                                                                                  | —                                                                 |
+| `filtering` `Bilinear`, `Lanczos3`      | ctt `triangle`, `lanczos3`                                                        | **Yes**, approximately                                                                   | —                                                                 |
+| `filtering` `Box`                       | basisu `-mip_filter box`; ctt has none                                            | **No** (basisu not used for LDR yet)                                                     | —                                                                 |
+| `quality` integer                       | ctt preset or basisu `-quality 1..100`                                            | Three levels only                                                                        | Mapping to Resonite's scale is unknown                            |
+| `colorPreprocess` sRGB                  | ctt colour spaces                                                                 | **Yes**                                                                                  | —                                                                 |
+| `HDRsRGB`, `LogLUV`, `RGBM`             | Short pixel maths in our own tool, or libvips arithmetic                          | **No**                                                                                   | Resonite's exact formulas are not published [UNVERIFIED]          |
+| Texture3D                               | ctt `--volume` (passthrough only); basisu cannot do 3D ASTC [UNVERIFIED]          | **No**; volumes are a candidate non-goal (SPEC 1)                                        | —                                                                 |
+| `.cube` LUT to volume                   | Small parser of our own (text format)                                             | **No**                                                                                   | —                                                                 |
+| Cubemap from cross, strip, panorama     | ctt (+ splitter, basisu for HDR)                                                  | **Yes**                                                                                  | —                                                                 |
+| Cubemap `size` (face size)              | ctt `--cubemap-face-size`                                                         | **No**: not exposed                                                                      | —                                                                 |
+| Mesh `LZ4` / `LZMA`                     | lz4 (BSD-2), xz                                                                   | **No**                                                                                   | MeshX itself                                                      |
+| Mesh simplification, LODs, compression  | meshoptimizer and gltfpack (MIT), Draco (Apache-2.0), Assimp (BSD-3) [UNVERIFIED] | **No**                                                                                   | MeshX itself                                                      |
+| `ConvexHullCollider`                    | qhull, V-HACD (BSD-3), CoACD (MIT) [UNVERIFIED]                                   | **No**                                                                                   | Resonite's collider data                                          |
+| Shader variants                         | None outside Resonite                                                             | **No**                                                                                   | **Yes, entirely** (compiled for Resonite's renderer per platform) |
+| Audio (not a variant)                   | ffmpeg (LGPL build), opus-tools, vorbis-tools [UNVERIFIED]                        | **No**                                                                                   | —                                                                 |
 
 What only the Resonite engine or cloud can produce [WIKI]:
 
-- any variant *file* that Resonite will load, because the formats (Bitmap2D-style texture
+- any variant _file_ that Resonite will load, because the formats (Bitmap2D-style texture
   files, cubemap files, MeshX) are not documented;
 - MeshX meshes and collider data;
 - shader variants;
@@ -304,7 +304,7 @@ Paparazzi also cannot attach a variant to a Resonite asset, because variants are
 assets in Resonite's cloud. The task forbids posting to Resonite, and this report does
 not suggest it.
 
-What Paparazzi *can* honestly offer a Resonite creator:
+What Paparazzi _can_ honestly offer a Resonite creator:
 
 - the same compressed data and settings, so a creator can preview size and quality
   before import;
@@ -383,7 +383,7 @@ rough.
   `MaxSize` variants.
 - **Effort**: small to medium (one session). New validation rules in `resolveOutput`,
   new steps in `routing.ts`, unit tests per row, smoke cases. The cost check must use the
-  *output* size.
+  _output_ size.
 - **Running cost**: about the same or lower per job (smaller outputs encode faster); no
   new services.
 - **Risks**: resizing HDR and 16-bit sources. libvips handles float images but blocks the
