@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type SQLInputValue, DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import type { ApiError } from "../server/services/errors.ts";
+import { memorySql, seedUpload } from "./memory-sql.ts";
 import {
   type NewJob,
   type Sql,
@@ -22,42 +22,14 @@ import { finishJobOn } from "../server/services/ownership.ts";
 // gets, and the same single-statement cap check the Worker runs. What is left untested
 // here is only the one-line wiring that hands ownership.ts the primary session.
 
-const MIGRATIONS = fileURLToPath(new URL("../db/migrations", import.meta.url));
 const PROJECT_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-/** An in-memory SQLite with the committed migrations applied, speaking the Sql dialect. */
-function memorySql(): Sql {
-  const sqlite = new DatabaseSync(":memory:");
-  const files = readdirSync(MIGRATIONS)
-    .filter((name) => name.endsWith(".sql"))
-    .sort();
-  for (const name of files) {
-    // The drizzle-kit breakpoint markers start with `--`, so each file is plain SQL.
-    sqlite.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
-  }
-  return {
-    prepare(query: string) {
-      const statement = sqlite.prepare(query);
-      return {
-        bind: (...values: unknown[]) => {
-          const args = values as SQLInputValue[];
-          return {
-            all: async <T>() => ({
-              results: statement.all(...args) as unknown as T[],
-            }),
-            run: async () => ({ meta: { changes: Number(statement.run(...args).changes) } }),
-          };
-        },
-      };
-    },
-  };
-}
-
 /** A job as storeJob builds one, with just enough content to be a realistic row. */
-function newJob(id: string, owner: string): NewJob {
+function newJob(id: string, owner: string, orgId: string | null = null): NewJob {
   return {
     id,
     owner,
+    orgId,
     inputs: JSON.stringify(["00000000-0000-7000-8000-000000000001"]),
     source: JSON.stringify({ kind: "png", dynamicRange: "sdr", mayBeAnimated: false }),
     inputKey: `uploads/${id}/input`,
@@ -67,13 +39,7 @@ function newJob(id: string, owner: string): NewJob {
 }
 
 async function insertUpload(db: Sql, id: string, owner: string): Promise<void> {
-  await db
-    .prepare(
-      "INSERT INTO uploads (id, owner, status, file_name, size, part_size, part_count, " +
-        "object_key, r2_upload_id) VALUES (?, ?, 'open', 'input.png', 1, 67108864, 1, ?, 'r2-id')",
-    )
-    .bind(id, owner, `uploads/${id}/input`)
-    .run();
+  await seedUpload(db, id, owner);
 }
 
 /** The error a refused call threw, or a test failure if it did not throw. */
@@ -133,6 +99,19 @@ describe("owned reads refuse a second owner", () => {
 });
 
 describe("the per-owner concurrency cap", () => {
+  it("stores the caller's organization beside the owner (Bouncer mode, nullable)", async () => {
+    const db = memorySql();
+
+    // Bouncer mode: principal.id is the owner and principal.orgId rides along (plan
+    // section 5); token mode stores null. The insert is the real statement the route runs.
+    const job = await insertJobUnderCap(db, newJob("job-1", "user-1", "org-1"), 10);
+    expect(job?.orgId).toBe("org-1");
+    expect(job?.owner).toBe("user-1");
+
+    const tokenMode = await insertJobUnderCap(db, newJob("job-2", "sub-1", null), 10);
+    expect(tokenMode?.orgId).toBeNull();
+  });
+
   it("lets one of two submits at once through and refuses the other", async () => {
     const db = memorySql();
     const submits = await Promise.all([

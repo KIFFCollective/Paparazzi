@@ -31,8 +31,8 @@ export { type StepResult } from "./ownership.ts";
 // for the owner's cap: the count and the insert are one statement (ownership.ts).
 
 /** Validates a submit request, stores the job as `queued` and sends it to the queue. */
-export async function submitJob(owner: string, body: unknown): Promise<Job> {
-  const job = await storeJob(owner, body);
+export async function submitJob(owner: string, orgId: string | null, body: unknown): Promise<Job> {
+  const job = await storeJob(owner, orgId, body);
   try {
     await queues.jobs.send({ jobId: job.id });
   } catch (error) {
@@ -46,7 +46,7 @@ export async function submitJob(owner: string, body: unknown): Promise<Job> {
   return job;
 }
 
-async function storeJob(owner: string, body: unknown): Promise<Job> {
+async function storeJob(owner: string, orgId: string | null, body: unknown): Promise<Job> {
   const parsed = submitJobSchema.safeParse(body);
   if (!parsed.success) throw fromZodError(parsed.error);
   const request: SubmitJobRequest = parsed.data;
@@ -79,6 +79,7 @@ async function storeJob(owner: string, body: unknown): Promise<Job> {
     {
       id: newId(),
       owner,
+      orgId,
       inputs: JSON.stringify(request.inputs),
       source: JSON.stringify(source),
       inputKey: upload.objectKey,

@@ -109,11 +109,31 @@ Tool version 2.50.0 (read 2026-11-05).
 - Multipage and animated images: https://www.libvips.org/API/current/multipage-and-animated-images.html
 - Function list: https://www.libvips.org/API/current/function-list.html
 
-## Auth
+## Auth (Bouncer)
+
+- Bouncer repo: https://github.com/KIFFCollective/Bouncer
+- Bouncer SPEC (permission manifests, D49 to D53; kit and principal contract, SPEC 9, 10):
+  https://github.com/KIFFCollective/Bouncer/blob/main/docs/SPEC.md
+- Per-product permission manifests (PR #20, merged 2026-12-11):
+  https://github.com/KIFFCollective/Bouncer/pull/20, the accepted Paparazzi copy at
+  `apps/auth-server/permissions/paparazzi.json`
+- Published packages (read from the 0.1.0 tarballs, 2026-12-11): `@kiffcollective/bouncer-core`
+  (Principal type, `can`, manifest format, `manifest.schema.json`),
+  `@kiffcollective/bouncer-kit` (`createKit`, `authenticate`, `ErrorCode`), both MIT, and
+  their one runtime dependency `jose` (the kit verifies RFC 9068 `at+jwt` access tokens
+  against the auth server's JWKS).
+- Bouncer's own kit tests (the fake-JWKS pattern `test/auth.test.ts` mirrors):
+  `packages/kit/test/access-token.test.ts`, `packages/kit/test/verify.test.ts`
+- The research behind Paparazzi's adoption: `docs/research/auth-with-bouncer.md`
+
+## Auth (superseded)
 
 - Better Auth API key plugin: https://www.better-auth.com/docs/plugins/api-key
 - Advanced: https://www.better-auth.com/docs/plugins/api-key/advanced
 - Reference: https://www.better-auth.com/docs/plugins/api-key/reference
+
+  Dropped 2026-12-10: Paparazzi uses Bouncer for sign-in and API keys instead
+  (`docs/research/auth-with-bouncer.md`).
 
 ## Licenses (read 2026-11-05)
 
@@ -169,3 +189,22 @@ Tool version 2.50.0 (read 2026-11-05).
   `Textures/png/8k/brick_wall_001/brick_wall_001_diffuse_8k.png`.
 - npm 11.20 `npm help install-scripts`: dependency install scripts are blocked unless
   listed in `allowScripts`; `approve` writes version-pinned entries (read 2026-11-07, WSL).
+
+## Added in the Bouncer auth session (2026-12-11)
+
+- `@kiffcollective/bouncer-core` and `@kiffcollective/bouncer-kit` 0.1.0, and `jose` 6.x:
+  read from the published tarballs' `dist/` (the kit's `createKit` config, `authenticate`
+  result shape, `ErrorCode` values, the principal parser's fail-closed checks) and
+  cross-checked against Bouncer's `main` (PR #20 for manifests, `auth-options.ts` for the
+  issuer being the auth server's origin).
+- `bouncer.permissions.json` (this repo, the product-side source of truth per Bouncer
+  D49): identical to the accepted copy at Bouncer `main`
+  `apps/auth-server/permissions/paparazzi.json` (fetched and compared 2026-12-11).
+- Void testing guide (`node_modules/void/docs/guide/testing.md`): `vi.mock()` is the
+  documented way to fake bindings in Node tests; `test/auth.test.ts` and
+  `test/auth-routes.test.ts` mock `void/env` (per-case values) and
+  `server/services/primary.ts` (in-memory SQLite through the shared `test/memory-sql.ts`).
+- Void handler module (`node_modules/void/dist/handler-*.mjs`, read 2026-12-11):
+  `defineHandler(middleware, handler)` composes into a plain `(c) => Promise<Response>`,
+  which is why the real route exports mount on a Hono app in
+  `test/auth-routes.test.ts` without the Void router.

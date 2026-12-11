@@ -1,11 +1,32 @@
-import { defineEnv, string } from "void/env";
+import { defineEnv, string, url } from "void/env";
 
 // Server values. Set production values with `void secret put <NAME>`; local values go in .env.
 export default defineEnv({
-  // HMAC key for the HS256 tokens that gate the API (server/auth.ts). Optional so the
-  // app starts without it; API routes answer 503 until it is set. At least 32 random
-  // bytes. Mint tokens with scripts/mint-token.ts.
+  // HMAC key for the HS256 tokens that gate the API in token mode (server/auth.ts).
+  // Optional so the app starts without it; API routes answer 503 until it is set. At
+  // least 32 random bytes. Mint tokens with scripts/mint-token.ts.
+  //
+  // Token mode runs whenever both Bouncer URLs are unset: self-hosting, local
+  // development and CI never contact KIFF (docs/research/auth-with-bouncer.md
+  // section 7). When you switch a deployment to Bouncer mode, remove this secret
+  // from production so no hand-minted token can authenticate any more.
   JWT_SECRET: string().optional(),
+
+  // Bouncer mode (docs/research/auth-with-bouncer.md sections 3, 5, 7). Set both
+  // values and the API gate switches from token mode to Bouncer: a session cookie, a
+  // `bnc_` API key or an OAuth access token becomes one Principal, and the owner of
+  // uploads and jobs becomes principal.id. The issuer is the auth server's origin,
+  // so no separate issuer variable is needed. Set either value without the other and
+  // every protected route answers 503 auth_unavailable: one half alone is never a
+  // working configuration and never falls back to token mode.
+  // Base URL of the Bouncer auth server, for example `https://auth.kiff.website`.
+  // Local Bouncer runs on `http://localhost:5180`.
+  BOUNCER_AUTH_URL: url().optional(),
+  // This app's own origin, Paparazzi's OAuth audience. One audience for the HTTP API
+  // and /api/mcp alike (plan decision 10.3), so an MCP client's token also works on
+  // the part-upload routes. Must match the entry the auth server lists in
+  // AUTH_OAUTH_RESOURCES.
+  BOUNCER_APP_URL: url().optional(),
 
   // How many of one owner's jobs may be queued or running at once
   // (server/services/jobs.ts). Queued jobs count because they reserve the owner a

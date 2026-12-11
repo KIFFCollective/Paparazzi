@@ -1,4 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
+import type { Permission, Principal } from "@kiffcollective/bouncer-core";
+import { type AuthMode, callerCan, missingPermission } from "../auth.ts";
+import { TEXTURES_READ, TEXTURES_CONVERT } from "../permissions.ts";
 import { listFormats } from "./catalog.ts";
 import { resultExpiredError } from "./download.ts";
 import { ApiError } from "./errors.ts";
@@ -11,6 +14,11 @@ import { completeUpload, createUpload, toUploadView } from "./uploads.ts";
 // owns what: every tool that names an upload or job checks the caller against the row's
 // owner, and a foreign row answers exactly like a missing one (services/ownership.ts).
 //
+// Each tool also checks the same permission its HTTP route requires, through the same
+// callerCan (server/auth.ts): create_upload, complete_upload and submit_job need
+// textures:convert, the read tools need textures:read. The MCP route itself requires
+// no permission, so a read-only key can still call its read tools.
+//
 // Files never travel over MCP: create_upload answers with URLs the agent PUTs the
 // parts to over plain HTTP, and get_result answers with the download URL.
 //
@@ -21,12 +29,29 @@ import { completeUpload, createUpload, toUploadView } from "./uploads.ts";
 
 /** What a tool call needs from the HTTP request it arrived in. */
 export type McpContext = {
-  /** The `sub` of the caller's token. */
+  /** The owner of uploads and jobs: `principal.id`, or the token's `sub` in token mode. */
   caller: string;
+  /** The organization, when Bouncer names one. Stored on what the tools create. */
+  orgId: string | null;
+  /**
+   * The mode that authenticated the caller, as the gate decided it — never inferred
+   * from the principal. Token mode grants every permission; Bouncer mode without a
+   * principal refuses.
+   */
+  authMode: AuthMode;
+  /** The caller's principal. Null in token mode, which grants every permission. */
+  principal: Principal | null;
   /** The API's origin, for absolute part and result URLs, e.g. https://example.com */
   origin: string;
   uploads: R2Bucket;
 };
+
+/** Refuses a tool call whose caller lacks `permission`, exactly as the HTTP route would. */
+function requirePermission(context: McpContext, permission: Permission): void {
+  if (!callerCan(context.authMode, context.principal, permission)) {
+    throw missingPermission(permission);
+  }
+}
 
 type ToolResult = {
   content: Array<{ type: "text"; text: string }>;
@@ -59,7 +84,7 @@ async function answer(body: () => Promise<object>): Promise<ToolResult> {
 
 /** Builds a fresh server for one request: the handler is stateless (SPEC 7). */
 export function buildMcpServer(context: McpContext): McpServer {
-  const { caller, origin, uploads } = context;
+  const { caller, orgId, origin, uploads } = context;
   const server = new McpServer({ name: "paparazzi", version: "0.1.0" });
 
   server.registerTool(
@@ -70,7 +95,11 @@ export function buildMcpServer(context: McpContext): McpServer {
         "Read this first to pick a format.",
       annotations: { readOnlyHint: true },
     },
-    () => answer(async () => listFormats()),
+    () =>
+      answer(async () => {
+        requirePermission(context, TEXTURES_READ);
+        return listFormats();
+      }),
   );
 
   server.registerTool(
@@ -84,7 +113,8 @@ export function buildMcpServer(context: McpContext): McpServer {
     },
     (request) =>
       answer(async () => {
-        const upload = await createUpload(caller, request, uploads);
+        requirePermission(context, TEXTURES_CONVERT);
+        const upload = await createUpload(caller, orgId, request, uploads);
         const view = toUploadView(upload);
         return { ...view, partUrlTemplate: `${origin}${view.partUrlTemplate}` };
       }),
@@ -99,7 +129,10 @@ export function buildMcpServer(context: McpContext): McpServer {
       inputSchema: uploadIdSchema,
     },
     ({ uploadId }) =>
-      answer(async () => toUploadView(await completeUpload(uploadId, caller, uploads))),
+      answer(async () => {
+        requirePermission(context, TEXTURES_CONVERT);
+        return toUploadView(await completeUpload(uploadId, caller, uploads));
+      }),
   );
 
   server.registerTool(
@@ -111,7 +144,11 @@ export function buildMcpServer(context: McpContext): McpServer {
         "get_job_status until status is succeeded or failed.",
       inputSchema: submitJobSchema,
     },
-    (request) => answer(async () => withAbsoluteUrls(toJobView(await submitJob(caller, request)))),
+    (request) =>
+      answer(async () => {
+        requirePermission(context, TEXTURES_CONVERT);
+        return withAbsoluteUrls(toJobView(await submitJob(caller, orgId, request)));
+      }),
   );
 
   server.registerTool(
@@ -124,7 +161,10 @@ export function buildMcpServer(context: McpContext): McpServer {
       annotations: { readOnlyHint: true },
     },
     ({ jobId }) =>
-      answer(async () => withAbsoluteUrls(toJobView(await getOwnedJob(jobId, caller)))),
+      answer(async () => {
+        requirePermission(context, TEXTURES_READ);
+        return withAbsoluteUrls(toJobView(await getOwnedJob(jobId, caller)));
+      }),
   );
 
   server.registerTool(
@@ -138,6 +178,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     },
     ({ jobId }) =>
       answer(async () => {
+        requirePermission(context, TEXTURES_READ);
         const job = await getOwnedJob(jobId, caller);
         if (job.status === "expired") throw resultExpiredError(jobId);
         if (job.status !== "succeeded") {

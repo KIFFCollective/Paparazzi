@@ -18,8 +18,18 @@ const updatedAt = () =>
 /** One row per upload: an R2 multipart upload while open, a source file once complete. */
 export const uploads = sqliteTable("uploads", {
   id: text("id").primaryKey(),
-  /** The `sub` claim of the token that created it. Checked from M2 on. */
+  /**
+   * The owner: the `sub` of the caller's token in token mode, `principal.id` in
+   * Bouncer mode (docs/research/auth-with-bouncer.md section 5). Checked on every
+   * read and write since M2.
+   */
   owner: text("owner").notNull(),
+  /**
+   * The organization behind the caller's credential, when Bouncer names one; null in
+   * token mode and for credentials without one. Not used yet: M3's billing is per
+   * organization, so it is recorded from day one.
+   */
+  orgId: text("org_id"),
   status: text("status", { enum: ["open", "complete", "aborted", "expired"] }).notNull(),
   /** Name the client gave. Used only for the TGA check and download names. */
   fileName: text("file_name").notNull(),
@@ -53,6 +63,8 @@ export const uploadParts = sqliteTable(
 export const jobs = sqliteTable("jobs", {
   id: text("id").primaryKey(),
   owner: text("owner").notNull(),
+  /** The caller's organization, as on uploads. M3's billing reads it. */
+  orgId: text("org_id"),
   status: text("status", {
     enum: ["queued", "running", "succeeded", "failed", "expired"],
   }).notNull(),
