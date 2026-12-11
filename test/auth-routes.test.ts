@@ -172,9 +172,9 @@ const ROUTES: Array<{ method: string; path: string }> = [
   { method: "GET", path: `/api/jobs/${JOB_ALICE}` },
   { method: "GET", path: `/api/jobs/${JOB_ALICE}/result` },
 ];
-// POST /api/mcp is deliberately not in this list: its route gate authenticates but
-// requires no permission (each tool checks its own), so its matrix lives in the
-// MCP describe below.
+// POST /api/mcp is deliberately not in this list: its gate is requireMcpCaller (the
+// same authentication plus the route-level scope check of stage P2), so its matrix
+// lives in the MCP describe below and test/mcp-oauth.test.ts.
 
 /** One request to the mounted app, with the throwing storage bindings. */
 function call(
@@ -424,7 +424,7 @@ async function rpc(
   authorization: string | undefined,
   method: string,
   params: unknown,
-): Promise<{ status: number; message: Record<string, unknown> | null }> {
+): Promise<{ status: number; message: Record<string, unknown> | null; challenge: string | null }> {
   const response = await call(
     app,
     "POST",
@@ -448,6 +448,7 @@ async function rpc(
   return {
     status: response.status,
     message: json ? (JSON.parse(json) as Record<string, unknown>) : null,
+    challenge: response.headers.get("www-authenticate"),
   };
 }
 
@@ -477,41 +478,24 @@ describe("the MCP route", () => {
     );
   });
 
-  it("answers initialize for a key with no Paparazzi permission; each tool refuses in turn", async () => {
+  it("refuses a key with no Paparazzi permission at the route with 403 insufficient_scope", async () => {
     const app = mount();
     bouncerEnv();
     stubAuth();
 
-    // The route requires no permission; the tools check their own.
-    const initialized = await rpc(app, "Bearer bnc_mallory-key", "initialize", {
+    // Stage P2 (DECISIONS 2026-12-11): the MCP route requires one of the two permissions
+    // at the gate — such a caller can use no tool, so the refusal names both scopes in
+    // one WWW-Authenticate challenge instead of failing once per tool. The read-only
+    // case, whose route-level answer must stay 200, is pinned just below.
+    const refused = await rpc(app, "Bearer bnc_mallory-key", "initialize", {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: {},
       clientInfo: { name: "test", version: "0" },
     });
-    expect(initialized.status).toBe(200);
-    expect((initialized.message as { result?: { serverInfo?: unknown } }).result).toBeDefined();
-
-    const read = await rpc(app, "Bearer bnc_mallory-key", "tools/call", {
-      name: "list_formats",
-      arguments: {},
-    });
-    expect((read.message as { result?: { isError?: boolean } }).result?.isError).toBe(true);
-
-    const convert = await rpc(app, "Bearer bnc_mallory-key", "tools/call", {
-      name: "create_upload",
-      arguments: { fileName: "brick.png", size: 1024 },
-    });
-    expect((convert.message as { result?: { isError?: boolean } }).result?.isError).toBe(true);
-
-    // The refusal carries the same error JSON as the HTTP API.
-    const content =
-      (
-        convert.message as {
-          result?: { content?: Array<{ text: string }> };
-        }
-      ).result?.content ?? [];
-    const error = JSON.parse(content[0]?.text ?? "{}") as { error: { code: string } };
-    expect(error.error.code).toBe("forbidden");
+    expect(refused.status).toBe(403);
+    expect(((refused.message as { error?: { code?: string } }).error ?? {}).code).toBe("forbidden");
+    expect(refused.challenge).toContain('error="insufficient_scope"');
+    expect(refused.challenge).toContain(`scope="${TEXTURES_READ} ${TEXTURES_CONVERT}"`);
   });
 
   it("a read-only key can read a job over MCP but not create an upload", async () => {
@@ -586,9 +570,15 @@ describe("the MCP route", () => {
 // Routes name permissions through the constants in server/permissions.ts, so the scan
 // resolves each argument to the string it means. A quoted literal or a name the module
 // does not export resolves to a "?" marker instead: it can never equal an expected
-// permission, so the scan fails rather than passing vacuously.
+// permission, so the scan fails rather than passing vacuously. (The module also exports
+// ALL_PERMISSIONS, the list the MCP challenges read — not a permission itself, and no
+// route could pass it anyway, since the gate's parameter type is one Permission.)
 function permissionValues(): Map<string, string> {
-  return new Map(Object.entries(permissionConstants));
+  const entries: Array<[string, string]> = [];
+  for (const [name, value] of Object.entries(permissionConstants)) {
+    if (typeof value === "string") entries.push([name, value]);
+  }
+  return new Map(entries);
 }
 
 function resolvePermission(argument: string, values: Map<string, string>): string {
@@ -632,10 +622,12 @@ describe("the route files' permission wiring", () => {
       expected.map(({ file, permissions }) => `${file}: ${[...permissions].sort().join(" ")}`),
     );
 
-    // The MCP route authenticates but checks no permission at the route level.
+    // The MCP route authenticates through its own gate, which wears the OAuth face
+    // (server/auth.ts, stage P2) and takes no string permission: each tool checks its
+    // own through the same callerCan.
     const mcpFile = readFileSync(join(root, "mcp.ts"), "utf8");
-    expect(mcpFile).toContain("defineHandler(requireCaller(),");
-    expect(mcpFile).not.toMatch(/requireCaller\("/);
+    expect(mcpFile).toContain("defineHandler(requireMcpCaller(),");
+    expect(mcpFile).not.toMatch(/McpCaller\("/);
 
     // The MCP tools check their own permissions, through the same callerCan as routes.
     const toolsFile = readFileSync(
@@ -674,15 +666,30 @@ describe("the route files' permission wiring", () => {
     expect(requireCallerPermissions("requireCaller()", values)).toEqual(["?"]);
   });
 
-  it("health and formats stay public; the probe route keeps its own gate", () => {
+  it("health, formats and the OAuth metadata route stay public; the probe route keeps its own gate", () => {
     const root = join(import.meta.dirname, "..", "routes", "api");
-    const publicFiles = [join(root, "health.ts"), join(root, "formats.ts")].map((file) => ({
+    const publicFiles = [
+      join(root, "health.ts"),
+      join(root, "formats.ts"),
+      // The MCP discovery document (RFC 9728) is public by design (stage P2).
+      join(import.meta.dirname, "..", "routes", ".well-known", "oauth-protected-resource.ts"),
+    ].map((file) => ({
       file,
       gated: readFileSync(file, "utf8").includes("requireCaller"),
     }));
     expect(publicFiles).toEqual([
       { file: join(root, "health.ts"), gated: false },
       { file: join(root, "formats.ts"), gated: false },
+      {
+        file: join(
+          import.meta.dirname,
+          "..",
+          "routes",
+          ".well-known",
+          "oauth-protected-resource.ts",
+        ),
+        gated: false,
+      },
     ]);
     // routes/api/m0/probe.ts is the temporary M0 regression route with its own bearer
     // check (docs/TODO.md); it is excluded from the scan above on purpose.

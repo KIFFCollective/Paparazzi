@@ -393,3 +393,28 @@ default when `BOUNCER_AUTH_URL` is unset" is superseded), so a half-switched
 deployment can never quietly reopen the API to `JWT_SECRET` tokens.
 `callerCan` also takes the authenticated mode explicitly now, so a null principal
 means grant-all in token mode only; in Bouncer mode it is refused.
+
+## 14. Postscript (2026-12-11): what P2 decided
+
+P2 was built against the section 9 row as written ("protected resource metadata
+route(s), `WWW-Authenticate` on 401, `insufficient_scope` on 403, kit on
+`/api/mcp`"; the kit itself has been on `/api/mcp` since P1). Three points the plan
+left open were decided, and are recorded with the reasoning in `docs/DECISIONS.md`:
+
+- The metadata document is served at the root well-known path only. The
+  path-insertion form for `/api/mcp` (section 4's "or the path form") is not served:
+  that URL is derived from a resource identifier ending in `/api/mcp`, an audience
+  the kit refuses, and a document there claiming the origin audience would fail RFC
+  9728 §3.3's identity check. Compliant clients prefer the `WWW-Authenticate` header
+  anyway, and probing clients fall back to the root. VERIFY with a real client in P5.
+- "403 for missing scope" became a route-level check: `/api/mcp` requires one of the
+  two permissions and answers 403 `error="insufficient_scope"` naming both scopes.
+  Without it, the route's only 403 was the kit's CSRF refusal, which is not a scope
+  refusal. This supersedes P1's "a key with no Paparazzi permission can still
+  initialize"; the read-only-key property P1 protected is unchanged, and per-tool
+  narrowing still answers as a tool error.
+- Token mode has no OAuth face: the metadata route answers 404 and token-mode 401s
+  carry no challenge. The half-set Bouncer env answers the gate's 503 on the metadata
+  route too, and `BOUNCER_APP_URL` is normalized (trailing slash stripped) so the
+  document's `resource`, the kit's audience and the `resource_metadata` URL are
+  always one string.

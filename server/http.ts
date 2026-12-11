@@ -3,11 +3,17 @@ import { ApiError, type ErrorBody } from "./services/errors.ts";
 // Small helpers shared by the route files. Routes stay thin: read the request, call a
 // service, turn the result or the ApiError into a response.
 
-/** Turns an ApiError into its JSON response. Anything else is a bug: rethrow it. */
-export function errorResponse(error: unknown): Response {
+/**
+ * Turns an ApiError into its JSON response, optionally with a `WWW-Authenticate`
+ * challenge (the MCP route's 401s and its `insufficient_scope` 403; RFC 6750 §3).
+ * Anything else is a bug: rethrow it.
+ */
+export function errorResponse(error: unknown, challenge?: string | null): Response {
   if (error instanceof ApiError) {
     const body: ErrorBody = error.toBody();
-    return Response.json(body, { status: error.status });
+    return challenge === undefined || challenge === null
+      ? Response.json(body, { status: error.status })
+      : Response.json(body, { status: error.status, headers: { "www-authenticate": challenge } });
   }
   throw error;
 }

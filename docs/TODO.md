@@ -27,7 +27,9 @@ items need a person (accounts, money, legal, decisions).
 - **[Agent] Run the P1 smoke against local Bouncer** (research doc section 9, "done
   when"): `bnc_` keys and a Bouncer-minted token against a locally deployed
   Paparazzi. The unit tests cover the wiring with a mocked auth server; the live
-  check needs a local Bouncer (port 5180) and WSL (`scripts/wsl-run.sh`).
+  check needs a local Bouncer (port 5180) and WSL (`scripts/wsl-run.sh`). P2's "done
+  when" rides the same setup: a token minted for Paparazzi's audience calls a tool,
+  one for demo-app is refused (`test/mcp-oauth.test.ts` fakes the JWKS).
 - **[Operator] File the drafted issues** in `docs/ISSUES.md`: two for Void (R2 bucket
   provisioning, `S3Mount` support) and two for ctt (TGA detection, decoding compressed
   inputs). When a ctt release fixes them, add TGA and compressed DDS/KTX2 back
