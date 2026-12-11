@@ -42,10 +42,9 @@ jobs:
       - run: lscpu | grep -E "Model name|^CPU\(s\)|Flags" | grep -oE "^(Model name|CPU\(s\)).*|avx512(f|vbmi2)|avx2" | sort -u
 
       - run: docker build -t paparazzi-converter:dev container/
-      # TEMPORARY: record this runner's variant once, then compare in the next commit.
-      - run: node scripts/golden.ts --add-variant
+      - run: node scripts/golden.ts ${{ inputs.add_variant && '--add-variant' || '' }}
 
-      - if: always()
+      - if: inputs.add_variant
         uses: actions/upload-artifact@v7
         with:
           name: golden-manifest
