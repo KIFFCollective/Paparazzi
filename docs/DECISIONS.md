@@ -493,3 +493,6 @@ One short entry per non-obvious choice. Newest at the bottom.
   still fall back to token mode (plan 10.8 A). All passed against Bouncer `main`
   `18ad279` with both dev servers in WSL, including the trailing-slash `resource`; no
   Paparazzi bug showed up.
+- 2026-12-10: Go-live step 6 added `paparazzi.kiff.website` as a custom domain.
+  `void domain add` wrote the route to `void.lock.json` but not to `void.config.ts`, so
+  it is listed there by hand; without it a later deploy would remove the domain.
