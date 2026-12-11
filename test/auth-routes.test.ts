@@ -5,6 +5,7 @@ import type { Principal } from "@kiffcollective/bouncer-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { insertJobUnderCap, type NewJob, type Sql } from "../server/services/ownership.ts";
 import { memorySql, seedUpload } from "./memory-sql.ts";
+import { TEXTURES_READ, TEXTURES_CONVERT } from "../server/permissions.ts";
 
 // The route wiring of the API gate, end to end (docs/research/auth-with-bouncer.md,
 // plan stage P1): the real route files, mounted on Hono, driven by real requests.
@@ -77,8 +78,8 @@ function principal(id: string, permissions: string[], orgId: string | null): Pri
   };
 }
 
-const ALICE = principal("alice", ["textures:read", "textures:convert"], "org-a");
-const BOB = principal("bob", ["textures:read", "textures:convert"], "org-b");
+const ALICE = principal("alice", [TEXTURES_READ, TEXTURES_CONVERT], "org-a");
+const BOB = principal("bob", [TEXTURES_READ, TEXTURES_CONVERT], "org-b");
 const NO_TEXTURES = principal("mallory", ["billing:read"], null);
 
 /** Serves whichever principal the arriving key names; the auth server of the test. */
@@ -590,21 +591,21 @@ describe("the route files' permission wiring", () => {
 
     type Expected = { file: string; permissions: string[] };
     const expected: Expected[] = [
-      { file: join(root, "uploads", "index.ts"), permissions: ["textures:convert"] },
+      { file: join(root, "uploads", "index.ts"), permissions: [TEXTURES_CONVERT] },
       {
         file: join(root, "uploads", "[id]", "index.ts"),
-        permissions: ["textures:read", "textures:convert"],
+        permissions: [TEXTURES_READ, TEXTURES_CONVERT],
       },
-      { file: join(root, "uploads", "[id]", "complete.ts"), permissions: ["textures:convert"] },
-      { file: join(root, "uploads", "[id]", "parts", "[n].ts"), permissions: ["textures:convert"] },
-      { file: join(root, "jobs", "index.ts"), permissions: ["textures:convert"] },
-      { file: join(root, "jobs", "[id]", "index.ts"), permissions: ["textures:read"] },
-      { file: join(root, "jobs", "[id]", "result.ts"), permissions: ["textures:read"] },
+      { file: join(root, "uploads", "[id]", "complete.ts"), permissions: [TEXTURES_CONVERT] },
+      { file: join(root, "uploads", "[id]", "parts", "[n].ts"), permissions: [TEXTURES_CONVERT] },
+      { file: join(root, "jobs", "index.ts"), permissions: [TEXTURES_CONVERT] },
+      { file: join(root, "jobs", "[id]", "index.ts"), permissions: [TEXTURES_READ] },
+      { file: join(root, "jobs", "[id]", "result.ts"), permissions: [TEXTURES_READ] },
     ];
     // One assertion naming every file, so a failure says where the wiring drifted.
     const wiring = expected.map(({ file }) => {
       const content = readFileSync(file, "utf8");
-      const found = [...content.matchAll(/requireCaller\("([^"]+)"\)/g)].map((m) => m[1]).sort();
+      const found = [...content.matchAll(/requireCaller\(([^)]+)\)/g)].map((m) => m[1]).sort();
       return `${file}: ${found.join(" ")}`;
     });
     expect(wiring).toEqual(
@@ -621,16 +622,16 @@ describe("the route files' permission wiring", () => {
       join(import.meta.dirname, "..", "server", "services", "mcp.ts"),
       "utf8",
     );
-    const guards = [...toolsFile.matchAll(/requirePermission\(context, "([^"]+)"\)/g)].map(
+    const guards = [...toolsFile.matchAll(/requirePermission\(context, ([^)]+)\)/g)].map(
       (m) => m[1],
     );
     expect(guards.sort()).toEqual([
-      "textures:convert",
-      "textures:convert",
-      "textures:convert",
-      "textures:read",
-      "textures:read",
-      "textures:read",
+      TEXTURES_CONVERT,
+      TEXTURES_CONVERT,
+      TEXTURES_CONVERT,
+      TEXTURES_READ,
+      TEXTURES_READ,
+      TEXTURES_READ,
     ]);
   });
 

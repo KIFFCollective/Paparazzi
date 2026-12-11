@@ -3,6 +3,7 @@ import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { sign } from "hono/jwt";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { callerCan, requireCaller } from "../server/auth.ts";
+import { TEXTURES_READ, TEXTURES_CONVERT } from "../server/permissions.ts";
 
 // The one API gate (server/auth.ts), tested in both of its modes
 // (docs/research/auth-with-bouncer.md, plan stage P1).
@@ -69,7 +70,7 @@ function principal(overrides: Partial<Principal> = {}): Principal {
     ownerUserId: "user-1",
     orgId: "org-1",
     roles: ["member"],
-    permissions: ["textures:read", "textures:convert"],
+    permissions: [TEXTURES_READ, TEXTURES_CONVERT],
     ...overrides,
   };
 }
@@ -193,7 +194,7 @@ describe("Bouncer mode: API keys (mocked fetch)", () => {
       return serveAuth(principal())(url, init);
     });
 
-    const result = await gate("textures:convert", bearer(KEY));
+    const result = await gate(TEXTURES_CONVERT, bearer(KEY));
     expect(result.refusal).toBeNull();
     expect(result.ran).toBe(true);
     expect(result.caller).toBe("user-1");
@@ -213,7 +214,7 @@ describe("Bouncer mode: API keys (mocked fetch)", () => {
     bouncerEnv();
     stubAuth(serveAuth(null));
 
-    const result = await gate("textures:convert", bearer(KEY));
+    const result = await gate(TEXTURES_CONVERT, bearer(KEY));
     expect(result.ran).toBe(false);
     expect(result.refusal?.status).toBe(401);
     expect((await errorBody(result.refusal!)).code).toBe("unauthorized");
@@ -224,13 +225,13 @@ describe("Bouncer mode: API keys (mocked fetch)", () => {
     const readOnly = principal({ permissions: ["textures:read"] });
     stubAuth(serveAuth(readOnly));
 
-    const refused = await gate("textures:convert", bearer(KEY));
+    const refused = await gate(TEXTURES_CONVERT, bearer(KEY));
     expect(refused.ran).toBe(false);
     expect(refused.refusal?.status).toBe(403);
     expect((await errorBody(refused.refusal!)).code).toBe("forbidden");
 
     // The same key reaches the read routes: the check is per permission, not per key.
-    const read = await gate("textures:read", bearer(KEY));
+    const read = await gate(TEXTURES_READ, bearer(KEY));
     expect(read.ran).toBe(true);
     expect(read.caller).toBe("user-1");
   });
@@ -239,7 +240,7 @@ describe("Bouncer mode: API keys (mocked fetch)", () => {
     bouncerEnv();
     stubAuth(serveAuth(principal({ permissions: ["billing:read"] })));
 
-    const result = await gate("textures:read", bearer(KEY));
+    const result = await gate(TEXTURES_READ, bearer(KEY));
     expect(result.ran).toBe(false);
     expect(result.refusal?.status).toBe(403);
   });
@@ -250,7 +251,7 @@ describe("Bouncer mode: API keys (mocked fetch)", () => {
       throw new Error("network is down");
     });
 
-    const result = await gate("textures:read", bearer(KEY));
+    const result = await gate(TEXTURES_READ, bearer(KEY));
     expect(result.ran).toBe(false);
     expect(result.refusal?.status).toBe(503);
     expect((await errorBody(result.refusal!)).code).toBe("auth_unavailable");
@@ -265,7 +266,7 @@ describe("Bouncer mode: API keys (mocked fetch)", () => {
       stubAuth((url) =>
         url.pathname === "/api/principal" ? broken() : serveAuth(principal())(url),
       );
-      const result = await gate("textures:read", bearer(KEY));
+      const result = await gate(TEXTURES_READ, bearer(KEY));
       expect(result.ran).toBe(false);
       expect(result.refusal?.status).toBe(503);
       expect((await errorBody(result.refusal!)).code).toBe("auth_unavailable");
@@ -280,7 +281,7 @@ describe("Bouncer mode: API keys (mocked fetch)", () => {
         : serveAuth(null)(url),
     );
 
-    const result = await gate("textures:read", bearer(KEY));
+    const result = await gate(TEXTURES_READ, bearer(KEY));
     expect(result.ran).toBe(false);
     expect(result.refusal?.status).toBe(503);
     const body = await errorBody(result.refusal!);
@@ -293,10 +294,7 @@ describe("Bouncer mode: API keys (mocked fetch)", () => {
     bouncerEnv();
     stubAuth(serveAuth(principal()));
 
-    const result = await gate(
-      "textures:read",
-      new Request("https://paparazzi.example.com/api/jobs"),
-    );
+    const result = await gate(TEXTURES_READ, new Request("https://paparazzi.example.com/api/jobs"));
     expect(result.ran).toBe(false);
     expect(result.refusal?.status).toBe(401);
     expect((await errorBody(result.refusal!)).code).toBe("unauthorized");
@@ -313,7 +311,7 @@ describe("Bouncer mode: API keys (mocked fetch)", () => {
     });
     stubAuth(serveAuth(orgKey));
 
-    const result = await gate("textures:read", bearer(KEY));
+    const result = await gate(TEXTURES_READ, bearer(KEY));
     expect(result.ran).toBe(true);
     expect(result.caller).toBe("key-9");
     expect(result.orgId).toBe("org-2");
@@ -330,7 +328,7 @@ describe("Bouncer mode: sessions (mocked fetch)", () => {
     stubAuth(serveAuth({ ...principal(), credentialKind: "session" }));
 
     const result = await gate(
-      "textures:read",
+      TEXTURES_READ,
       new Request("https://paparazzi.example.com/api/jobs/job-1", { headers: cookie }),
     );
     expect(result.ran).toBe(true);
@@ -342,7 +340,7 @@ describe("Bouncer mode: sessions (mocked fetch)", () => {
     stubAuth(serveAuth(principal()));
 
     const result = await gate(
-      "textures:convert",
+      TEXTURES_CONVERT,
       new Request("https://paparazzi.example.com/api/jobs", {
         method: "POST",
         headers: { ...cookie, origin: "https://evil.example.com" },
@@ -370,7 +368,7 @@ describe("Bouncer mode: OAuth access tokens (fake JWKS)", () => {
     const audience = bouncerEnv();
     stubAuth(serveAuth(principal()));
 
-    const result = await gate("textures:convert", bearer(await accessToken(userClaims, audience)));
+    const result = await gate(TEXTURES_CONVERT, bearer(await accessToken(userClaims, audience)));
     expect(result.ran).toBe(true);
     expect(result.caller).toBe("user-7");
     expect(result.orgId).toBe("org-7");
@@ -385,12 +383,12 @@ describe("Bouncer mode: OAuth access tokens (fake JWKS)", () => {
       entitlements: ["textures:read"],
     };
 
-    const refused = await gate("textures:convert", bearer(await accessToken(readOnly, audience)));
+    const refused = await gate(TEXTURES_CONVERT, bearer(await accessToken(readOnly, audience)));
     expect(refused.ran).toBe(false);
     expect(refused.refusal?.status).toBe(403);
     expect((await errorBody(refused.refusal!)).code).toBe("forbidden");
 
-    const read = await gate("textures:read", bearer(await accessToken(readOnly, audience)));
+    const read = await gate(TEXTURES_READ, bearer(await accessToken(readOnly, audience)));
     expect(read.ran).toBe(true);
   });
 
@@ -399,7 +397,7 @@ describe("Bouncer mode: OAuth access tokens (fake JWKS)", () => {
     stubAuth(serveAuth(principal()));
 
     const result = await gate(
-      "textures:read",
+      TEXTURES_READ,
       bearer(await accessToken(userClaims, audience, { aud: "https://other.example.com" })),
     );
     expect(result.ran).toBe(false);
@@ -412,7 +410,7 @@ describe("Bouncer mode: OAuth access tokens (fake JWKS)", () => {
     stubAuth(serveAuth(principal()));
 
     const expired = await gate(
-      "textures:read",
+      TEXTURES_READ,
       bearer(await accessToken(userClaims, audience, { exp: "-1m" })),
     );
     expect(expired.ran).toBe(false);
@@ -425,7 +423,7 @@ describe("Bouncer mode: OAuth access tokens (fake JWKS)", () => {
       .setIssuedAt()
       .setExpirationTime("15m")
       .sign(await generateKeyPair("EdDSA", { crv: "Ed25519" }).then((pair) => pair.privateKey));
-    const unknown = await gate("textures:read", bearer(forged));
+    const unknown = await gate(TEXTURES_READ, bearer(forged));
     expect(unknown.ran).toBe(false);
     expect(unknown.refusal?.status).toBe(401);
   });
@@ -437,7 +435,7 @@ describe("Bouncer mode: OAuth access tokens (fake JWKS)", () => {
     // Signed by the auth server's own key but claiming another issuer: only the kit's
     // issuer check tells this from a real token.
     const result = await gate(
-      "textures:read",
+      TEXTURES_READ,
       bearer(await accessToken(userClaims, audience, { iss: "https://evil.example.com" })),
     );
     expect(result.ran).toBe(false);
@@ -461,7 +459,7 @@ describe("Bouncer mode: OAuth access tokens (fake JWKS)", () => {
       .setIssuedAt()
       .setExpirationTime("15m")
       .sign(secret);
-    const result = await gate("textures:read", bearer(confused));
+    const result = await gate(TEXTURES_READ, bearer(confused));
     expect(result.ran).toBe(false);
     expect(result.refusal?.status).toBe(401);
     expect((await errorBody(result.refusal!)).code).toBe("unauthorized");
@@ -471,7 +469,7 @@ describe("Bouncer mode: OAuth access tokens (fake JWKS)", () => {
     const audience = bouncerEnv();
     stubAuth(serveAuth(principal(), true));
 
-    const result = await gate("textures:read", bearer(await accessToken(userClaims, audience)));
+    const result = await gate(TEXTURES_READ, bearer(await accessToken(userClaims, audience)));
     expect(result.ran).toBe(false);
     expect(result.refusal?.status).toBe(503);
     expect((await errorBody(result.refusal!)).code).toBe("auth_unavailable");
@@ -485,7 +483,7 @@ describe("Bouncer mode configuration", () => {
     envValues.current = { BOUNCER_AUTH_URL: AUTH };
     stubAuth(serveAuth(principal()));
 
-    const result = await gate("textures:read", bearer(KEY));
+    const result = await gate(TEXTURES_READ, bearer(KEY));
     expect(result.ran).toBe(false);
     expect(result.refusal?.status).toBe(503);
     const body = await errorBody(result.refusal!);
@@ -503,12 +501,12 @@ describe("Bouncer mode configuration", () => {
     };
     stubAuth(serveAuth(principal()));
 
-    const withToken = await gate("textures:read", bearer(await mintedToken("alice")));
+    const withToken = await gate(TEXTURES_READ, bearer(await mintedToken("alice")));
     expect(withToken.ran).toBe(false);
     expect(withToken.refusal?.status).toBe(503);
     expect((await errorBody(withToken.refusal!)).code).toBe("auth_unavailable");
 
-    const withKey = await gate("textures:read", bearer(KEY));
+    const withKey = await gate(TEXTURES_READ, bearer(KEY));
     expect(withKey.ran).toBe(false);
     expect(withKey.refusal?.status).toBe(503);
   });
@@ -520,7 +518,7 @@ describe("token mode (the built-in self-hosting gate)", () => {
   it("accepts a minted token for any permission; the owner is sub, there is no org", async () => {
     tokenEnv();
 
-    for (const permission of ["textures:read", "textures:convert"] as Permission[]) {
+    for (const permission of [TEXTURES_READ, TEXTURES_CONVERT] as Permission[]) {
       const result = await gate(permission, bearer(await mintedToken("alice")));
       expect(result.ran).toBe(true);
       expect(result.caller).toBe("alice");
@@ -533,13 +531,13 @@ describe("token mode (the built-in self-hosting gate)", () => {
     tokenEnv();
 
     const missing = await gate(
-      "textures:read",
+      TEXTURES_READ,
       new Request("https://paparazzi.example.com/api/jobs"),
     );
     expect(missing.ran).toBe(false);
     expect((await errorBody(missing.refusal!)).message).toContain("Send a token");
 
-    const invalid = await gate("textures:read", bearer("not-a-token"));
+    const invalid = await gate(TEXTURES_READ, bearer("not-a-token"));
     expect(invalid.ran).toBe(false);
     expect(invalid.refusal?.status).toBe(401);
 
@@ -548,11 +546,11 @@ describe("token mode (the built-in self-hosting gate)", () => {
       "another-secret-entirely-together",
       "HS256",
     );
-    const foreign = await gate("textures:read", bearer(wrongSecret));
+    const foreign = await gate(TEXTURES_READ, bearer(wrongSecret));
     expect(foreign.ran).toBe(false);
     expect(foreign.refusal?.status).toBe(401);
 
-    const expired = await gate("textures:read", bearer(await mintedToken("alice", -1)));
+    const expired = await gate(TEXTURES_READ, bearer(await mintedToken("alice", -1)));
     expect(expired.ran).toBe(false);
     expect(expired.refusal?.status).toBe(401);
   });
@@ -560,7 +558,7 @@ describe("token mode (the built-in self-hosting gate)", () => {
   it("answers 503 not_configured when no mode is configured", async () => {
     envValues.current = {};
 
-    const result = await gate("textures:read", bearer(await mintedToken("alice")));
+    const result = await gate(TEXTURES_READ, bearer(await mintedToken("alice")));
     expect(result.ran).toBe(false);
     expect(result.refusal?.status).toBe(503);
     expect((await errorBody(result.refusal!)).code).toBe("not_configured");
@@ -571,21 +569,21 @@ describe("token mode (the built-in self-hosting gate)", () => {
 
 describe("callerCan", () => {
   it("grants everything in token mode, and nothing for a malformed name", async () => {
-    expect(callerCan("token", null, "textures:convert")).toBe(true);
-    expect(callerCan("token", null, "textures:read")).toBe(true);
+    expect(callerCan("token", null, TEXTURES_CONVERT)).toBe(true);
+    expect(callerCan("token", null, TEXTURES_READ)).toBe(true);
     // A malformed permission is a programming error; refuse, never grant.
     expect(callerCan("token", null, "not-a-permission" as Permission)).toBe(false);
     expect(callerCan("bouncer", principal(), "not-a-permission" as Permission)).toBe(false);
   });
 
   it("refuses a null principal in Bouncer mode: no principal never means grant-all", async () => {
-    expect(callerCan("bouncer", null, "textures:read")).toBe(false);
-    expect(callerCan("bouncer", null, "textures:convert")).toBe(false);
+    expect(callerCan("bouncer", null, TEXTURES_READ)).toBe(false);
+    expect(callerCan("bouncer", null, TEXTURES_CONVERT)).toBe(false);
   });
 
   it("asks the principal's effective permissions in Bouncer mode", async () => {
     const readOnly = principal({ permissions: ["textures:read"] });
-    expect(callerCan("bouncer", readOnly, "textures:read")).toBe(true);
-    expect(callerCan("bouncer", readOnly, "textures:convert")).toBe(false);
+    expect(callerCan("bouncer", readOnly, TEXTURES_READ)).toBe(true);
+    expect(callerCan("bouncer", readOnly, TEXTURES_CONVERT)).toBe(false);
   });
 });

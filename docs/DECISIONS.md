@@ -425,6 +425,12 @@ One short entry per non-obvious choice. Newest at the bottom.
   Future permission changes go this repo first, then a reviewed copy PR into Bouncer
   (TODO). The two permissions and the owner/admin/member grants are exactly the plan's
   10.4 recommendation A.
+- 2026-12-10: Permission strings are named constants (`TEXTURES_READ`,
+  `TEXTURES_CONVERT` in `server/permissions.ts`), not inline literals, so every route,
+  the MCP tool guards, and the auth wiring test reference the same source of truth.
+  Test fixture data (principal/entitlements arrays) retains string literals as test
+  inputs; only actual permission check calls use constants.
+
 - 2026-12-11: Security review fixes on the P1 branch. (1) Token mode now runs only when
   both Bouncer URLs are unset; exactly one of `BOUNCER_AUTH_URL` / `BOUNCER_APP_URL`
   set answers 503 `auth_unavailable` (superseding the `not_configured` the auth-URL-only

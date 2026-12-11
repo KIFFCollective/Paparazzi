@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import type { Permission, Principal } from "@kiffcollective/bouncer-core";
 import { type AuthMode, callerCan, missingPermission } from "../auth.ts";
+import { TEXTURES_READ, TEXTURES_CONVERT } from "../permissions.ts";
 import { listFormats } from "./catalog.ts";
 import { resultExpiredError } from "./download.ts";
 import { ApiError } from "./errors.ts";
@@ -96,7 +97,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     },
     () =>
       answer(async () => {
-        requirePermission(context, "textures:read");
+        requirePermission(context, TEXTURES_READ);
         return listFormats();
       }),
   );
@@ -112,7 +113,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     },
     (request) =>
       answer(async () => {
-        requirePermission(context, "textures:convert");
+        requirePermission(context, TEXTURES_CONVERT);
         const upload = await createUpload(caller, orgId, request, uploads);
         const view = toUploadView(upload);
         return { ...view, partUrlTemplate: `${origin}${view.partUrlTemplate}` };
@@ -129,7 +130,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     },
     ({ uploadId }) =>
       answer(async () => {
-        requirePermission(context, "textures:convert");
+        requirePermission(context, TEXTURES_CONVERT);
         return toUploadView(await completeUpload(uploadId, caller, uploads));
       }),
   );
@@ -145,7 +146,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     },
     (request) =>
       answer(async () => {
-        requirePermission(context, "textures:convert");
+        requirePermission(context, TEXTURES_CONVERT);
         return withAbsoluteUrls(toJobView(await submitJob(caller, orgId, request)));
       }),
   );
@@ -161,7 +162,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     },
     ({ jobId }) =>
       answer(async () => {
-        requirePermission(context, "textures:read");
+        requirePermission(context, TEXTURES_READ);
         return withAbsoluteUrls(toJobView(await getOwnedJob(jobId, caller)));
       }),
   );
@@ -177,7 +178,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     },
     ({ jobId }) =>
       answer(async () => {
-        requirePermission(context, "textures:read");
+        requirePermission(context, TEXTURES_READ);
         const job = await getOwnedJob(jobId, caller);
         if (job.status === "expired") throw resultExpiredError(jobId);
         if (job.status !== "succeeded") {
