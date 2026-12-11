@@ -288,6 +288,34 @@ describe("the protected resource metadata route", () => {
   });
 });
 
+describe("the metadata route and BOUNCER_APP_URL", () => {
+  it.each([
+    "https://app.example.com/path",
+    "https://app.example.com?secret=abc",
+    "https://app.example.com#secret",
+  ])("answers 503 without echoing %s", async (appUrl) => {
+    envValues.current = { BOUNCER_AUTH_URL: AUTH, BOUNCER_APP_URL: appUrl };
+
+    const refused = await call(mount(), "GET", METADATA_PATH);
+    expect(refused.status).toBe(503);
+    const { error } = (await refused.json()) as { error: { code: string; message: string } };
+    expect(error.code).toBe("auth_unavailable");
+    expect(error.message).toContain("BOUNCER_APP_URL");
+    expect(error.message).not.toContain(appUrl);
+  });
+
+  it.each(["https://app.example.com", "https://app.example.com/"])(
+    "names the origin as the resource for %s",
+    async (appUrl) => {
+      envValues.current = { BOUNCER_AUTH_URL: AUTH, BOUNCER_APP_URL: appUrl };
+
+      const served = await call(mount(), "GET", METADATA_PATH);
+      expect(served.status).toBe(200);
+      expect(await served.json()).toMatchObject({ resource: "https://app.example.com" });
+    },
+  );
+});
+
 // --- The MCP route's challenges ------------------------------------------------------
 
 describe("the MCP route's Bearer challenges (Bouncer mode)", () => {

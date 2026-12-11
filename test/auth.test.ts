@@ -513,6 +513,51 @@ describe("Bouncer mode configuration", () => {
   });
 });
 
+// --- The app origin -----------------------------------------------------------------
+
+describe("BOUNCER_APP_URL must be a bare origin", () => {
+  it.each([
+    ["a path", "https://app.example.com/paparazzi"],
+    ["a double slash", "https://app.example.com//"],
+    ["a query", "https://app.example.com?secret=abc"],
+    ["an empty query", "https://app.example.com/?"],
+    ["a fragment", "https://app.example.com#secret"],
+    ["an empty fragment", "https://app.example.com#"],
+    ["credentials", "https://user:secret@app.example.com"],
+    ["a backslash", "https://app.example.com\\path"],
+    ["surrounding space", " https://app.example.com "],
+    ["another scheme", "ftp://app.example.com"],
+    ["no host", "https://"],
+  ])("answers 503 auth_unavailable for %s, never token mode", async (_name, appUrl) => {
+    envValues.current = {
+      BOUNCER_AUTH_URL: AUTH,
+      BOUNCER_APP_URL: appUrl,
+      JWT_SECRET: TOKEN_SECRET,
+    };
+    stubAuth(serveAuth(principal()));
+
+    const result = await gate(TEXTURES_READ, bearer(await mintedToken("alice")));
+    expect(result.ran).toBe(false);
+    expect(result.refusal?.status).toBe(503);
+    const body = await errorBody(result.refusal!);
+    expect(body.code).toBe("auth_unavailable");
+    expect(body.message).toContain("BOUNCER_APP_URL");
+    expect(body.message).not.toContain(appUrl);
+    expect(body.message).not.toContain("secret");
+  });
+
+  it.each(["https://app.example.com", "https://app.example.com/", "http://localhost:5173"])(
+    "accepts %s",
+    async (appUrl) => {
+      envValues.current = { BOUNCER_AUTH_URL: AUTH, BOUNCER_APP_URL: appUrl };
+      stubAuth(serveAuth(principal()));
+
+      const result = await gate(TEXTURES_READ, bearer(KEY));
+      expect(result.ran).toBe(true);
+    },
+  );
+});
+
 // --- Token mode (unchanged since M1) --------------------------------------------------
 
 describe("token mode (the built-in self-hosting gate)", () => {

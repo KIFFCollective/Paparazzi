@@ -32,7 +32,8 @@ export default defineEnv({
   // This app's own origin, Paparazzi's OAuth audience. One audience for the HTTP API
   // and /api/mcp alike (plan decision 10.3), so an MCP client's token also works on
   // the part-upload routes. Must match the entry the auth server lists in
-  // AUTH_OAUTH_RESOURCES.
+  // AUTH_OAUTH_RESOURCES. Must be a bare http(s) origin (a trailing slash is
+  // stripped); anything more answers 503 (server/auth.ts).
   BOUNCER_APP_URL: url().optional(),
 
   // How many jobs may be queued or running at once for one organization, or for one

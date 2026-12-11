@@ -36,7 +36,8 @@ import { primarySql } from "./services/primary.ts";
 // Exactly one of the two Bouncer URLs set is a half-switched deployment, never a
 // working configuration: protected routes answer 503 auth_unavailable instead of
 // falling back to token mode, so a missing value cannot quietly reopen the API to
-// hand-minted JWT_SECRET tokens. Neither mode configured at all: 503 not_configured,
+// hand-minted JWT_SECRET tokens. A BOUNCER_APP_URL that is more than a bare http(s)
+// origin answers the same 503. Neither mode configured at all: 503 not_configured,
 // as in M1.
 //
 // Stage P2 adds the MCP route's OAuth face below: `requireMcpCaller` (the same
@@ -189,40 +190,55 @@ function bouncerKit(config: { authUrl: string; audience: string }): Kit {
   return kit;
 }
 
-/** The Bouncer env values, read by the gate and the metadata route alike. */
-function bouncerUrls(): { authUrl: string; audience: string } | "unset" | "half-set" {
+/**
+ * The Bouncer env values, read by the gate and the metadata route alike: both URLs,
+ * "unset" when neither is configured, or the ApiError for a configuration that must
+ * fail closed.
+ */
+function bouncerUrls(): { authUrl: string; audience: string } | "unset" | ApiError {
   const authUrl = env.BOUNCER_AUTH_URL;
-  const audience = env.BOUNCER_APP_URL;
-  if (!authUrl && !audience) return "unset";
-  if (!authUrl || !audience) return "half-set";
-  // The audience is the app's own origin. A trailing slash would make the kit's
-  // audience, the metadata document's `resource` and the `resource_metadata` URL three
-  // different strings (and the first two must be one: clients send the document's
-  // `resource` as RFC 8707's parameter, which comes back as the token's `aud`), so it
-  // is stripped once here, where every reader gets the value.
-  return { authUrl, audience: audience.replace(/\/+$/, "") };
+  const appUrl = env.BOUNCER_APP_URL;
+  if (!authUrl && !appUrl) return "unset";
+  if (!authUrl || !appUrl) {
+    const missing = authUrl ? "BOUNCER_APP_URL" : "BOUNCER_AUTH_URL";
+    return new ApiError(
+      "auth_unavailable",
+      `Bouncer auth needs both BOUNCER_AUTH_URL and BOUNCER_APP_URL; ${missing} is not set.`,
+    );
+  }
+  const audience = bareOrigin(appUrl);
+  if (audience === null) {
+    // The value is left out: a mistyped URL can carry a password or a token.
+    return new ApiError(
+      "auth_unavailable",
+      "BOUNCER_APP_URL must be a bare http(s) origin, with no path, query or fragment.",
+    );
+  }
+  return { authUrl, audience };
 }
 
-/** The 503 every Bouncer-mode surface answers when only one of the two URLs is set. */
-function halfSetError(): ApiError {
-  const missing = env.BOUNCER_AUTH_URL ? "BOUNCER_APP_URL" : "BOUNCER_AUTH_URL";
-  return new ApiError(
-    "auth_unavailable",
-    `Bouncer auth needs both BOUNCER_AUTH_URL and BOUNCER_APP_URL; ${missing} is not set.`,
-  );
+/**
+ * The app's origin as configured, without its optional trailing slash, or null when
+ * the value is anything more than an http(s) origin. The audience is the one string
+ * behind the kit's audience, the metadata document's `resource` and the
+ * `resource_metadata` URL (clients send `resource` as RFC 8707's parameter, which
+ * comes back as the token's `aud`). A path or query would build a metadata URL that
+ * no route serves. The text is checked as well as parsed because `new URL` forgives
+ * an empty `?` or `#`, backslashes and surrounding spaces.
+ */
+function bareOrigin(value: string): string | null {
+  if (!/^https?:\/\/[^/?#@\\\s]+\/?$/i.test(value) || !URL.canParse(value)) return null;
+  return value.replace(/\/$/, "");
 }
 
 /** Reads the Bouncer env values, or the ApiError that fail-closes every route. */
 function bouncerConfig(): { mode: "bouncer"; kit: Kit } | { mode: "token" } | ApiError {
   const urls = bouncerUrls();
   if (urls === "unset") return { mode: "token" };
-  if (urls === "half-set") {
-    // One without the other is a half-switched deployment. Answer 503 auth_unavailable
-    // rather than running token mode: falling back would quietly reopen the API to
-    // hand-minted JWT_SECRET tokens exactly when the operator believes Bouncer keys
-    // are required. Both values are needed, and neither is a default for the other.
-    return halfSetError();
-  }
+  // A half-switched or malformed deployment answers 503 rather than running token
+  // mode: falling back would quietly reopen the API to hand-minted JWT_SECRET tokens
+  // exactly when the operator believes Bouncer keys are required.
+  if (urls instanceof ApiError) return urls;
   try {
     return { mode: "bouncer", kit: bouncerKit(urls) };
   } catch (error) {
@@ -329,13 +345,13 @@ export type ProtectedResourceMetadata = {
  * The RFC 9728 document served at `/.well-known/oauth-protected-resource`: what an MCP
  * client reads to find the authorization server and the scopes to ask for
  * (docs/research/auth-with-bouncer.md section 4). Only Bouncer mode has one — token
- * mode has no OAuth, so the route answers 404 instead — and a half-switched env
- * answers the same 503 as the gate, never a document naming a server that cannot issue
+ * mode has no OAuth, so the route answers 404 instead — and a half-switched or
+ * malformed env answers the same 503 as the gate, never a document naming a server that cannot issue
  * tokens for this app.
  */
 export function protectedResourceMetadata(): ProtectedResourceMetadata | ApiError {
   const urls = bouncerUrls();
-  if (urls === "half-set") return halfSetError();
+  if (urls instanceof ApiError) return urls;
   if (urls === "unset") {
     return new ApiError("not_found", "There is no OAuth metadata in token mode.");
   }
