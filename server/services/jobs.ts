@@ -12,6 +12,7 @@ import {
   submitJobSchema,
 } from "./options.ts";
 import {
+  type Caller,
   type StepResult,
   finishJobOn,
   insertJobUnderCap,
@@ -29,16 +30,16 @@ export { type StepResult } from "./ownership.ts";
 // UPDATE that names the status it expects, and the caller checks whether a row actually
 // changed. That is the whole concurrency story (TECH_STACK principle 5): a duplicate
 // queue delivery finds no `queued` row to claim and stops. Submits follow the same idea
-// for the owner's cap: the count and the insert are one statement (ownership.ts).
+// for the concurrency cap: the count and the insert are one statement (ownership.ts).
 
 /** Validates a submit request, stores the job as `queued` and sends it to the queue. */
-export async function submitJob(owner: string, orgId: string | null, body: unknown): Promise<Job> {
-  const job = await storeJob(owner, orgId, body);
+export async function submitJob(caller: Caller, body: unknown): Promise<Job> {
+  const job = await storeJob(caller, body);
   try {
     await queues.jobs.send({ jobId: job.id });
   } catch (error) {
     // A failed send would leave the queued row holding a cap slot for up to 65 minutes
-    // (the sweeper's QUEUED_TIMEOUT_S plus the cron interval), locking the owner out
+    // (the sweeper's QUEUED_TIMEOUT_S plus the cron interval), locking the caller out
     // while their retries are refused with 409. Mark it failed now so the slot frees
     // and the caller can resubmit at once (PR #7 review follow-up 1).
     await failQueuedRow(job.id, "The job could not be queued. Please submit it again.");
@@ -47,15 +48,15 @@ export async function submitJob(owner: string, orgId: string | null, body: unkno
   return job;
 }
 
-async function storeJob(owner: string, orgId: string | null, body: unknown): Promise<Job> {
+async function storeJob(caller: Caller, body: unknown): Promise<Job> {
   const parsed = submitJobSchema.safeParse(body);
   if (!parsed.success) throw fromZodError(parsed.error);
   const request: SubmitJobRequest = parsed.data;
 
-  // Read from the primary as this owner: an upload completed a moment ago must count as
-  // complete, and another owner's upload must look the same as a missing one.
+  // Read from the primary as this caller: an upload completed a moment ago must count as
+  // complete, and a foreign upload must look the same as a missing one.
   const uploadId = request.inputs[0];
-  const upload = await readUploadOwnedBy(primarySql(), uploadId, owner);
+  const upload = await readUploadOwnedBy(primarySql(), uploadId, caller);
   if (!upload) throw invalidField("inputs.0", `No upload with ID ${uploadId}.`);
   if (upload.status !== "complete" || !upload.kind || !upload.dynamicRange) {
     throw invalidField(
@@ -71,7 +72,7 @@ async function storeJob(owner: string, orgId: string | null, body: unknown): Pro
   };
   const { output, notes } = resolveOutput(request.outputs[0], source, "outputs.0");
 
-  // The insert itself enforces the owner's concurrency cap, so two submits that race
+  // The insert itself enforces the concurrency cap (per organization, else per owner), so two submits that race
   // each other cannot both get under it (ownership.ts).
   // The validator in env.ts ensures this is a positive integer at startup.
   const cap = env.MAX_CONCURRENT_JOBS_PER_OWNER as number;
@@ -79,8 +80,8 @@ async function storeJob(owner: string, orgId: string | null, body: unknown): Pro
     primarySql(),
     {
       id: newId(),
-      owner,
-      orgId,
+      owner: caller.id,
+      orgId: caller.orgId,
       inputs: JSON.stringify(request.inputs),
       source: JSON.stringify(source),
       inputKey: upload.objectKey,
@@ -92,14 +93,15 @@ async function storeJob(owner: string, orgId: string | null, body: unknown): Pro
   if (!job) {
     throw new ApiError(
       "conflict",
-      `You already have ${cap} jobs queued or running. Wait for one to finish before submitting another.`,
+      `${caller.orgId === null ? "You already have" : "Your organization already has"} ${cap} jobs ` +
+        "queued or running. Wait for one to finish before submitting another.",
     );
   }
   return job;
 }
 
 /**
- * Marks a `queued` row `failed` when the queue send itself failed, so the owner's cap
+ * Marks a `queued` row `failed` when the queue send itself failed, so the cap
  * slot frees immediately instead of waiting for the sweeper's one-hour timeout.
  * The WHERE is conditional: if the job has already been claimed (running) between the
  * send failure and this cleanup, we leave it alone — the consumer will finish it.
@@ -112,7 +114,7 @@ export async function failQueuedRow(id: string, error: string): Promise<void> {
 }
 
 /**
- * The job row for the queue consumer, which runs any owner's job. Routes and MCP tools
+ * The job row for the queue consumer, which runs anyone's job. Routes and MCP tools
  * must not use this: they call getOwnedJob, so a foreign job looks missing (SPEC 9).
  * The name makes that boundary obvious — a caller that reaches for it should pause.
  */
@@ -123,11 +125,11 @@ export async function getJobForConsumer(id: string): Promise<Job> {
 }
 
 /**
- * A job for its owner, on the primary so a job just submitted answers on the next
- * request. A missing job and another owner's job are the same 404 (ownership.ts).
+ * A job for a caller who may reach it, on the primary so a job just submitted answers on the next
+ * request. A missing job and a foreign job are the same 404 (ownership.ts).
  */
-export async function getOwnedJob(id: string, owner: string): Promise<Job> {
-  return ownedJob(primarySql(), id, owner);
+export async function getOwnedJob(id: string, caller: Caller): Promise<Job> {
+  return ownedJob(primarySql(), id, caller);
 }
 
 /** Moves a job from `queued` to `running`. Returns false if someone else got it first. */

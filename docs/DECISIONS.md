@@ -518,6 +518,26 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-10: Upload commands only name a file made of harmless ASCII characters,
   otherwise a stand-in the client copies its file to. Quoting each shell separately
   would need the server to know the shell, and a wrong guess runs the file name.
+- 2026-12-11: Owner decision: what is made with an organization credential belongs to
+  the organization, personal files stay per user, and the running-job limit counts per
+  organization (SPEC 9). It replaces plan 10.7 A's "private per `principal.id`" for rows
+  with an `org_id`, and fixes the cap an organization could multiply by making keys.
+  Existing rows need no migration or backfill, because `org_id` already says what each
+  one is: null rows stay personal; rows with an organization, whether `owner` is a user
+  id or a key id, now belong to it (so members see each other's, and a replaced
+  organization key no longer strands its jobs). Rows with no `org_id` written under an
+  organization key before the column existed stay reachable by that key id only, until
+  retention removes them. `owner` is still stored: it says who made the row and signs its
+  links. The sweeper and retention act on rows whoever owns them, so they are unchanged.
+  An OAuth access token carries its organization as a claim, so a removed member's token
+  still names it until the token expires (15 minutes).
+- 2026-12-11: Signed links already issued when membership is lost keep working until
+  they expire (15 minutes at most). This is the one place the rule above is not met:
+  a link request has no credential, and Bouncer answers only about the credential sent
+  to it. The alternatives were no signed links for organization rows (which would stop
+  OAuth MCP clients, nearly all of them in an organization, from moving files) or a
+  membership lookup Bouncer does not have. Changing `LINK_SIGNING_SECRET` ends every
+  link at once.
 - 2026-12-11: BC outputs with a side that is not a multiple of 4 get a warning, not
   padding or resizing, because some engines (Direct3D 11) reject them. The size is only
   known inside the job (the Worker has no image dimensions at submit), so the submit

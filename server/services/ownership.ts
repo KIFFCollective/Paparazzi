@@ -1,9 +1,12 @@
 import type { Job, Upload } from "../../db/schema.ts";
 import { ApiError } from "./errors.ts";
 
-// Who may see and create rows (docs/SPEC.md 9). Every read an HTTP route or MCP tool
-// reaches goes through this module and names its owner, so a row that belongs to
-// someone else answers exactly like a row that does not exist: one code path builds
+// Who may see and create rows (docs/SPEC.md 9). A row made with an organization's
+// credential belongs to that organization: any caller in it, whatever the key or user, and
+// nobody else. A row without an organization belongs to the one caller that made it.
+//
+// Every read an HTTP route or MCP tool reaches goes through this module and names its
+// caller, so a row that belongs to someone else answers exactly like a row that does not exist: one code path builds
 // the 404 for both, and callers cannot tell the difference.
 //
 // The submit cap lives here too: the check and the insert are one SQL statement, so
@@ -29,6 +32,19 @@ export type Sql = {
   };
 };
 
+/**
+ * Who is asking: the caller's id and the organization its credential names right now
+ * (null for none, and always in token mode). Permissions are checked before this
+ * (server/auth.ts); this only decides which rows are theirs.
+ */
+export type Caller = { id: string; orgId: string | null };
+
+/**
+ * The one access rule, for `uploads` and `jobs` alike. Bind `caller.id`, then
+ * `caller.orgId`. A null orgId matches no organization row: `org_id = NULL` is never true.
+ */
+const VISIBLE_TO_CALLER = "((org_id IS NULL AND owner = ?) OR org_id = ?)";
+
 /** The result of one conversion step, mirrored here so finishJobOn stays self-contained. */
 export type StepResult = {
   tool: string;
@@ -37,7 +53,7 @@ export type StepResult = {
   stderr: string;
 };
 
-// --- Reading one row for its owner ------------------------------------------------
+// --- Reading one row for a caller ------------------------------------------------
 
 type UploadRow = {
   id: string;
@@ -77,33 +93,33 @@ type JobRow = {
 };
 
 /**
- * The upload row as its owner sees it, or undefined when the upload is missing or
+ * The upload row as the caller sees it, or undefined when the upload is missing or
  * belongs to someone else. The caller decides which of those to pretend it was.
  */
 export async function readUploadOwnedBy(
   db: Sql,
   id: string,
-  owner: string,
+  caller: Caller,
 ): Promise<Upload | undefined> {
   const { results } = await db
-    .prepare("SELECT * FROM uploads WHERE id = ? AND owner = ?")
-    .bind(id, owner)
+    .prepare(`SELECT * FROM uploads WHERE id = ? AND ${VISIBLE_TO_CALLER}`)
+    .bind(id, caller.id, caller.orgId)
     .all<UploadRow>();
   return results[0] ? toUpload(results[0]) : undefined;
 }
 
-/** The upload row for its owner. A missing upload and a foreign one answer the same 404. */
-export async function ownedUpload(db: Sql, id: string, owner: string): Promise<Upload> {
-  const upload = await readUploadOwnedBy(db, id, owner);
+/** The upload row for a caller who may reach it. A missing upload and a foreign one answer the same 404. */
+export async function ownedUpload(db: Sql, id: string, caller: Caller): Promise<Upload> {
+  const upload = await readUploadOwnedBy(db, id, caller);
   if (!upload) throw new ApiError("not_found", `No upload with ID ${id}.`);
   return upload;
 }
 
-/** The job row for its owner. A missing job and a foreign one answer the same 404. */
-export async function ownedJob(db: Sql, id: string, owner: string): Promise<Job> {
+/** The job row for a caller who may reach it. A missing job and a foreign one answer the same 404. */
+export async function ownedJob(db: Sql, id: string, caller: Caller): Promise<Job> {
   const { results } = await db
-    .prepare("SELECT * FROM jobs WHERE id = ? AND owner = ?")
-    .bind(id, owner)
+    .prepare(`SELECT * FROM jobs WHERE id = ? AND ${VISIBLE_TO_CALLER}`)
+    .bind(id, caller.id, caller.orgId)
     .all<JobRow>();
   const row = results[0];
   if (!row) throw new ApiError("not_found", `No job with ID ${id}.`);
@@ -111,22 +127,23 @@ export async function ownedJob(db: Sql, id: string, owner: string): Promise<Job>
 }
 
 /**
- * Who owns a row, for checking a signed link (services/links.ts): such a request names
- * no caller, and the signature covers the owner. Never answer a request with this value.
+ * Who a signed link acts as (services/links.ts): such a request names no caller, so it
+ * gets the row's own owner and organization. The signature covers the owner. Never answer
+ * a request with this value.
  */
 export async function ownerOfRow(
   db: Sql,
   table: "uploads" | "jobs",
   id: string,
-): Promise<string | undefined> {
+): Promise<Caller | undefined> {
   const { results } = await db
-    .prepare(`SELECT owner FROM ${table} WHERE id = ?`)
+    .prepare(`SELECT owner, org_id FROM ${table} WHERE id = ?`)
     .bind(id)
-    .all<{ owner: string }>();
-  return results[0]?.owner;
+    .all<{ owner: string; org_id: string | null }>();
+  return results[0] ? { id: results[0].owner, orgId: results[0].org_id } : undefined;
 }
 
-// --- Creating a job under the owner's concurrency cap ------------------------------
+// --- Creating a job under the concurrency cap ------------------------------
 
 /** The columns a submit fills in; the rest get their defaults in SQL. */
 export type NewJob = {
@@ -146,21 +163,23 @@ export type NewJob = {
 };
 
 /**
- * Stores a `queued` job unless `owner` already has `cap` jobs queued or running, in
- * which case nothing is written and undefined comes back. The count and the insert are
- * one statement, so two submits that race each other cannot both get under the cap:
- * D1 serializes writes, and the second statement sees the first one's row.
+ * Stores a `queued` job unless `cap` jobs are already queued or running for its
+ * organization, or, without one, for its owner's personal jobs. Then nothing is written
+ * and undefined comes back. The count and the insert are one statement, so two submits
+ * that race each other cannot both get under the cap: D1 serializes writes, and the
+ * second statement sees the first one's row.
  */
 export async function insertJobUnderCap(
   db: Sql,
   job: NewJob,
   cap: number,
 ): Promise<Job | undefined> {
+  const sameLimit = job.orgId === null ? "org_id IS NULL AND owner = ?" : "org_id = ?";
   const insert = await db
     .prepare(
       "INSERT INTO jobs (id, owner, org_id, status, inputs, source, input_key, outputs, notes) " +
         "SELECT ?, ?, ?, 'queued', ?, ?, ?, ?, ? " +
-        "WHERE (SELECT COUNT(*) FROM jobs WHERE owner = ? AND status IN ('queued', 'running')) < ?",
+        `WHERE (SELECT COUNT(*) FROM jobs WHERE ${sameLimit} AND status IN ('queued', 'running')) < ?`,
     )
     .bind(
       job.id,
@@ -171,7 +190,7 @@ export async function insertJobUnderCap(
       job.inputKey,
       job.outputs,
       job.notes,
-      job.owner,
+      job.orgId ?? job.owner,
       cap,
     )
     .run();

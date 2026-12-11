@@ -667,8 +667,10 @@ the MCP tools return signed URLs instead (`server/services/links.ts`):
   /api/jobs/:id/result`). No other route reads the signature.
 - Links expire after 15 minutes. `refresh_upload_links` (open uploads, only
   the missing parts) and `get_result` give new ones.
-- Permission and ownership are checked when a link is issued, not when it is
-  used: revoking a key or token leaves its links working until they expire.
+- Permission, ownership and organization membership are checked when a link is
+  issued, not when it is used: a link carries no credential to ask Bouncer about.
+  Revoking a key or token, or removing a member from an organization, leaves
+  issued links working until they expire; no new ones are issued.
   The upload's status and the result's expiry are still checked on use.
   Changing the secret ends every link at once.
 - A request with an `Authorization` header is judged by the header alone.
@@ -747,7 +749,8 @@ Queue facts [CF][VOID]
     (`BOUNCER_AUTH_URL` and `BOUNCER_APP_URL` set): the published
     `@kiffcollective/bouncer-kit` turns a session cookie, a `bnc_` API key or an
     OAuth access token into one Principal; the owner of uploads and jobs is
-    `principal.id`, and `principal.orgId` is stored on every row for M3's billing.
+    `principal.id`, and `principal.orgId` is stored on every row and decides access
+    when it is set (below).
     Token mode (the M1 gate kept whole, for self-hosting, development and CI; both
     Bouncer URLs unset): HS256 JWT with `JWT_SECRET`, owner = `sub`, all permissions.
     Exactly one Bouncer URL set: 503 `auth_unavailable`, never a fallback to token
@@ -775,16 +778,25 @@ Queue facts [CF][VOID]
     answers 503 on the metadata route too. Dynamic client registration needs Bouncer
     change B2 (stage P3), so unknown MCP clients use a `bnc_` key or an admin-created
     client.
-- Uploads and jobs belong to the caller that created them (`principal.id` in Bouncer
-  mode, `sub` in token mode); every route checks ownership. (Built 2026-12-10 for the
-  JWT gate's owner, in one module so HTTP and MCP share it; a foreign ID answers
-  exactly like a missing one. Same owner since the Bouncer gate, 2026-12-11.)
-- Concurrency caps per owner through D1. (Built per owner 2026-12-10: queued
-  plus running jobs, one conditional INSERT, `MAX_CONCURRENT_JOBS_PER_OWNER`,
-  default 3, 409 for both interfaces. The owner is now `principal.id`; Bouncer
-  user keys and OAuth tokens of one person share the cap, organization keys are
-  one owner each.) Usage quotas wait for the pricing milestone, but we record
-  sandbox seconds per job from
+- Ownership (decided 2026-12-11). An upload or job made with an organization
+  credential belongs to the organization, not to the key or user that made it.
+  Every read and write of it (HTTP, MCP) needs a caller whose principal names that
+  organization now, with the route's or tool's permission: any member or key of
+  the organization may; a removed member is refused immediately for cookie
+  sessions and `bnc_` API keys, but an OAuth access token already issued
+  keeps full HTTP and MCP access to that organisation's rows until it expires
+  (up to 15 minutes), and an already issued signed link works until it expires
+  (up to 15 minutes). A row without an
+  organization is personal: only the caller that made it (`principal.id`, or `sub`
+  in token mode), whatever organization their credential names today. Anything
+  else answers exactly like a missing ID. One rule, one module
+  (`server/services/ownership.ts`). Signed links are the exception: membership is
+  checked when they are issued (7.2).
+- Concurrency caps through D1: queued plus running jobs, one conditional INSERT,
+  `MAX_CONCURRENT_JOBS_PER_OWNER`, default 3, 409 for both interfaces. An
+  organization's jobs count together, whichever key or member submitted them;
+  personal jobs count per user. Usage quotas wait for the pricing milestone, but
+  we record sandbox seconds per job from
   day one (fractional seconds, first file operation to sandbox destroy,
   `jobs.sandbox_seconds`), and the caller's organization on every row
   (`org_id`, nullable), which Bouncer's billing subject needs (M3).

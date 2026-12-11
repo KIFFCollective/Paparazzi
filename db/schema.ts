@@ -19,15 +19,15 @@ const updatedAt = () =>
 export const uploads = sqliteTable("uploads", {
   id: text("id").primaryKey(),
   /**
-   * The owner: the `sub` of the caller's token in token mode, `principal.id` in
-   * Bouncer mode (docs/research/auth-with-bouncer.md section 5). Checked on every
-   * read and write since M2.
+   * Who made the row: the `sub` of the caller's token in token mode, `principal.id` in
+   * Bouncer mode (docs/research/auth-with-bouncer.md section 5). Decides access only
+   * when `org_id` is null.
    */
   owner: text("owner").notNull(),
   /**
    * The organization behind the caller's credential, when Bouncer names one; null in
-   * token mode and for credentials without one. Not used yet: M3's billing is per
-   * organization, so it is recorded from day one.
+   * token mode and for credentials without one. When set, the row belongs to that
+   * organization (services/ownership.ts), which is also who M3 bills.
    */
   orgId: text("org_id"),
   status: text("status", { enum: ["open", "complete", "aborted", "expired"] }).notNull(),
@@ -63,7 +63,7 @@ export const uploadParts = sqliteTable(
 export const jobs = sqliteTable("jobs", {
   id: text("id").primaryKey(),
   owner: text("owner").notNull(),
-  /** The caller's organization, as on uploads. M3's billing reads it. */
+  /** The organization the job belongs to, as on uploads. */
   orgId: text("org_id"),
   status: text("status", {
     enum: ["queued", "running", "succeeded", "failed", "expired"],
