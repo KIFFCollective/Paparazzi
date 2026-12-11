@@ -351,3 +351,22 @@ One short entry per non-obvious choice. Newest at the bottom.
   and disk for, which is what M3's quotas need; per-step encoder milliseconds were
   already kept in `steps`. Jobs the sweeper fails record nothing, and a job handed
   back for lack of capacity records only the attempt that finally ran.
+- 2026-12-10: PR #7 review follow-ups. (1) A failed queue send now marks the `queued` row
+  `failed` before rethrowing, so the owner's cap slot frees immediately rather than waiting
+  up to 65 minutes for the sweeper. The WHERE is conditional (`status = 'queued'`): if the
+  job was claimed in the gap, the consumer finishes it. (2) `getJob` renamed to
+  `getJobForConsumer` so misuse is obvious in review; a static test fails if any route or
+  MCP file imports the unchecked getter, and a behavioral test exercises the same
+  `getOwnedJob` path the routes use to verify a foreign owner gets the same 404 as a
+  missing row. (3) `finishJob` split into a Drizzle wrapper and `finishJobOn` (in
+  ownership.ts, alongside the other testable queries); the sandbox-seconds test now runs
+  `finishJobOn` against an in-memory SQLite instead of writing the column directly.
+  (4) The sweeper now records `max(0, unixepoch() - updated_at)` as `sandbox_seconds` for
+  stuck `running` jobs, and `releaseJob` accepts an optional `sandboxSeconds` that is
+  accumulated on the row with `coalesce(sandbox_seconds, 0) + ?`; `convert.ts` attaches
+  the elapsed window to a `UsageLimit` via a non-enumerable symbol when the sandbox was
+  alive before the limit hit, so `run-job.ts` can hand it to `releaseJob`. (5) The cap
+  uses a custom `positiveInteger()` Standard Schema v1 validator in env.ts (Void's
+  `number()` accepts 0, negatives and fractions); the type does not propagate through
+  `defineEnv` so `jobs.ts` casts the read to `number` (safe: the validator rejects other
+  shapes at startup).

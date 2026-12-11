@@ -196,6 +196,10 @@ async function runSteps(
   } catch (error) {
     // No sandbox capacity is not a failed conversion: let the caller retry the job.
     if (error instanceof UsageLimit) {
+      // If the sandbox was alive before the limit was hit, attach the elapsed window
+      // so the caller can record it on the row (PR #7 review follow-up 4).
+      const elapsed = sandboxStartedAt > 0 ? (Date.now() - sandboxStartedAt) / 1000 : 0;
+      if (elapsed > 0) attachSandboxSeconds(error, elapsed);
       throw error;
     }
     if (signal.aborted) {
@@ -223,6 +227,25 @@ function layersToEncode(plan: PlanJob, sourceLayers: number, frameCount?: number
 }
 
 type Sandbox = Awaited<ReturnType<typeof getSandbox>>;
+
+/**
+ * Attaches the known sandbox lifetime to a UsageLimit so the caller can record it on
+ * the job row. Kept as a non-enumerable property to avoid leaking into JSON output.
+ */
+const SANDBOX_SECONDS = Symbol("sandboxSeconds");
+
+function attachSandboxSeconds(error: Error, seconds: number): void {
+  Object.defineProperty(error, SANDBOX_SECONDS, { value: seconds, enumerable: false });
+}
+
+/** Reads the sandbox seconds that `attachSandboxSeconds` stored, or undefined if none. */
+export function readSandboxSeconds(error: unknown): number | undefined {
+  if (error && typeof error === "object" && SANDBOX_SECONDS in error) {
+    const value = (error as Record<symbol, unknown>)[SANDBOX_SECONDS];
+    return typeof value === "number" ? value : undefined;
+  }
+  return undefined;
+}
 
 /** Runs one command, records its result, and returns stdout. Throws on a non-zero exit. */
 async function runStep(

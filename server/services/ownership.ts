@@ -29,6 +29,14 @@ export type Sql = {
   };
 };
 
+/** The result of one conversion step, mirrored here so finishJobOn stays self-contained. */
+export type StepResult = {
+  tool: string;
+  exitCode: number;
+  ms: number;
+  stderr: string;
+};
+
 // --- Reading one row for its owner ------------------------------------------------
 
 type UploadRow = {
@@ -201,4 +209,52 @@ function toJob(row: JobRow): Job {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+// --- Finishing a job (testable) --------------------------------------------------
+
+/**
+ * The implementation behind `finishJob` in jobs.ts, taking its database as a parameter
+ * so unit tests can run it against an in-memory SQLite (test/ownership.test.ts). The
+ * conditional UPDATE is the same one the queue consumer relies on: a duplicate finish
+ * finds the row already past `running` and changes nothing.
+ */
+export async function finishJobOn(
+  db: Sql,
+  id: string,
+  outcome:
+    | {
+        ok: true;
+        outputKey: string;
+        outputBytes: number;
+        steps: StepResult[];
+        sandboxSeconds: number;
+      }
+    | { ok: false; error: string; steps: StepResult[]; sandboxSeconds: number },
+): Promise<boolean> {
+  if (outcome.ok) {
+    const { meta } = await db
+      .prepare(
+        "UPDATE jobs SET status = 'succeeded', output_key = ?, output_bytes = ?, " +
+          "steps = ?, sandbox_seconds = ?, updated_at = unixepoch() " +
+          "WHERE id = ? AND status = 'running'",
+      )
+      .bind(
+        outcome.outputKey,
+        outcome.outputBytes,
+        JSON.stringify(outcome.steps),
+        outcome.sandboxSeconds,
+        id,
+      )
+      .run();
+    return meta.changes === 1;
+  }
+  const { meta } = await db
+    .prepare(
+      "UPDATE jobs SET status = 'failed', error = ?, steps = ?, sandbox_seconds = ?, " +
+        "updated_at = unixepoch() WHERE id = ? AND status = 'running'",
+    )
+    .bind(outcome.error, JSON.stringify(outcome.steps), outcome.sandboxSeconds, id)
+    .run();
+  return meta.changes === 1;
 }

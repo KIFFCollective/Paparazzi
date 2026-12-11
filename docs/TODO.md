@@ -26,7 +26,10 @@ items need a person (accounts, money, legal, decisions).
   `probe-checks.ts` and the `M0_PROBE_TOKEN` secret.
 - **[Operator] Pricing (milestone M3).** Design the pricing model, plans,
   quotas and retention per plan. Starting facts are in `docs/SPEC.md`
-  section 12; sandbox seconds per job (M2) feed it.
+  section 12; sandbox seconds per job (M2) feed it. Note for quotas:
+  `sandbox_seconds` may be NULL on queued/running jobs (not yet measured),
+  and on very short retries (the queue handed the job back for lack of a
+  sandbox and no file operation ran); treat NULL as zero, not as missing.
 - **[Operator] Research: HEIC input.** Out of scope for now; AVIF is
   supported instead. Before adding it, check HEVC patent licensing for a
   commercial service, and whether Debian's libde265 decoder (already pulled
