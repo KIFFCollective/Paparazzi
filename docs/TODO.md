@@ -78,11 +78,14 @@ items need a person (accounts, money, legal, decisions).
   re-encode it? Do not post anything to Resonite or its wiki for this.
 - **[Agent] Crunch licence and fork check** (SPEC 11) before M5 adds it: which fork
   (Unity's has ETC2), licence, maintenance, build. Ask before adding it to the image.
+  Report: `docs/research/lzma-crunch-and-images-binding.md` (2026-12-11).
 - **[Agent] Check Void support for the `images` binding** (and later `media`) in
-  `node_modules/void/docs/` before M6.
+  `node_modules/void/docs/` before M6. Result and options:
+  `docs/research/lzma-crunch-and-images-binding.md` section 3 (2026-12-11).
 - **[Agent] Check unverified items from the research report, section 9**, as each
   milestone needs them: Resonite's LZMA framing, the meaning of `HDRsRGB`, `LogLUV` and
   `RGBM`, licences of mesh tools (only if meshes are ever planned), basisu 3D ASTC.
+  LZMA framing is covered in `docs/research/lzma-crunch-and-images-binding.md` section 1.
 - **[Agent] Measure Crunch speed** on `standard-4` with `bench-production.ts` and add it to
   `cost.ts` (M5).
 - **[Operator] Watch for the Media Transformations binding leaving beta** (flipbooks wait

@@ -888,8 +888,12 @@ Format and quality
 
 Tooling
 
-- [?] Crunch: ETC support in the Unity fork, build, license, maintenance.
-- [?] LZMA: level, and which loaders expect it.
+- [?] Crunch: ETC support in the Unity fork, build, license, maintenance. Researched
+  2026-12-11, see `docs/research/lzma-crunch-and-images-binding.md` section 2.
+- [?] LZMA: level, and which loaders expect it. Researched 2026-12-11, see
+  `docs/research/lzma-crunch-and-images-binding.md` section 1.
+- [?] Void images binding (M6): the Void 1.14.0 docs list none. See
+  `docs/research/lzma-crunch-and-images-binding.md` section 3.
 - [?] Maturity: ctt is young (one main author), and Intel's ISPC Texture
   Compressor is archived. Pin versions and keep a golden test corpus.
 
