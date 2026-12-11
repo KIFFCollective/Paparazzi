@@ -1,5 +1,4 @@
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { drizzle } from "drizzle-orm/sqlite-proxy";
+import { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import { sign } from "hono/jwt";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -11,7 +10,8 @@ import {
 } from "../server/services/links.ts";
 import { localFileName, shellQuote, uploadCommand } from "../server/services/commands.ts";
 import type { Sql } from "../server/services/ownership.ts";
-import { memorySql } from "./memory-sql.ts";
+import { memoryBucket } from "./memory-bucket.ts";
+import { memoryDrizzle, memorySql } from "./memory-sql.ts";
 
 // Signed links (docs/SPEC.md 7.2): one conversion driven through the MCP route, where
 // every file moves over a URL a tool returned, with no Authorization header. The routes
@@ -66,63 +66,13 @@ import * as result from "../routes/api/jobs/[id]/result.ts";
 import * as mcp from "../routes/api/mcp.ts";
 import { claimJob, finishJob } from "../server/services/jobs.ts";
 
-/** R2 as far as upload, sniff and download need it. */
-function memoryBucket() {
-  const objects = new Map<string, Uint8Array>();
-  const pending = new Map<string, Uint8Array[]>();
-  const describe = (bytes: Uint8Array) => ({ size: bytes.length, httpEtag: '"etag"' });
-  const resumeMultipartUpload = (key: string) => ({
-    uploadId: key,
-    async uploadPart(n: number, body: ReadableStream) {
-      const list = pending.get(key) ?? [];
-      list[n - 1] = new Uint8Array(await new Response(body).arrayBuffer());
-      pending.set(key, list);
-      return { etag: `etag-${n}` };
-    },
-    async complete() {
-      const bytes = new Uint8Array(Buffer.concat(pending.get(key) ?? []));
-      objects.set(key, bytes);
-      return describe(bytes);
-    },
-    async abort() {},
-  });
-  return {
-    objects,
-    put: async () => {},
-    createMultipartUpload: async (key: string) => resumeMultipartUpload(key),
-    resumeMultipartUpload,
-    head: async (key: string) => (objects.has(key) ? describe(objects.get(key)!) : null),
-    async get(key: string, options?: { range?: { offset: number; length: number } }) {
-      const all = objects.get(key);
-      if (!all) return null;
-      const { offset, length } = options?.range ?? { offset: 0, length: all.length };
-      const bytes = all.slice(offset, offset + length);
-      return {
-        body: new Response(bytes).body,
-        arrayBuffer: async () => bytes.buffer,
-      };
-    },
-    delete: async (key: string) => void objects.delete(key),
-  };
-}
-
 let uploads = memoryBucket();
 let outputs = memoryBucket();
 
 beforeEach(() => {
   const sqlite = new DatabaseSync(":memory:");
   state.sql = memorySql(sqlite);
-  state.db = drizzle(async (query, values, method) => {
-    const statement = sqlite.prepare(query);
-    statement.setReturnArrays(true);
-    const args = values as SQLInputValue[];
-    if (method === "run") {
-      statement.run(...args);
-      return { rows: [] };
-    }
-    const rows = statement.all(...args) as unknown as unknown[][];
-    return { rows: method === "get" ? rows[0] : rows };
-  });
+  state.db = memoryDrizzle(sqlite);
   state.queued = [];
   uploads = memoryBucket();
   outputs = memoryBucket();

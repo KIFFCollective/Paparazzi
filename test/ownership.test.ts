@@ -42,6 +42,9 @@ async function insertUpload(db: Sql, id: string, owner: string): Promise<void> {
   await seedUpload(db, id, owner);
 }
 
+/** A caller with no organization, as in token mode. */
+const person = (id: string) => ({ id, orgId: null });
+
 /** The error a refused call threw, or a test failure if it did not throw. */
 async function refusal(promise: Promise<unknown>): Promise<ApiError> {
   try {
@@ -61,30 +64,30 @@ describe("owned reads refuse a second owner", () => {
     const db = memorySql();
 
     // The same job ID, first with no row behind it, then with another owner's row.
-    const missing = await refusal(ownedJob(db, "job-1", "bob"));
+    const missing = await refusal(ownedJob(db, "job-1", person("bob")));
     await insertJobUnderCap(db, newJob("job-1", "alice"), 10);
-    const foreign = await refusal(ownedJob(db, "job-1", "bob"));
+    const foreign = await refusal(ownedJob(db, "job-1", person("bob")));
 
     // The exact body a client sees, so nothing about another owner's row leaks out.
     expect(foreign.toBody()).toEqual(missing.toBody());
     expect(foreign.status).toBe(404);
     expect(foreign.code).toBe("not_found");
 
-    const mine = await ownedJob(db, "job-1", "alice");
+    const mine = await ownedJob(db, "job-1", person("alice"));
     expect(mine.owner).toBe("alice");
   });
 
   it("answers a foreign upload exactly like a missing one (same ID, same 404)", async () => {
     const db = memorySql();
 
-    const missing = await refusal(ownedUpload(db, "up-1", "bob"));
+    const missing = await refusal(ownedUpload(db, "up-1", person("bob")));
     await insertUpload(db, "up-1", "alice");
-    const foreign = await refusal(ownedUpload(db, "up-1", "bob"));
+    const foreign = await refusal(ownedUpload(db, "up-1", person("bob")));
 
     expect(foreign.toBody()).toEqual(missing.toBody());
     expect(foreign.status).toBe(404);
 
-    const mine = await ownedUpload(db, "up-1", "alice");
+    const mine = await ownedUpload(db, "up-1", person("alice"));
     expect(mine.owner).toBe("alice");
   });
 
@@ -92,9 +95,9 @@ describe("owned reads refuse a second owner", () => {
     const db = memorySql();
     await insertUpload(db, "up-1", "alice");
 
-    expect(await readUploadOwnedBy(db, "up-1", "alice")).toBeDefined();
-    expect(await readUploadOwnedBy(db, "up-1", "bob")).toBeUndefined();
-    expect(await readUploadOwnedBy(db, "up-none", "bob")).toBeUndefined();
+    expect(await readUploadOwnedBy(db, "up-1", person("alice"))).toBeDefined();
+    expect(await readUploadOwnedBy(db, "up-1", person("bob"))).toBeUndefined();
+    expect(await readUploadOwnedBy(db, "up-none", person("bob"))).toBeUndefined();
   });
 });
 
@@ -168,7 +171,7 @@ describe("sandbox seconds", () => {
     });
     expect(changed).toBe(true);
 
-    const finished = await ownedJob(db, "job-1", "alice");
+    const finished = await ownedJob(db, "job-1", person("alice"));
     expect(finished.status).toBe("succeeded");
     expect(finished.sandboxSeconds).toBe(12.5);
     expect(finished.outputKey).toBe("jobs/job-1/dds");
@@ -189,7 +192,7 @@ describe("sandbox seconds", () => {
     });
     expect(changed).toBe(true);
 
-    const finished = await ownedJob(db, "job-2", "alice");
+    const finished = await ownedJob(db, "job-2", person("alice"));
     expect(finished.status).toBe("failed");
     expect(finished.sandboxSeconds).toBe(5.3);
     expect(finished.error).toBe("The converter crashed");
@@ -208,7 +211,7 @@ describe("sandbox seconds", () => {
     });
     expect(changed).toBe(false);
 
-    const stillQueued = await ownedJob(db, "job-3", "alice");
+    const stillQueued = await ownedJob(db, "job-3", person("alice"));
     expect(stillQueued.status).toBe("queued");
     expect(stillQueued.sandboxSeconds).toBeNull();
   });
@@ -224,12 +227,12 @@ describe("routes and MCP tools enforce the owner check", () => {
     await insertJobUnderCap(db, newJob("job-alice", "alice"), 10);
 
     // Alice sees her own job.
-    const alice = await ownedJob(db, "job-alice", "alice");
+    const alice = await ownedJob(db, "job-alice", person("alice"));
     expect(alice.id).toBe("job-alice");
 
     // Bob sees the same 404 as if the job did not exist: same code, same shape.
     // Use the same ID so the message text matches too (the ID is in the message).
-    const missing = await refusal(ownedJob(db, "job-alice", "bob"));
+    const missing = await refusal(ownedJob(db, "job-alice", person("bob")));
     expect(missing.status).toBe(404);
     expect(missing.code).toBe("not_found");
     // The body must not reveal that the row exists under another owner.

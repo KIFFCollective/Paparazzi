@@ -29,7 +29,6 @@ const handle = defineHandler(requireMcpCaller(), async (c) => {
 
   const context = {
     caller: c.get("caller"),
-    orgId: c.get("orgId"),
     authMode: c.get("authMode"),
     principal: c.get("principal"),
     origin,
