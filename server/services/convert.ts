@@ -8,12 +8,14 @@ import {
   type Step,
   frameProbeStep,
   inputFileName,
+  measureOutputStep,
   measureStep,
   outputFileName,
   parseFrameCount,
   parseImageSize,
   planSteps,
 } from "./routing.ts";
+import { blockSizeWarning, isBcFormat } from "./warnings.ts";
 
 // Runs one conversion in its own sandbox: copy the input in from R2, run the steps,
 // copy the output back to R2, destroy the sandbox. See docs/SPEC.md section 5.
@@ -39,6 +41,8 @@ export type ConvertResult =
       outputKey: string;
       outputBytes: number;
       steps: StepResult[];
+      /** Notes the caller should act on (services/warnings.ts). */
+      warnings: string[];
       transferMs: { in: number; out: number };
     }
   | { ok: false; error: string; steps: StepResult[] };
@@ -162,6 +166,17 @@ async function runSteps(
       await runStep(sandbox, step, steps, signal);
     }
 
+    // Block compressed outputs of an odd size are legal but not usable everywhere.
+    const warnings: string[] = [];
+    if (isBcFormat(plan.output.format)) {
+      stage = "reading the result's size";
+      const written = parseImageSize(
+        await runStep(sandbox, measureOutputStep(plan.output), steps, signal),
+      );
+      const warning = blockSizeWarning(plan.output.format, written);
+      if (warning) warnings.push(warning);
+    }
+
     // 4. Output: stream the file from the sandbox into R2. R2 needs to know the length
     // of a stream up front, so read the size first and pass the bytes through a
     // FixedLengthStream, which also fails the copy if the byte count comes out different.
@@ -190,7 +205,14 @@ async function runSteps(
     const outMs = Date.now() - outStarted;
 
     return {
-      result: { ok: true, outputKey, outputBytes, steps, transferMs: { in: inMs, out: outMs } },
+      result: {
+        ok: true,
+        outputKey,
+        outputBytes,
+        steps,
+        warnings,
+        transferMs: { in: inMs, out: outMs },
+      },
       sandboxStartedAt,
     };
   } catch (error) {

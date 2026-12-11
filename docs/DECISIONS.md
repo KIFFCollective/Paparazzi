@@ -518,3 +518,11 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-10: Upload commands only name a file made of harmless ASCII characters,
   otherwise a stand-in the client copies its file to. Quoting each shell separately
   would need the server to know the shell, and a wrong guess runs the file name.
+- 2026-12-11: BC outputs with a side that is not a multiple of 4 get a warning, not
+  padding or resizing, because some engines (Direct3D 11) reject them. The size is only
+  known inside the job (the Worker has no image dimensions at submit), so the submit
+  response cannot carry it. The warning is read from the written file's header, so a
+  cubemap reports its face size. It is stored in the job's `notes` with a `Warning: `
+  prefix and split into `warnings` in the view, which needs no database migration.
+- 2026-12-11: The golden corpus runs weekly and on demand in GitHub Actions
+  (`golden-corpus.yml`), not on every push: it builds the converter image first.

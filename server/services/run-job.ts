@@ -57,6 +57,7 @@ export async function runJob(
       outputBytes: result.outputBytes,
       steps: result.steps,
       sandboxSeconds,
+      notes: [...JSON.parse(job.notes), ...result.warnings],
     });
     return {
       status: "succeeded",

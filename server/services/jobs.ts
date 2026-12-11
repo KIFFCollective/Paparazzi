@@ -21,6 +21,7 @@ import {
 import { primarySql } from "./primary.ts";
 import { retentionSeconds } from "./retention.ts";
 import type { InputKind } from "./sniff.ts";
+import { WARNING_PREFIX } from "./warnings.ts";
 
 export { type StepResult } from "./ownership.ts";
 
@@ -165,6 +166,8 @@ export async function finishJob(
         steps: StepResult[];
         /** How long the job's sandbox existed (services/convert.ts, SPEC 9). */
         sandboxSeconds: number;
+        /** The job's notes, with any warnings from the conversion added. */
+        notes?: string[];
       }
     | { ok: false; error: string; steps: StepResult[]; sandboxSeconds: number },
 ): Promise<boolean> {
@@ -267,6 +270,8 @@ export type JobView = {
   inputs: string[];
   outputs: ResolvedOutput[];
   notes: string[];
+  /** Problems the caller should know about before using the result. */
+  warnings?: string[];
   /** Present once the job succeeded. Relative to the API host. */
   resultUrl?: string;
   outputBytes?: number;
@@ -277,12 +282,14 @@ export type JobView = {
 };
 
 export function toJobView(job: Job): JobView {
+  const notes: string[] = JSON.parse(job.notes);
+  const warnings = notes.filter((note) => note.startsWith(WARNING_PREFIX));
   const view: JobView = {
     id: job.id,
     status: job.status,
     inputs: JSON.parse(job.inputs),
     outputs: JSON.parse(job.outputs),
-    notes: JSON.parse(job.notes),
+    notes: notes.filter((note) => !note.startsWith(WARNING_PREFIX)),
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
   };
@@ -290,6 +297,7 @@ export function toJobView(job: Job): JobView {
     view.resultUrl = `/api/jobs/${job.id}/result`;
     if (job.outputBytes !== null) view.outputBytes = job.outputBytes;
   }
+  if (warnings.length > 0) view.warnings = warnings;
   if (job.error) view.error = job.error;
   if (job.steps) view.steps = JSON.parse(job.steps);
   return view;

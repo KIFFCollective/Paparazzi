@@ -103,7 +103,7 @@ and the two scopes, and a caller holding neither scope gets 403
 ```sh
 node scripts/fetch-fixtures.ts                            # test images into test/fixtures/
 node scripts/smoke-image.ts                               # tool chains, plain Docker
-node scripts/golden.ts                                    # outputs unchanged? (after tool upgrades)
+node scripts/golden.ts                                    # outputs unchanged? (also weekly in GitHub Actions)
 node scripts/smoke-convert.ts <base-url>                  # every lane through the API
 node scripts/smoke-mcp.ts <base-url>                      # one job through MCP
 node scripts/smoke-mcp-oauth.ts                           # sign-in through a local Bouncer

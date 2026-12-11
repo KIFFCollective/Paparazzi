@@ -92,6 +92,14 @@ export function measureStep(kind: InputKind): Step {
   }
 }
 
+/**
+ * Reads the written file's own header. The input's size is not always the output's: a
+ * cubemap face is smaller than the layout it was cut from.
+ */
+export function measureOutputStep(output: ResolvedOutput): Step {
+  return { tool: "node", args: [IMAGE_SIZE_SCRIPT, output.container, outputFileName(output)] };
+}
+
 export type MeasuredSize = { width: number; height: number; layers: number };
 
 /** Parses the measuring step's output: the first "WxH", and `layers=N` if present. */

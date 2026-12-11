@@ -489,6 +489,9 @@ Errors
   `msg.retry({ delaySeconds })`. [VOID]
 - A non-zero exit code from any step fails the job. Store the step, exit
   code and trimmed stderr; tool warnings go to the job record.
+- A BC output whose width or height is not a multiple of 4 succeeds with a
+  warning (`warnings` on the job view and `get_result`). The size is read from
+  the written file; nothing is padded or resized.
 
 ## 6. Cloudflare infrastructure
 

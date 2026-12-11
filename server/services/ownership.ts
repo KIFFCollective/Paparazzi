@@ -252,6 +252,8 @@ export async function finishJobOn(
         outputBytes: number;
         steps: StepResult[];
         sandboxSeconds: number;
+        /** Replaces the job's notes; left as they are when absent. */
+        notes?: string[];
       }
     | { ok: false; error: string; steps: StepResult[]; sandboxSeconds: number },
 ): Promise<boolean> {
@@ -259,7 +261,8 @@ export async function finishJobOn(
     const { meta } = await db
       .prepare(
         "UPDATE jobs SET status = 'succeeded', output_key = ?, output_bytes = ?, " +
-          "steps = ?, sandbox_seconds = ?, updated_at = unixepoch() " +
+          "steps = ?, sandbox_seconds = ?, notes = coalesce(?, notes), " +
+          "updated_at = unixepoch() " +
           "WHERE id = ? AND status = 'running'",
       )
       .bind(
@@ -267,6 +270,7 @@ export async function finishJobOn(
         outcome.outputBytes,
         JSON.stringify(outcome.steps),
         outcome.sandboxSeconds,
+        outcome.notes ? JSON.stringify(outcome.notes) : null,
         id,
       )
       .run();

@@ -1,0 +1,35 @@
+// Warnings about a finished texture that the caller should act on. A warning never fails
+// a job and never changes the output. Plain functions, unit tested in
+// test/warnings.test.ts.
+
+/** Marks a stored note as a warning, so the job view can list warnings on their own. */
+export const WARNING_PREFIX = "Warning: ";
+
+/** Every BC format stores 4x4 pixel blocks. */
+const BC_BLOCK = 4;
+
+/** True for bc1 to bc7, including bc6h and the signed variants. */
+export function isBcFormat(format: string): boolean {
+  return /^bc\d/.test(format);
+}
+
+/**
+ * The warning for a block compressed output whose base size is not a whole number of
+ * blocks, or undefined when there is nothing to say. We report it and do not pad or
+ * resize: that would change the caller's image and its texture coordinates.
+ */
+export function blockSizeWarning(
+  format: string,
+  size: { width: number; height: number },
+): string | undefined {
+  const { width, height } = size;
+  if (!isBcFormat(format) || (width % BC_BLOCK === 0 && height % BC_BLOCK === 0)) {
+    return undefined;
+  }
+  return (
+    `${WARNING_PREFIX}the ${format} output is ${width}x${height}, and its width and height ` +
+    `are not both multiples of ${BC_BLOCK}. Some engines, including Direct3D 11, reject ` +
+    "block compressed textures of this size. The image was not padded or resized: if your " +
+    "engine rejects it, resize the source and convert it again."
+  );
+}

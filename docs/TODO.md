@@ -49,13 +49,8 @@ items need a person (accounts, money, legal, decisions).
   these two, or reject at submit. `colorSpace: "linear"` and KTX2 avoid it today.
 - **[Operator] Deploy to ship the cubemap splitter fix** (2026-12-10): until then small
   ASTC HDR cubemaps fail.
-- **[Operator] Run the golden corpus in CI?** It needs a Docker build of the image
-  (several minutes) and has only run on one AMD desktop.
 
 ## Later
-
-- **[Agent] Run `node scripts/golden.ts` on a second CPU** (Intel, or in a Cloudflare
-  sandbox) when one is at hand: the encoders pick code paths by CPU.
 
 - **[Operator] Probe route: decide when to retire it.** `POST /api/m0/probe` is kept as a
   regression check on the deployed container (cpuinfo, cold start, 150 MiB round trip).
