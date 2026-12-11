@@ -544,8 +544,8 @@ Settings and conventions [STACK]
 
 ## 7. Interfaces
 
-HTTP API (built in M1a; every route but health and formats needs a JWT,
-section 11)
+HTTP API (built in M1a; every route but health and formats goes through the gate in
+`server/auth.ts` — Bouncer mode or the built-in token mode, section 9)
 
 - `POST /api/uploads` `{ fileName, size }`, `GET /api/uploads/:id`,
   `PUT /api/uploads/:id/parts/:n`, `POST /api/uploads/:id/complete`,
@@ -692,26 +692,39 @@ Queue facts [CF][VOID]
 
 ## 9. Product concerns
 
-- Auth
-  - MCP: OAuth through Better Auth (`mcp()` plus `jwt()`), open dynamic
-    client registration, discovery through `routes/.well-known/[...path].ts`,
-    `global_fetch_strictly_public`. [STACK]
-  - HTTP API keys: `@better-auth/api-key` (new dependency, ask first).
-    Hashed keys, per-key rate limits, expiry, metadata, prefix. Our
-    middleware reads `x-api-key` and calls
-    `auth.api.verifyApiKey({ body: { key } })`. [OK] [?] Confirm a plugin
-    version that matches the Better Auth version Void bundles (1.7.12).
-  - Rate limits: `rateLimit: { storage: "database" }`. [VOID]
-- Uploads and jobs belong to the key or user that created them; every
-  route checks ownership. (Built 2026-12-10 for the JWT gate's owner, in one
-  module so HTTP and MCP share it; a foreign ID answers exactly like a missing
-  one. Per key when keys land.)
-- Concurrency caps per key through D1. (Built per owner 2026-12-10: queued
+- Auth (decided 2026-12-10, built 2026-12-11 for the HTTP API and the existing MCP
+  route; research and stages in `docs/research/auth-with-bouncer.md`)
+  - One gate, `requireCaller` in `server/auth.ts`, in two modes. Bouncer mode
+    (`BOUNCER_AUTH_URL` and `BOUNCER_APP_URL` set): the published
+    `@kiffcollective/bouncer-kit` turns a session cookie, a `bnc_` API key or an
+    OAuth access token into one Principal; the owner of uploads and jobs is
+    `principal.id`, and `principal.orgId` is stored on every row for M3's billing.
+    Token mode (the M1 gate kept whole, for self-hosting, development and CI;
+    `BOUNCER_AUTH_URL` unset): HS256 JWT with `JWT_SECRET`, owner = `sub`, all
+    permissions. No credential, or neither mode configured: 401 / 503, never access.
+  - Every route names its permission from `bouncer.permissions.json`:
+    `textures:convert` for uploads and jobs (spends sandbox time), `textures:read`
+    for formats, own jobs and results. The MCP route checks per tool instead, so a
+    read-only key can still call its read tools; HTTP routes and MCP tools decide
+    through the same `callerCan`.
+  - Error codes: `unauthorized` 401, `forbidden` 403 (valid caller, missing
+    permission), `auth_unavailable` 503 (auth server unreachable; fail closed).
+  - MCP OAuth (protected resource metadata, `WWW-Authenticate`, `insufficient_scope`)
+    is stage P2, on `/api/mcp`; until then the MCP route takes keys and tokens like
+    every other route. Dynamic client registration needs Bouncer change B2.
+- Uploads and jobs belong to the caller that created them (`principal.id` in Bouncer
+  mode, `sub` in token mode); every route checks ownership. (Built 2026-12-10 for the
+  JWT gate's owner, in one module so HTTP and MCP share it; a foreign ID answers
+  exactly like a missing one. Same owner since the Bouncer gate, 2026-12-11.)
+- Concurrency caps per owner through D1. (Built per owner 2026-12-10: queued
   plus running jobs, one conditional INSERT, `MAX_CONCURRENT_JOBS_PER_OWNER`,
-  default 3, 409 for both interfaces. Per key when keys land.) Usage quotas
-  wait for the pricing milestone, but we record sandbox seconds per job from
+  default 3, 409 for both interfaces. The owner is now `principal.id`; Bouncer
+  user keys and OAuth tokens of one person share the cap, organization keys are
+  one owner each.) Usage quotas wait for the pricing milestone, but we record
+  sandbox seconds per job from
   day one (fractional seconds, first file operation to sandbox destroy,
-  `jobs.sandbox_seconds`).
+  `jobs.sandbox_seconds`), and the caller's organization on every row
+  (`org_id`, nullable), which Bouncer's billing subject needs (M3).
 - Outputs served as attachments with `nosniff`. [VOID]
 
 ## 10. Milestones
@@ -758,11 +771,14 @@ Open decisions
   take `inputs: uploadId[]`, but M1 accepts exactly one. Six separate
   faces and multi-file arrays are enabled later.
 - Frame cap for animated inputs: 256 frames (decided 2026-11-06, 3.3).
-- Auth before M2: decided 2026-11-06. M1 routes require an HS256 JWT
-  (`hono/jwt`, signed with a `JWT_SECRET` Worker secret, minted by a local
-  script) with `sub` and `exp`. `sub` is stored as the owner of uploads
-  and jobs. M2's ownership checks and per-owner cap are built on it
-  (2026-12-10); the move to Better Auth (9) is still open.
+- Auth (decided 2026-12-10, HTTP API built 2026-12-11): one gate in `server/auth.ts`
+  covers two modes. Bouncer mode (KIFF's sign-in service, `BOUNCER_AUTH_URL` +
+  `BOUNCER_APP_URL`): API keys, session cookies and OAuth access tokens become one
+  Principal; owner = `principal.id`; permissions come from
+  `bouncer.permissions.json`, checked per route. Token mode (the M1 HS256 JWT gate,
+  kept for self-hosting and development): owner = `sub`, all permissions. MCP OAuth
+  (P2) and the first production key (P5) are still open; see
+  `docs/research/auth-with-bouncer.md` sections 6 and 9.
 - Retention periods: decided 2026-11-07 (6.1): uploads 2 days, unfinished
   uploads 1 day, results 7 days, configurable in
   `server/services/retention.ts`.
@@ -822,7 +838,8 @@ Licenses (compatible with AGPL-3.0 unless noted)
 | Cloudflare sandbox SDK                      | Apache-2.0                                 |
 | x265 (libheif plugin)                       | GPL; excluded by `--no-install-recommends` |
 | poppler, ImageMagick and other libvips deps | not checked                                |
-| crunch, @better-auth/api-key, s3fs, fuse3   | not checked                                |
+| crunch, s3fs, fuse3                         | not checked                                |
+| @kiffcollective/bouncer-core, -kit          | MIT (published npm 0.1.0, read 2026-12-11) |
 
 Quality and operations
 

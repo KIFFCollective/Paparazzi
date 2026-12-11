@@ -388,3 +388,40 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-10: Fixed a bug the corpus found: the cubemap splitter used `slice()` on a Node
   Buffer, which is a view, so small cubemaps (cube.dds under 32 KiB) kept cube headers
   on their faces and basisu rejected them.
+- 2026-12-11: Auth is Bouncer, stage P1 of `docs/research/auth-with-bouncer.md`, behind
+  one `requireCaller(permission?)` in `server/auth.ts`. Two modes, selected by env alone
+  (no `AUTH_MODE` knob; unsetting `BOUNCER_AUTH_URL` is the switch): Bouncer mode when
+  `BOUNCER_AUTH_URL` and `BOUNCER_APP_URL` are both set, token mode (the M1 gate, kept
+  whole) otherwise. The plan's section 7 recommended an `AUTH_MODE=token` override too;
+  dropped as a second way to say "unset the URL", and the plan's B1/B7 assumptions are
+  superseded: `@kiffcollective/bouncer-core` and `@kiffcollective/bouncer-kit` 0.1.0 are
+  on npm (so 10.5's vendored tarballs are not needed, pinned exactly: pre-1.0.0 minors
+  may break and the kit itself pins core), and permissions arrive as per-product
+  manifests (Bouncer PR #20, D49/D53), not as entries in core's catalog.
+- 2026-12-11: Owner = `principal.id` in Bouncer mode (plan 10.7 A), still `sub` in
+  token mode; `caller` stays a plain string so the ownership worker's interface is
+  unchanged. `principal.orgId` is stored on every upload and job in a nullable
+  `org_id` column (migration 20261211032341) because Bouncer's billing subject is the
+  organization (M3); no data migration, since rows live at most 7 days.
+- 2026-12-11: The gate's error mapping (plan section 3) adds two codes:
+  `forbidden` 403 (valid caller, missing permission) and `auth_unavailable` 503 (auth
+  server unreachable; fail closed, never access). The kit's `rate_limited` also maps to
+  503 `auth_unavailable` with a message naming rate limiting: the credential is valid
+  and the caller should retry, and Paparazzi has no 429 code — flagged rather than
+  silently adding a third; a `rate_limited` code with 429 and `Retry-After` is a small
+  later change if the Operator wants it. `origin_not_allowed` (the kit's CSRF refusal)
+  maps to `forbidden`.
+- 2026-12-11: Every route names its permission — `textures:convert` for uploads and
+  jobs, `textures:read` for formats, own jobs and results — from
+  `bouncer.permissions.json`. The MCP route is the one exception at the route level:
+  it authenticates but checks no permission there, and each tool guards its own through
+  the same `callerCan`, so a read-only key can still call `list_formats`,
+  `get_job_status` and `get_result` over MCP. HTTP and MCP therefore answer a
+  read-only key identically, which is the repo's no-drift rule (SPEC 9).
+- 2026-12-11: Paparazzi keeps its own copy of its permission manifest,
+  `bouncer.permissions.json` at the repo root, per Bouncer D49 ("kept in each product's
+  repo"); the auth server deployment loads reviewed copies, and Bouncer `main` already
+  ships the matching `apps/auth-server/permissions/paparazzi.json` (PR #20, D53).
+  Future permission changes go this repo first, then a reviewed copy PR into Bouncer
+  (TODO). The two permissions and the owner/admin/member grants are exactly the plan's
+  10.4 recommendation A.

@@ -8,10 +8,12 @@ import type { z } from "zod";
 export type ErrorCode =
   | "invalid_request"
   | "unauthorized"
+  | "forbidden"
   | "not_found"
   | "conflict"
   | "unsupported_input"
-  | "not_configured";
+  | "not_configured"
+  | "auth_unavailable";
 
 export type Issue = {
   /** Dotted field path, for example `outputs.0.format`. Empty for the whole request. */
@@ -27,10 +29,15 @@ export type ErrorBody = {
 const STATUS: Record<ErrorCode, number> = {
   invalid_request: 400,
   unauthorized: 401,
+  // A valid caller that may not do this one thing (docs/research/auth-with-bouncer.md
+  // section 3). Unlike unauthorized, re-sending the same credential never helps.
+  forbidden: 403,
   not_found: 404,
   conflict: 409,
   unsupported_input: 422,
   not_configured: 503,
+  // Bouncer could not be reached or answered badly. Fail closed: never access.
+  auth_unavailable: 503,
 };
 
 export class ApiError extends Error {

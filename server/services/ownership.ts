@@ -42,6 +42,7 @@ export type StepResult = {
 type UploadRow = {
   id: string;
   owner: string;
+  org_id: string | null;
   status: Upload["status"];
   file_name: string;
   size: number;
@@ -59,6 +60,7 @@ type UploadRow = {
 type JobRow = {
   id: string;
   owner: string;
+  org_id: string | null;
   status: Job["status"];
   inputs: string;
   source: string;
@@ -114,6 +116,8 @@ export async function ownedJob(db: Sql, id: string, owner: string): Promise<Job>
 export type NewJob = {
   id: string;
   owner: string;
+  /** The caller's organization, when the credential names one. Nullable. */
+  orgId: string | null;
   /** JSON array of upload IDs. */
   inputs: string;
   /** JSON source facts for routing. */
@@ -138,13 +142,14 @@ export async function insertJobUnderCap(
 ): Promise<Job | undefined> {
   const insert = await db
     .prepare(
-      "INSERT INTO jobs (id, owner, status, inputs, source, input_key, outputs, notes) " +
-        "SELECT ?, ?, 'queued', ?, ?, ?, ?, ? " +
+      "INSERT INTO jobs (id, owner, org_id, status, inputs, source, input_key, outputs, notes) " +
+        "SELECT ?, ?, ?, 'queued', ?, ?, ?, ?, ? " +
         "WHERE (SELECT COUNT(*) FROM jobs WHERE owner = ? AND status IN ('queued', 'running')) < ?",
     )
     .bind(
       job.id,
       job.owner,
+      job.orgId,
       job.inputs,
       job.source,
       job.inputKey,
@@ -176,6 +181,7 @@ function toUpload(row: UploadRow): Upload {
   return {
     id: row.id,
     owner: row.owner,
+    orgId: row.org_id,
     status: row.status,
     fileName: row.file_name,
     size: row.size,
@@ -195,6 +201,7 @@ function toJob(row: JobRow): Job {
   return {
     id: row.id,
     owner: row.owner,
+    orgId: row.org_id,
     status: row.status,
     inputs: row.inputs,
     source: row.source,

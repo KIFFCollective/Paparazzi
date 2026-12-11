@@ -47,6 +47,7 @@ export function toUploadView(upload: Upload): UploadView {
 
 export async function createUpload(
   owner: string,
+  orgId: string | null,
   request: CreateUploadRequest,
   bucket: Bucket,
 ): Promise<Upload> {
@@ -59,6 +60,7 @@ export async function createUpload(
     .values({
       id,
       owner,
+      orgId,
       status: "open",
       fileName: request.fileName,
       size: request.size,

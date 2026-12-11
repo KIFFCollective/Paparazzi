@@ -5,8 +5,9 @@ import { errorResponse } from "../../../../../server/http.ts";
 import { uploadPart } from "../../../../../server/services/uploads.ts";
 
 // PUT /api/uploads/:id/parts/:n   raw bytes, with Content-Length
-// Parts may be sent in parallel and retried; a retry replaces the earlier attempt.
-export const PUT = defineHandler(requireCaller, async (c) => {
+// Parts may be sent in parallel and retried; a retry replaces the earlier attempt
+// (textures:convert, like every upload write).
+export const PUT = defineHandler(requireCaller("textures:convert"), async (c) => {
   try {
     const lengthHeader = c.req.header("content-length");
     const contentLength = lengthHeader === undefined ? undefined : Number(lengthHeader);

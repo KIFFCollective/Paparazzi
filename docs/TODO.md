@@ -5,9 +5,19 @@ items need a person (accounts, money, legal, decisions).
 
 ## Now
 
-- **[Operator] Before the API-keys session: approve `@better-auth/api-key`** (TECH_STACK 8.2)
-  and decide how keys are issued (by hand, or self-service sign-up). See
-  `docs/roadmap/v1.md`, M2.
+- **[Operator] Bouncer P5 before the first production key** (research doc section 9):
+  add Paparazzi to `AUTH_OAUTH_RESOURCES` on the auth server (B6, the `appid=origin`
+  form from Bouncer PR #20), deploy Paparazzi with `BOUNCER_AUTH_URL` and
+  `BOUNCER_APP_URL`, then connect a real MCP client and run one conversion with a key.
+  Until then production keeps running token mode.
+- **[Operator] Sync `bouncer.permissions.json` when permissions change** (D49): this
+  repo's file is the source of truth; a change lands as a reviewed PR copying it into
+  Bouncer's `apps/auth-server/permissions/` and a redeploy there. Bouncer `main`
+  already carries the matching `paparazzi.json` (PR #20).
+- **[Agent] Run the P1 smoke against local Bouncer** (research doc section 9, "done
+  when"): `bnc_` keys and a Bouncer-minted token against a locally deployed
+  Paparazzi. The unit tests cover the wiring with a mocked auth server; the live
+  check needs a local Bouncer (port 5180) and WSL (`scripts/wsl-run.sh`).
 - **[Operator] File the drafted issues** in `docs/ISSUES.md`: two for Void (R2 bucket
   provisioning, `S3Mount` support) and two for ctt (TGA detection, decoding compressed
   inputs). When a ctt release fixes them, add TGA and compressed DDS/KTX2 back

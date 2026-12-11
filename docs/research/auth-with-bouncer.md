@@ -360,3 +360,28 @@ Sharing within an organization can be added later on top of `org_id`.
   stages P1, P2 and P4, after Bouncer's P0 and P3.
 - TODO: remove "approve `@better-auth/api-key`"; add the decisions in section 10.
 - DECISIONS: one entry for "Bouncer instead of in-app Better Auth".
+
+## 13. Postscript (2026-12-11): what changed before P1 was built
+
+The plan above was written against Bouncer `main` `6e30ec6`, where nothing was published.
+P1 was implemented on 2026-12-11, and three assumptions had moved:
+
+- **B7 is done, differently from 10.5.** `@kiffcollective/bouncer-core` and
+  `@kiffcollective/bouncer-kit` 0.1.0 are on npm, so 10.5 A (vendored tarballs) was not
+  needed; the published packages are used, pinned exactly (pre-1.0.0, "minor versions
+  may break things"). `jose` is their one runtime dependency and is now Paparazzi's too.
+- **B1 is superseded by per-product manifests** (Bouncer PR #20, D49 to D53): permissions
+  no longer live in `core`'s catalog, so no Bouncer release is needed to add
+  Paparazzi's. Each product keeps a `bouncer.permissions.json` in its own repo; this
+  repo now has one (the `textures:read` / `textures:convert` of decision 10.4 A), and
+  Bouncer `main` already carries the accepted copy as
+  `apps/auth-server/permissions/paparazzi.json`.
+- **The kit's API matches section 2** (`createKit({ authUrl, issuer, audience })`,
+  `authenticate` telling 401/403/503 apart, local JWKS verification for tokens), plus
+  outcomes the section 3 table did not list: `rate_limited` (mapped to 503
+  `auth_unavailable` with a rate-limit message; Paparazzi has no 429 code) and
+  `origin_not_allowed` (the cookie-write CSRF refusal, mapped to 403 `forbidden`).
+
+Implementation notes: the gate is one `requireCaller(permission?)` — Bouncer mode with
+both env values set, token mode otherwise (10.8 A kept whole; the plan's `AUTH_MODE`
+override was dropped as redundant). Stage P2 was not started.

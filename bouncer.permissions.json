@@ -1,0 +1,18 @@
+{
+  "app": "paparazzi",
+  "name": "Paparazzi",
+  "resources": {
+    "textures": {
+      "description": "Texture conversion.",
+      "actions": {
+        "read": "See supported formats, your conversion jobs and their results.",
+        "convert": "Upload textures and start conversion jobs."
+      }
+    }
+  },
+  "roles": {
+    "owner": ["textures:read", "textures:convert"],
+    "admin": ["textures:read", "textures:convert"],
+    "member": ["textures:read", "textures:convert"]
+  }
+}
