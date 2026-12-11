@@ -386,3 +386,110 @@ describe("the running-job limit", () => {
     await submitted("carol", mine);
   });
 });
+
+describe("token-mode callers (no organisation) cannot see org rows by owner value", () => {
+  it("a caller with orgId=null cannot see an organisation's upload even when owner equals their id", async () => {
+    // aliceToken has id="alice" but no organisation (token mode).
+    keys.aliceToken = principal("alice", null);
+
+    // Create rows under alice (org-a member).
+    const { openId, doneId } = await rows("alice");
+
+    // aliceToken's id matches the owner value, but has no orgId.
+    expect((await send("GET", `/api/uploads/${openId}`, "aliceToken")).status).toBe(404);
+    expect((await send("GET", `/api/uploads/${doneId}`, "aliceToken")).status).toBe(404);
+
+    // The upload is still there for org members.
+    expect((await send("GET", `/api/uploads/${openId}`, "amy")).status).toBe(200);
+  });
+
+  it("a caller with orgId=null cannot see an organisation's job even when owner equals their id", async () => {
+    keys.aliceToken = principal("alice", null);
+
+    const { jobId } = await rows("alice");
+
+    // Same id as the owner, but token mode: no access.
+    expect((await send("GET", `/api/jobs/${jobId}`, "aliceToken")).status).toBe(404);
+    expect((await send("GET", `/api/jobs/${jobId}/result`, "aliceToken")).status).toBe(404);
+    expect((await tool("aliceToken", "get_job_status", { jobId })).isError).toBe(true);
+
+    // Still accessible to org members.
+    expect((await send("GET", `/api/jobs/${jobId}`, "amy")).status).toBe(200);
+  });
+});
+
+describe("legacy rows (pre-organisation ownership, org_id null) stay personal", () => {
+  /** Insert a legacy upload with org_id=NULL directly into the database. */
+  async function seedLegacyUpload(db: Sql, id: string, ownerId: string): Promise<void> {
+    await db
+      .prepare(
+        "INSERT INTO uploads (id, owner, org_id, status, file_name, size, part_size, part_count, " +
+          "object_key, r2_upload_id) VALUES (?, ?, NULL, 'complete', 'legacy.png', 100, 67108864, 1, ?, 'r2-legacy')",
+      )
+      .bind(id, ownerId, `uploads/${id}/input`)
+      .run();
+  }
+
+  /** Insert a legacy job with org_id=NULL directly into the database. */
+  async function seedLegacyJob(
+    db: Sql,
+    id: string,
+    ownerId: string,
+    uploadId: string,
+  ): Promise<void> {
+    await db
+      .prepare(
+        "INSERT INTO jobs (id, owner, org_id, status, inputs, source, input_key, outputs, notes) " +
+          "VALUES (?, ?, NULL, 'succeeded', ?, ?, ?, ?, ?)",
+      )
+      .bind(
+        id,
+        ownerId,
+        JSON.stringify([uploadId]),
+        JSON.stringify({ kind: "png", dynamicRange: "sdr", mayBeAnimated: false }),
+        `uploads/${uploadId}/input`,
+        JSON.stringify([{ format: "bc7" }]),
+        "[]",
+      )
+      .run();
+  }
+
+  it("a legacy upload owned by an API key id is reachable by that key only", async () => {
+    const legacyId = "legacy-up-1";
+    const ownerId = "legacyKey";
+
+    // Seed a legacy row: org_id is NULL, owner is the key id.
+    await seedLegacyUpload(state.sql, legacyId, ownerId);
+
+    // The owning key can see it.
+    keys[ownerId] = principal(ownerId, null);
+    expect((await send("GET", `/api/uploads/${legacyId}`, ownerId)).status).toBe(200);
+
+    // Org members cannot see it.
+    expect((await send("GET", `/api/uploads/${legacyId}`, "alice")).status).toBe(404);
+
+    // Other personal callers cannot see it.
+    expect((await send("GET", `/api/uploads/${legacyId}`, "carol")).status).toBe(404);
+  });
+
+  it("a legacy job owned by an API key id is reachable by that key only", async () => {
+    const legacyUploadId = "legacy-up-2";
+    const legacyJobId = "legacy-job-1";
+    const ownerId = "legacyKey2";
+
+    // Seed a legacy upload first (needed because submit validates the upload exists).
+    await seedLegacyUpload(state.sql, legacyUploadId, ownerId);
+    // Then seed a legacy job.
+    await seedLegacyJob(state.sql, legacyJobId, ownerId, legacyUploadId);
+
+    // The owning key can see the job.
+    keys[ownerId] = principal(ownerId, null);
+    expect((await send("GET", `/api/jobs/${legacyJobId}`, ownerId)).status).toBe(200);
+
+    // Org members cannot see it.
+    expect((await send("GET", `/api/jobs/${legacyJobId}`, "alice")).status).toBe(404);
+
+    // Other personal callers cannot see it.
+    expect((await send("GET", `/api/jobs/${legacyJobId}`, "carol")).status).toBe(404);
+  });
+});
