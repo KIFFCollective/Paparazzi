@@ -9,7 +9,8 @@ items need a person (accounts, money, legal, decisions).
   add Paparazzi to `AUTH_OAUTH_RESOURCES` on the auth server (B6, the `appid=origin`
   form from Bouncer PR #20), deploy Paparazzi with `BOUNCER_AUTH_URL` and
   `BOUNCER_APP_URL`, then connect a real MCP client and run one conversion with a key.
-  Until then production keeps running token mode.
+  Until then production keeps running token mode. Numbered steps: section 15 of
+  `docs/research/auth-with-bouncer.md`.
 - **[Operator] Sync `bouncer.permissions.json` when permissions change** (D49): this
   repo's file is the source of truth; a change lands as a reviewed PR copying it into
   Bouncer's `apps/auth-server/permissions/` and a redeploy there. Bouncer `main`
@@ -24,12 +25,6 @@ items need a person (accounts, money, legal, decisions).
   per key today: an organization with several keys gets the cap times keys. Keep
   that, or count queued and running jobs per organization instead (an org-aware
   check beside the owner check).
-- **[Agent] Run the P1 smoke against local Bouncer** (research doc section 9, "done
-  when"): `bnc_` keys and a Bouncer-minted token against a locally deployed
-  Paparazzi. The unit tests cover the wiring with a mocked auth server; the live
-  check needs a local Bouncer (port 5180) and WSL (`scripts/wsl-run.sh`). P2's "done
-  when" rides the same setup: a token minted for Paparazzi's audience calls a tool,
-  one for demo-app is refused (`test/mcp-oauth.test.ts` fakes the JWKS).
 - **[Operator] File the drafted issues** in `docs/ISSUES.md`: two for Void (R2 bucket
   provisioning, `S3Mount` support) and two for ctt (TGA detection, decoding compressed
   inputs). When a ctt release fixes them, add TGA and compressed DDS/KTX2 back

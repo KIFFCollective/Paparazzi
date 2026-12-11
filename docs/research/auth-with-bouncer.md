@@ -418,3 +418,51 @@ left open were decided, and are recorded with the reasoning in `docs/DECISIONS.m
   route too, and `BOUNCER_APP_URL` is normalized (trailing slash stripped) so the
   document's `resource`, the kit's audience and the `resource_metadata` URL are
   always one string.
+
+## 15. Stage P5: steps for the Operator
+
+P4 passed locally on 2026-12-10 against Bouncer `main` `18ad279`. These steps assume
+decision 10.6 A (`paparazzi.kiff.website`). With another domain, use it everywhere
+`paparazzi.kiff.website` appears.
+
+Bouncer first (checkout of `main`, `apps/auth-server`):
+
+1. Set `AUTH_OAUTH_RESOURCES` to its current entries in the `appid=origin` form plus
+   Paparazzi, for example
+   `demo=https://demo.kiff.website,paparazzi=https://paparazzi.kiff.website`.
+2. Set `AUTH_OAUTH_DCR` to `public`.
+3. `pnpm run secrets push`, then `pnpm run deploy`. The deploy must be from `18ad279` or
+   later (Paparazzi's manifest, open registration, `resource` required).
+4. Check that `https://auth.kiff.website/.well-known/oauth-authorization-server` lists a
+   `registration_endpoint`.
+5. Finish Bouncer's M4 production token check (`docs/guides/m4-token-check.md` there).
+
+Then Paparazzi (this repo, `main`, Docker running):
+
+6. `npx void domain add paparazzi.kiff.website`. Check that `void.config.ts` now lists
+   the route (add it under `cloudflare.routes` if not), and commit the config and
+   `void.lock.json`.
+7. `npx void deploy` (retry once if the image push fails). This applies the two pending
+   D1 migrations (`jobs.sandbox_seconds`; `org_id` on `jobs` and `uploads`) and ships the
+   code still in token mode.
+8. Check `https://paparazzi.kiff.website/api/health`.
+9. `npx void secret put BOUNCER_AUTH_URL`, value `https://auth.kiff.website`.
+10. `npx void secret put BOUNCER_APP_URL`, value `https://paparazzi.kiff.website`, with no
+    trailing slash. Between steps 9 and 10 protected routes answer 503, as designed.
+11. `npx void secret delete JWT_SECRET`. Hand-minted tokens stop working.
+12. Check that `https://paparazzi.kiff.website/.well-known/oauth-protected-resource`
+    names both origins.
+
+Then prove it:
+
+13. On `https://auth.kiff.website/keys`, create a key with `textures:read` and
+    `textures:convert`. Your account must belong to an organization.
+14. `node scripts/fetch-fixtures.ts`, set `PAPARAZZI_API_KEY` to the key in your shell,
+    then `node scripts/smoke-mcp.ts https://paparazzi.kiff.website`.
+15. `claude mcp add --transport http paparazzi https://paparazzi.kiff.website/api/mcp`,
+    sign in with `/mcp`, and ask it to convert a texture.
+16. Revoke the key on the keys page and run step 14's smoke again: it must fail with 401.
+
+If step 14 answers 503 `auth_unavailable`, Paparazzi's Worker cannot reach the auth
+server; check that `auth.kiff.website` is a custom domain of the auth Worker, not a
+route.
