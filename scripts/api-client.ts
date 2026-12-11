@@ -1,8 +1,9 @@
 // A small client for the HTTP API, shared by the manual scripts (smoke-convert,
 // bench-production, smoke-mcp). Never used by the Worker.
 //
-// The token comes from PAPARAZZI_TOKEN, or is minted for 10 minutes from JWT_SECRET
-// (run the script with --env-file=.env). Neither is ever printed.
+// The credential is PAPARAZZI_API_KEY (a Bouncer `bnc_` key; see scripts/local-key.ts
+// for a local one). A server in token mode takes PAPARAZZI_TOKEN, or a token minted for
+// 10 minutes from JWT_SECRET (run the script with --env-file=.env). None is printed.
 
 import { sign } from "hono/jwt";
 
@@ -27,11 +28,13 @@ export type JobView = {
   steps?: Array<{ tool: string; ms: number; exitCode: number }>;
 };
 
-/** A bearer token for the API: PAPARAZZI_TOKEN, or one minted from JWT_SECRET. */
-export async function apiToken(subject: string): Promise<string> {
+/** The bearer credential for the API: a key, or in token mode a token. */
+export async function apiCredential(subject: string): Promise<string> {
+  if (process.env.PAPARAZZI_API_KEY) return process.env.PAPARAZZI_API_KEY;
   if (process.env.PAPARAZZI_TOKEN) return process.env.PAPARAZZI_TOKEN;
   const secret = process.env.JWT_SECRET;
-  if (!secret) throw new Error("Set PAPARAZZI_TOKEN, or JWT_SECRET (with --env-file=.env).");
+  if (!secret)
+    throw new Error("Set PAPARAZZI_API_KEY (token mode: PAPARAZZI_TOKEN or JWT_SECRET).");
   const now = Math.floor(Date.now() / 1000);
   return sign({ sub: subject, iat: now, exp: now + 600 }, secret, "HS256");
 }

@@ -484,3 +484,12 @@ One short entry per non-obvious choice. Newest at the bottom.
   never advertises an OAuth flow it cannot complete. The route is public and offline:
   the document is built from the env alone and never calls the auth server
   (`test/mcp-oauth.test.ts` fails the test if it does).
+
+- 2026-12-10: Stage P4, the smoke scripts. `smoke-mcp-oauth.ts` drives Bouncer's pages
+  by their form posts and takes the signed query from each redirect URL, so it needs no
+  page-data parser and no new dependency. It, `local-key.ts` and their shared
+  `local-bouncer.ts` write accounts, clients and keys, so they refuse any host that is
+  not loopback. `smoke-convert.ts` and `smoke-mcp.ts` read `PAPARAZZI_API_KEY` first and
+  still fall back to token mode (plan 10.8 A). All passed against Bouncer `main`
+  `18ad279` with both dev servers in WSL, including the trailing-slash `resource`; no
+  Paparazzi bug showed up.

@@ -11,7 +11,7 @@
 
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { apiToken, createClient } from "./api-client.ts";
+import { apiCredential, createClient } from "./api-client.ts";
 
 /** Pixel counts of the fixtures we time (scripts/fetch-fixtures.ts and Poly Haven). */
 const FIXTURE_PIXELS: Record<string, number> = {
@@ -42,7 +42,7 @@ if (!pixels) throw new Error(`Add ${fixture} to FIXTURE_PIXELS first.`);
 const parallel = Number(flags.get("jobs") ?? 3);
 const outFile = flags.get("out");
 
-const client = createClient(baseUrl, await apiToken("bench-production"));
+const client = createClient(baseUrl, await apiCredential("bench-production"));
 
 const uploadStarted = Date.now();
 const source = await client.upload(fixture, readFileSync(resolve("test/fixtures", fixture)));

@@ -3,70 +3,23 @@
 // get_job_status, get_result, then download the file. Also checks that a bad request
 // comes back as a readable tool error. Manual script, never in CI.
 //
-//   node --env-file=.env scripts/smoke-mcp.ts http://localhost:5173 [fixture] [format]
+//   node scripts/smoke-mcp.ts http://localhost:5173 [fixture] [format]
 //
-// It speaks plain JSON-RPC over fetch (the 2025 stateless form the SDK still serves),
-// so it needs no MCP client package.
+// The key comes from PAPARAZZI_API_KEY (scripts/api-client.ts, which also covers
+// token mode). scripts/smoke-mcp-oauth.ts covers signing in through OAuth.
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { type JobView, type UploadView, apiToken, createClient } from "./api-client.ts";
+import { type JobView, type UploadView, apiCredential, createClient } from "./api-client.ts";
+import { createMcpClient } from "./mcp-client.ts";
 
 const baseUrl = process.argv[2] ?? "http://localhost:5173";
 const fixture = process.argv[3] ?? "brick_512.png";
 const format = process.argv[4] ?? "bc7";
-const PROTOCOL_VERSION = "2025-06-18";
 const POLL_MS = 1000;
 
-const token = await apiToken("smoke-mcp");
-const http = createClient(baseUrl, token);
-let nextId = 1;
-
-/** One JSON-RPC request to /api/mcp. Reads a JSON body or the first SSE `data:` event. */
-async function rpc(method: string, params: unknown): Promise<Record<string, unknown>> {
-  const response = await fetch(`${baseUrl}/api/mcp`, {
-    method: "POST",
-    headers: {
-      authorization: http.authorization,
-      "content-type": "application/json",
-      accept: "application/json, text/event-stream",
-      "mcp-protocol-version": PROTOCOL_VERSION,
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }),
-  });
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${method}: HTTP ${response.status} ${text.slice(0, 300)}`);
-  const json = response.headers.get("content-type")?.includes("text/event-stream")
-    ? text
-        .split("\n")
-        .find((line) => line.startsWith("data:"))
-        ?.slice(5)
-    : text;
-  const message = JSON.parse(json ?? "{}") as {
-    result?: Record<string, unknown>;
-    error?: unknown;
-  };
-  if (message.error) throw new Error(`${method}: ${JSON.stringify(message.error)}`);
-  return message.result ?? {};
-}
-
-type ToolAnswer<T> = { isError: boolean; value: T; text: string };
-
-async function callTool<T>(name: string, args: unknown): Promise<ToolAnswer<T>> {
-  const result = await rpc("tools/call", { name, arguments: args });
-  const content = result.content as Array<{ type: string; text: string }>;
-  const text = content[0]?.text ?? "";
-  const value = (result.structuredContent ?? safeJson(text)) as T;
-  return { isError: result.isError === true, value, text };
-}
-
-function safeJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
+const http = createClient(baseUrl, await apiCredential("smoke-mcp"));
+const { rpc, initialize, callTool } = createMcpClient(baseUrl, http.authorization);
 
 async function step<T>(label: string, run: () => Promise<T>): Promise<T> {
   const started = Date.now();
@@ -75,13 +28,7 @@ async function step<T>(label: string, run: () => Promise<T>): Promise<T> {
   return value;
 }
 
-await step("initialize", () =>
-  rpc("initialize", {
-    protocolVersion: PROTOCOL_VERSION,
-    capabilities: {},
-    clientInfo: { name: "smoke-mcp", version: "0" },
-  }),
-);
+await step("initialize", () => initialize("smoke-mcp"));
 
 const tools = await step("tools/list", () => rpc("tools/list", {}));
 const names = (tools.tools as Array<{ name: string }>).map((tool) => tool.name).sort();

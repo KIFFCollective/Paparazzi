@@ -81,9 +81,14 @@ and the two scopes, and a caller holding neither scope gets 403
 node scripts/fetch-fixtures.ts                            # test images into test/fixtures/
 node scripts/smoke-image.ts                               # tool chains, plain Docker
 node scripts/golden.ts                                    # outputs unchanged? (after tool upgrades)
-node --env-file=.env scripts/smoke-convert.ts <base-url>  # every lane through the API
-node --env-file=.env scripts/smoke-mcp.ts <base-url>      # one job through MCP
+node scripts/smoke-convert.ts <base-url>                  # every lane through the API
+node scripts/smoke-mcp.ts <base-url>                      # one job through MCP
+node scripts/smoke-mcp-oauth.ts                           # sign-in through a local Bouncer
 ```
+
+`smoke-convert.ts` and `smoke-mcp.ts` take an API key in `PAPARAZZI_API_KEY`; in token
+mode, run them with `node --env-file=.env` instead. `smoke-mcp-oauth.ts` needs a local
+Bouncer and the settings listed at its top; `scripts/local-key.ts` makes a key there.
 
 `scripts/bench-production.ts` times conversions on a deployment for the cost table.
 

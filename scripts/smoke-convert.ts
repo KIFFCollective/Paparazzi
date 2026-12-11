@@ -2,21 +2,21 @@
 // PUT its parts, complete it, submit a job, poll until it finishes, download the result
 // (once in full, once as a range). Prints one line per case. Manual script, never in CI.
 //
-// Local (mints a 10-minute token from JWT_SECRET in .env; nothing is printed):
-//   node --env-file=.env scripts/smoke-convert.ts http://localhost:5173 [case-name...]
-// Deployed (PAPARAZZI_TOKEN in .env, or a token from scripts/mint-token.ts):
-//   node --env-file=.env scripts/smoke-convert.ts https://<worker> [case-name...]
+// With an API key in PAPARAZZI_API_KEY (local: see scripts/local-key.ts):
+//   node scripts/smoke-convert.ts http://localhost:5173 [case-name...]
+// Token mode (a self-hosted server without Bouncer; JWT_SECRET in .env):
+//   node --env-file=.env scripts/smoke-convert.ts <base-url> [case-name...]
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { type JobView, apiToken, createClient } from "./api-client.ts";
+import { type JobView, apiCredential, createClient } from "./api-client.ts";
 import { CASES } from "./cases.ts";
 
 const baseUrl = process.argv[2] ?? "http://localhost:5173";
 const only = new Set(process.argv.slice(3));
 const { authorization, api, upload, waitForJob } = createClient(
   baseUrl,
-  await apiToken("smoke-convert"),
+  await apiCredential("smoke-convert"),
 );
 
 /** Downloads the result in full and as a 100-byte range; checks sizes and headers. */
