@@ -1,9 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import type { Permission, Principal } from "@kiffcollective/bouncer-core";
-import { type AuthMode, callerCan, missingPermission } from "../auth.ts";
+import { type CallerSource, callerCan, missingPermission } from "../auth.ts";
 import { TEXTURES_READ, TEXTURES_CONVERT } from "../permissions.ts";
 import { listFormats } from "./catalog.ts";
-import { downloadCommand, uploadCommand } from "./commands.ts";
+import { downloadCommand, localFileName, uploadCommand } from "./commands.ts";
 import { resultExpiredError } from "./download.ts";
 import { ApiError } from "./errors.ts";
 import { type JobView, getOwnedJob, resultFileName, submitJob, toJobView } from "./jobs.ts";
@@ -49,7 +49,7 @@ export type McpContext = {
    * from the principal. Token mode grants every permission; Bouncer mode without a
    * principal refuses.
    */
-  authMode: AuthMode;
+  authMode: CallerSource;
   /** The caller's principal. Null in token mode, which grants every permission. */
   principal: Principal | null;
   /** The API's origin, for absolute part and result URLs, e.g. https://example.com */
@@ -66,7 +66,7 @@ const INSTRUCTIONS =
   "Paparazzi converts images into GPU textures. Files move over plain HTTP, not through " +
   "MCP, using signed URLs that need no token or header: never ask the user for one. " +
   "1) create_upload with the file's name and exact size in bytes, then run the returned " +
-  "command in a shell. 2) complete_upload. 3) submit_job (list_formats shows the choices). " +
+  "command in a POSIX shell (copy the file to the name in the command if it differs). 2) complete_upload. 3) submit_job (list_formats shows the choices). " +
   "4) Call get_job_status every few seconds until status is succeeded or failed. " +
   "5) get_result, then run the returned command. " +
   `Links expire after ${MINUTES} minutes: call refresh_upload_links (uploads) or get_result ` +
@@ -144,10 +144,12 @@ export function buildMcpServer(context: McpContext): McpServer {
       description: linkSecret
         ? "Start uploading a source image: give its file name and exact size in bytes " +
           "(`wc -c < FILE`). The answer has a ready-to-run curl command in `command`; run it " +
-          "where the file is (change the file path in it if needed), then call " +
+          "in the folder holding the file. If the command names a different file, copy yours " +
+          "to that name; do not paste a path or file name into the command. Then call " +
           "complete_upload. No token or header is needed: the URL is signed and expires " +
-          `after ${MINUTES} minutes (refresh_upload_links gives a new one). In PowerShell, ` +
-          "use curl.exe. Without a shell, give the user the command to run."
+          `after ${MINUTES} minutes (refresh_upload_links gives a new one). The commands are ` +
+          "for a POSIX shell; in PowerShell use curl.exe for the one-line command, and Git " +
+          "Bash for a multi-part one. Without a shell, give the user the command to run."
         : "Start uploading a source image. The answer gives the part size, the number of parts and " +
           "partUrlTemplate. PUT each part's bytes to partUrlTemplate with {n} replaced by the part " +
           "number (1-based), using the same Authorization header, then call complete_upload.",
@@ -294,13 +296,21 @@ export function buildMcpServer(context: McpContext): McpServer {
     if (parts.length === 0) {
       return { ...answered, nextStep: "Every part is stored. Call complete_upload." };
     }
+    const localName = localFileName(view.fileName, view.id);
+    const fileStep =
+      localName === view.fileName
+        ? `The command reads "${localName}" from the current folder; if your file is ` +
+          "elsewhere, run it in that folder."
+        : `The file name has characters that are not safe in a shell, so the command reads ` +
+          `"${localName}": copy your file to that name with a file tool, without putting the ` +
+          "original name in a shell command.";
     return {
       ...answered,
       command: uploadCommand({ ...view, urlTemplate, parts }),
       nextStep:
         `Run command in a shell, then call complete_upload with uploadId "${view.id}". ` +
-        "The file path in the command is the name you gave; change it if the file is " +
-        "elsewhere. If the link expires first, call refresh_upload_links.",
+        `${fileStep} ` +
+        "If the link expires first, call refresh_upload_links.",
     };
   }
 

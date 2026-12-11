@@ -508,8 +508,13 @@ One short entry per non-obvious choice. Newest at the bottom.
   credential, and a table of live links would be state to keep for a 15-minute window.
   So a revoked key's links last up to 15 minutes; changing `LINK_SIGNING_SECRET` ends
   them all. The secret is separate from `JWT_SECRET`, which Bouncer mode removes.
-- 2026-12-10: `observability: { enabled: true, redact_query_string: true }` in
-  `void.config.ts`, because invocation logs record request URLs. The config needs an
-  `enabled` flag beside the redaction one, so this also turns Workers Logs on at the
-  next deploy if it was off. The signature is hex so that tail logs, which redact long
-  hex runs, hide it too.
+- 2026-12-10: Owner decision: Workers Logs stay off unless someone opts in.
+  `void.config.ts` has no `observability` block, not even `enabled: false`, which would
+  override a dashboard opt-in on every deploy. Anyone opting in must set
+  `observability: { enabled: true, redact_query_string: true }` together, because
+  invocation logs record request URLs and those carry link signatures. The hex
+  signature is only an extra: Cloudflare documents URL redaction of long hex runs for
+  Tail Workers, not for `wrangler tail` or stored logs.
+- 2026-12-10: Upload commands only name a file made of harmless ASCII characters,
+  otherwise a stand-in the client copies its file to. Quoting each shell separately
+  would need the server to know the shell, and a wrong guess runs the file name.

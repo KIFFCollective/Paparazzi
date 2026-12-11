@@ -84,10 +84,12 @@ Self-hosting notes:
   `.env`.
 - Anyone holding a link can use it until it expires. Replacing the secret ends every
   link at once.
-- The signature is in the query string. `void.config.ts` turns on
-  `observability.redact_query_string` so Cloudflare does not log it (this also turns
-  Workers Logs on). If a proxy or log service of yours sits in front, drop query
-  strings there too.
+- The signature is in the query string. Workers Logs are off: `void.config.ts` has no
+  `observability` block. If you opt in, in the config or the dashboard, set both
+  together: `observability: { enabled: true, redact_query_string: true }`. Logging
+  without the redaction stores working links. A live tail (`void project logs`) may
+  show full URLs. If a proxy or log service of yours sits in front, drop query strings
+  there too.
 
 In Bouncer mode the MCP endpoint speaks OAuth discovery: `/api/mcp`'s 401s carry a
 `WWW-Authenticate` challenge pointing at

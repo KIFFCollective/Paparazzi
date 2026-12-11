@@ -42,7 +42,9 @@ export async function signLink(
   const expires = Math.floor(now / 1000) + LINK_TTL_SECONDS;
   const key = await hmacKey(secret, "sign");
   const mac = await crypto.subtle.sign("HMAC", key, message(operation, rowId, owner, expires));
-  // Hex on purpose: Cloudflare's tail logs redact long hex runs in URLs.
+  // Hex on purpose: Cloudflare documents that Tail Workers see long hex runs in URLs as
+  // REDACTED. It does not say the same for `wrangler tail` or stored logs, so do not
+  // rely on it there (docs/SPEC.md 7.2).
   const signature = Array.from(new Uint8Array(mac), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");

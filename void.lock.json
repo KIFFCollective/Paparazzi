@@ -9,10 +9,6 @@
         "custom_domain": true
       }
     ],
-    "observability": {
-      "enabled": true,
-      "redact_query_string": true
-    },
     "r2_buckets": [
       {
         "binding": "UPLOADS",
@@ -53,11 +49,7 @@
         "migrations_dir": "./db/migrations"
       }
     ],
-    "name": "paparazzi",
-    "observability": {
-      "enabled": true,
-      "redact_query_string": true
-    }
+    "name": "paparazzi"
   },
-  "text": "// void:published-traffic:v1:eyJ3b3JrZXJzX2RldiI6dHJ1ZSwicHJldmlld191cmxzIjp0cnVlLCJyb3V0ZXMiOlt7InBhdHRlcm4iOiJwYXBhcmF6emkua2lmZi53ZWJzaXRlIiwiY3VzdG9tX2RvbWFpbiI6dHJ1ZX1dfQ\n{\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"routes\": [\n    {\n      \"pattern\": \"paparazzi.kiff.website\",\n      \"custom_domain\": true\n    }\n  ],\n  \"r2_buckets\": [\n    {\n      \"binding\": \"UPLOADS\",\n      \"bucket_name\": \"paparazzi-uploads\"\n    },\n    {\n      \"binding\": \"OUTPUTS\",\n      \"bucket_name\": \"paparazzi-outputs\"\n    }\n  ],\n  \"account_id\": \"2410c4a296b515d5b4d9084926ecc4f2\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"paparazzi-db\",\n      \"database_id\": \"ed0be11f-a42f-4b2a-b020-0c03d02fce07\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ],\n  \"name\": \"paparazzi\",\n  \"observability\": {\n    \"enabled\": true,\n    \"redact_query_string\": true\n  }\n}\n"
+  "text": "// void:published-traffic:v1:eyJ3b3JrZXJzX2RldiI6dHJ1ZSwicHJldmlld191cmxzIjp0cnVlLCJyb3V0ZXMiOlt7InBhdHRlcm4iOiJwYXBhcmF6emkua2lmZi53ZWJzaXRlIiwiY3VzdG9tX2RvbWFpbiI6dHJ1ZX1dfQ\n{\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"routes\": [\n    {\n      \"pattern\": \"paparazzi.kiff.website\",\n      \"custom_domain\": true\n    }\n  ],\n  \"r2_buckets\": [\n    {\n      \"binding\": \"UPLOADS\",\n      \"bucket_name\": \"paparazzi-uploads\"\n    },\n    {\n      \"binding\": \"OUTPUTS\",\n      \"bucket_name\": \"paparazzi-outputs\"\n    }\n  ],\n  \"account_id\": \"2410c4a296b515d5b4d9084926ecc4f2\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"paparazzi-db\",\n      \"database_id\": \"ed0be11f-a42f-4b2a-b020-0c03d02fce07\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ],\n  \"name\": \"paparazzi\"\n}\n"
 }

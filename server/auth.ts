@@ -48,7 +48,7 @@ declare module "void" {
     /** The owner of uploads and jobs: `principal.id`, or `sub` in token mode. */
     caller: string;
     /** Which mode authenticated the caller; read by `callerCan`. */
-    authMode: AuthMode;
+    authMode: CallerSource;
     /** The caller's principal. Null in token mode, which has no principal. */
     principal: Principal | null;
     /** The organization behind the credential, when Bouncer names one. */
@@ -58,6 +58,9 @@ declare module "void" {
 
 /** The one gate's two configurations. Which one runs is decided by the env, not the caller. */
 export type AuthMode = "bouncer" | "token";
+
+/** How a request got in: one of the two modes, or a signed link, which holds no permissions. */
+export type CallerSource = AuthMode | "link";
 
 /** What a caller is allowed to do, set by `requireCaller` and read by every handler. */
 type Caller = {
@@ -128,9 +131,8 @@ export function requireCallerOrLink(permission: Permission, operation: LinkOpera
       );
     }
     c.set("caller", owner);
-    // No principal in Bouncer mode means callerCan refuses everything: a link holds no
-    // permissions of its own.
-    c.set("authMode", "bouncer");
+    // A link is neither mode: with no principal, callerCan refuses it everything.
+    c.set("authMode", "link");
     c.set("principal", null);
     c.set("orgId", null);
     await next();
@@ -147,7 +149,7 @@ export function requireCallerOrLink(permission: Permission, operation: LinkOpera
  * function, so the two interfaces cannot drift.
  */
 export function callerCan(
-  mode: AuthMode,
+  mode: CallerSource,
   principal: Principal | null,
   permission: Permission,
 ): boolean {

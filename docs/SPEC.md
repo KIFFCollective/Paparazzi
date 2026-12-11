@@ -668,9 +668,15 @@ the MCP tools return signed URLs instead (`server/services/links.ts`):
   `nextStep`, and the server sends the whole flow as MCP `instructions`. A
   client without a shell cannot upload; it can give the user the command, or
   a download link to open in a browser.
-- Signatures are never logged by the app, and `void.config.ts` sets
-  `observability.redact_query_string` so Cloudflare's logs and traces drop
-  query strings.
+- Signatures are never logged by the app. Workers Logs are off unless someone
+  opts in, and opting in must set `observability` to
+  `{ enabled: true, redact_query_string: true }` together, in the config or
+  the dashboard. A live tail may show full URLs.
+- Commands are for a POSIX shell. A user's file name appears in one only when
+  it is plain ASCII letters, digits, `.`, `_`, `-` and spaces; otherwise the
+  command reads a stand-in name the client copies the file to. URLs are single
+  quoted.
+- Downloads are sent with `Cache-Control: private, no-store`.
 - Without the secret nothing changes: plain URLs that need the header.
 
 ## 8. Job lifecycle

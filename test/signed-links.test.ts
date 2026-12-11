@@ -9,7 +9,7 @@ import {
   usableLinkSecret,
   verifyLink,
 } from "../server/services/links.ts";
-import { shellQuote } from "../server/services/commands.ts";
+import { localFileName, shellQuote, uploadCommand } from "../server/services/commands.ts";
 import type { Sql } from "../server/services/ownership.ts";
 import { memorySql } from "./memory-sql.ts";
 
@@ -212,7 +212,7 @@ async function createUpload() {
 
 /** The URL inside a returned curl command. */
 function urlIn(command: string): string {
-  return /"(http[^"]+)"/.exec(command)![1];
+  return /'(http[^']+)'/.exec(command)![1];
 }
 
 describe("one conversion through MCP using only the returned URLs", () => {
@@ -251,14 +251,16 @@ describe("one conversion through MCP using only the returned URLs", () => {
     expect(status.nextStep).toContain("get_result");
 
     const done = (await tool("get_result", { jobId: submitted.id })).value;
-    expect(done.command).toBe(`curl -g -fsS -o '${done.fileName}' "${done.downloadUrl}"`);
+    expect(done.command).toBe(`curl -g -fsS -o '${done.fileName}' '${done.downloadUrl}'`);
     const download = await send(done.downloadUrl);
     expect(download.status).toBe(200);
     expect(await download.text()).toBe("DDS texture bytes");
     expect(download.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(download.headers.get("cache-control")).toBe("private, no-store");
 
     const range = await send(done.downloadUrl, { headers: { range: "bytes=0-2" } });
     expect(await range.text()).toBe("DDS");
+    expect(range.headers.get("cache-control")).toBe("private, no-store");
 
     // The signature reaches nothing but its own operation on its own row.
     const query = new URL(done.downloadUrl).search;
@@ -325,8 +327,8 @@ describe("one conversion through MCP using only the returned URLs", () => {
 });
 
 describe("without a usable LINK_SIGNING_SECRET", () => {
-  for (const secret of [undefined, "too-short"]) {
-    it(`behaves as before (secret: ${secret ?? "unset"})`, async () => {
+  for (const secret of [undefined, "", "too-short"]) {
+    it(`behaves as before (secret: ${JSON.stringify(secret) ?? "unset"})`, async () => {
       const signed = (await createUpload()).partUrlTemplate.replace("{n}", "1") as string;
       envValues.current.LINK_SIGNING_SECRET = secret;
 
@@ -359,5 +361,63 @@ describe("the signature", () => {
 
   it("is quoted safely next to any file name", () => {
     expect(shellQuote("it's $(here).png")).toBe(`'it'\\''s $(here).png'`);
+  });
+});
+
+describe("file names in upload commands", () => {
+  const id = "0192f0c0-0000-7000-8000-0000abcdef12";
+  const command = (fileName: string, partCount: number) =>
+    uploadCommand({
+      id,
+      fileName,
+      partSize: 5,
+      partCount,
+      urlTemplate: "https://example.com/parts/{n}?expires=1&signature=ab",
+      parts: [1],
+    });
+  const hostile = [
+    "a'b $(calc).png",
+    "a\u2019; calc; \u2018.png",
+    'a"b.png',
+    "$(rm -rf ~).png",
+    "`calc`.png",
+    "a;calc&.png",
+    "a\ncalc.png",
+    "-K.png",
+    "@secrets",
+    "../../x.png",
+    "-",
+    ".",
+    "x.png'$(calc)",
+  ];
+
+  for (const name of hostile) {
+    it(`leaves ${JSON.stringify(name)} out of the command`, () => {
+      const local = localFileName(name, id);
+      expect(local).toMatch(/^paparazzi-input-abcdef12(\.png)?$/);
+      for (const partCount of [1, 3]) {
+        expect(command(name, partCount)).toBe(command(local, partCount));
+      }
+    });
+  }
+
+  it("keeps a harmless name and single quotes the URL", () => {
+    expect(command("brick wall_01.png", 1)).toBe(
+      "curl -g -sS --fail-with-body -T 'brick wall_01.png' " +
+        "'https://example.com/parts/1?expires=1&signature=ab'",
+    );
+    expect(command("brick.png", 3)).toContain(
+      `'https://example.com/parts/'"$n"'?expires=1&signature=ab'`,
+    );
+  });
+
+  it("tells the client to copy a file whose name was replaced", async () => {
+    const { value } = await tool("create_upload", {
+      fileName: "a'b $(calc).png",
+      size: PNG.length,
+    });
+    expect(value.command).not.toContain("calc");
+    expect(value.nextStep).toContain("copy your file to that name");
+    expect((await put(urlIn(value.command), PNG)).status).toBe(200);
   });
 });
