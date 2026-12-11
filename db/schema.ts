@@ -1,5 +1,5 @@
 import { sql } from "void/db";
-import { integer, primaryKey, real, sqliteTable, text } from "void/schema-d1";
+import { index, integer, primaryKey, real, sqliteTable, text } from "void/schema-d1";
 
 // Status changes always go through a conditional UPDATE that names the status it
 // expects (see server/services/uploads.ts and jobs.ts), never a plain overwrite.
@@ -91,7 +91,13 @@ export const jobs = sqliteTable("jobs", {
   sandboxSeconds: real("sandbox_seconds"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-});
+},
+(table) => [
+  /** Index for org-scoped running-job count. */
+  index("idx_jobs_org_status").on(table.orgId, table.status),
+  /** Index for personal running-job count (org_id IS NULL AND owner = ?). */
+  index("idx_jobs_owner_status").on(table.owner, table.status),
+]);
 
 export type Upload = typeof uploads.$inferSelect;
 export type Job = typeof jobs.$inferSelect;
