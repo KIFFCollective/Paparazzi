@@ -36,21 +36,21 @@ Read at Paparazzi `origin/main` `3e8f7bd` and Bouncer `origin/main` `6e30ec6`. T
 
 ## 2. What Bouncer provides today
 
-| Area | State on `main` | Source |
-| ---- | --------------- | ------ |
-| User sign-in | Email and password, plus Google, GitHub and Bluesky (atproto) sign-in and linking. Live on auth.kiff.website. IndieAuth and Mastodon planned (M6 S4, S5) | [BNC] roadmap M1, M6 |
-| Sign-up | Invite only. An invitation link, or the one-time setup token for the first admin. No email sending yet | [BNC] SPEC 8, TODO |
-| Organizations and roles | Better Auth organizations. Roles `owner`, `admin`, `member` map to permissions through one role map in `core` | [BNC] `core/src/roles.ts` |
-| Sessions | One cookie on `.kiff.website`, validated live by the auth server (`/api/principal`); cookie cache off so sign-out is immediate | [BNC] SPEC 9, 10 |
-| API keys | User keys and organization keys, created, listed and revoked on the keys page. Prefix `bnc_`, hashed at rest, shown once, optional expiry (max 365 days), 1000 requests a minute per key, audit entries on create and revoke. A user key's permissions are intersected with the owner's current role at every check | [BNC] M3, `api-key-config.ts`, `key-rules.ts` |
-| OAuth provider | `@better-auth/oauth-provider` 1.7.29. Authorization code with PKCE, consent page, `client_credentials` for machine clients with admin-assigned scopes. Access tokens are RFC 9068 JWTs (`typ: at+jwt`) valid 15 minutes, only issued when the request names a `resource` listed in `AUTH_OAUTH_RESOURCES`. Discovery at `/.well-known/oauth-authorization-server` | [BNC] M4, `oauth-config.ts` |
-| Client registration | Admin only, on the clients page. Dynamic client registration is off (`allowDynamicClientRegistration: false`) | [BNC] `oauth-config.ts`, DECISIONS 2026-11-13 |
-| Permissions | `resource:action` strings. Every catalog entry is also an OAuth scope. User tokens carry `entitlements` (role permissions) and the kit intersects them with the token's scopes | [BNC] SPEC 10 |
-| Kit (`@kiffcollective/bouncer-kit`) | `createKit({ authUrl, issuer, audience })`, `verify`, `authenticate` (tells 401, 403 and 503 apart), `can`, `requirePermission` Hono middleware, CSRF Origin check for cookie writes. Bearer `bnc_…` and cookies are checked by calling the auth server; JWTs are checked locally against the JWKS. No per-isolate cache yet | [BNC] `packages/kit` |
-| Core (`@kiffcollective/bouncer-core`) | `Principal` type, catalog, role map, claim names. No dependencies | [BNC] `packages/core` |
-| Packages on npm | None. Both are version `0.0.0` with `workspace:*` links. Publishing is M5 and is deferred | [BNC] README, roadmap M5 |
-| Billing server | Built (U1, manual adapter), not deployed. Credits with reserve, commit and release fit Paparazzi's sandbox seconds | [BNC] SPEC 18 |
-| Metrics | Planning only. Off unless `KIFF_METRICS` is set; self-hosted copies send nothing (D40, D45) | [BNC] SPEC 19 |
+| Area                                  | State on `main`                                                                                                                                                                                                                                                                                                                                                   | Source                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| User sign-in                          | Email and password, plus Google, GitHub and Bluesky (atproto) sign-in and linking. Live on auth.kiff.website. IndieAuth and Mastodon planned (M6 S4, S5)                                                                                                                                                                                                          | [BNC] roadmap M1, M6                          |
+| Sign-up                               | Invite only. An invitation link, or the one-time setup token for the first admin. No email sending yet                                                                                                                                                                                                                                                            | [BNC] SPEC 8, TODO                            |
+| Organizations and roles               | Better Auth organizations. Roles `owner`, `admin`, `member` map to permissions through one role map in `core`                                                                                                                                                                                                                                                     | [BNC] `core/src/roles.ts`                     |
+| Sessions                              | One cookie on `.kiff.website`, validated live by the auth server (`/api/principal`); cookie cache off so sign-out is immediate                                                                                                                                                                                                                                    | [BNC] SPEC 9, 10                              |
+| API keys                              | User keys and organization keys, created, listed and revoked on the keys page. Prefix `bnc_`, hashed at rest, shown once, optional expiry (max 365 days), 1000 requests a minute per key, audit entries on create and revoke. A user key's permissions are intersected with the owner's current role at every check                                               | [BNC] M3, `api-key-config.ts`, `key-rules.ts` |
+| OAuth provider                        | `@better-auth/oauth-provider` 1.7.29. Authorization code with PKCE, consent page, `client_credentials` for machine clients with admin-assigned scopes. Access tokens are RFC 9068 JWTs (`typ: at+jwt`) valid 15 minutes, only issued when the request names a `resource` listed in `AUTH_OAUTH_RESOURCES`. Discovery at `/.well-known/oauth-authorization-server` | [BNC] M4, `oauth-config.ts`                   |
+| Client registration                   | Admin only, on the clients page. Dynamic client registration is off (`allowDynamicClientRegistration: false`)                                                                                                                                                                                                                                                     | [BNC] `oauth-config.ts`, DECISIONS 2026-11-13 |
+| Permissions                           | `resource:action` strings. Every catalog entry is also an OAuth scope. User tokens carry `entitlements` (role permissions) and the kit intersects them with the token's scopes                                                                                                                                                                                    | [BNC] SPEC 10                                 |
+| Kit (`@kiffcollective/bouncer-kit`)   | `createKit({ authUrl, issuer, audience })`, `verify`, `authenticate` (tells 401, 403 and 503 apart), `can`, `requirePermission` Hono middleware, CSRF Origin check for cookie writes. Bearer `bnc_…` and cookies are checked by calling the auth server; JWTs are checked locally against the JWKS. No per-isolate cache yet                                      | [BNC] `packages/kit`                          |
+| Core (`@kiffcollective/bouncer-core`) | `Principal` type, catalog, role map, claim names. No dependencies                                                                                                                                                                                                                                                                                                 | [BNC] `packages/core`                         |
+| Packages on npm                       | None. Both are version `0.0.0` with `workspace:*` links. Publishing is M5 and is deferred                                                                                                                                                                                                                                                                         | [BNC] README, roadmap M5                      |
+| Billing server                        | Built (U1, manual adapter), not deployed. Credits with reserve, commit and release fit Paparazzi's sandbox seconds                                                                                                                                                                                                                                                | [BNC] SPEC 18                                 |
+| Metrics                               | Planning only. Off unless `KIFF_METRICS` is set; self-hosted copies send nothing (D40, D45)                                                                                                                                                                                                                                                                       | [BNC] SPEC 19                                 |
 
 Open Bouncer items that matter here [BNC] TODO:
 
@@ -63,13 +63,13 @@ Open Bouncer items that matter here [BNC] TODO:
 
 ### What the `Principal` looks like
 
-| Credential | `id` | `kind` | `ownerUserId` | `orgId` | Permissions |
-| ---------- | ---- | ------ | ------------- | ------- | ----------- |
-| Session cookie | user id | `user` | null | active or only organization | from roles |
-| User API key | owning user id | `apiKey` | user id | organization chosen at creation | key permissions ∩ owner's roles |
-| Organization API key | key id | `apiKey` | null | the organization | key permissions |
-| OAuth user token | user id (`sub`) | `user` | null | `org_id` claim | scopes ∩ `entitlements` |
-| Machine token | client id | `client` | null | null | admin-assigned scopes |
+| Credential           | `id`            | `kind`   | `ownerUserId` | `orgId`                         | Permissions                     |
+| -------------------- | --------------- | -------- | ------------- | ------------------------------- | ------------------------------- |
+| Session cookie       | user id         | `user`   | null          | active or only organization     | from roles                      |
+| User API key         | owning user id  | `apiKey` | user id       | organization chosen at creation | key permissions ∩ owner's roles |
+| Organization API key | key id          | `apiKey` | null          | the organization                | key permissions                 |
+| OAuth user token     | user id (`sub`) | `user`   | null          | `org_id` claim                  | scopes ∩ `entitlements`         |
+| Machine token        | client id       | `client` | null          | null                            | admin-assigned scopes           |
 
 ## 3. How HTTP callers authenticate
 
@@ -83,12 +83,12 @@ Open Bouncer items that matter here [BNC] TODO:
 
 Errors map onto Paparazzi's existing error shape:
 
-| Kit result | Paparazzi response |
-| ---------- | ------------------ |
-| No credential | 401 `unauthorized` |
-| Bad, revoked or expired key or token; wrong audience | 401 `unauthorized` |
-| Valid principal without the permission | 403 `forbidden` (new code) |
-| Auth server unreachable | 503 `auth_unavailable` (new code); fail closed |
+| Kit result                                           | Paparazzi response                             |
+| ---------------------------------------------------- | ---------------------------------------------- |
+| No credential                                        | 401 `unauthorized`                             |
+| Bad, revoked or expired key or token; wrong audience | 401 `unauthorized`                             |
+| Valid principal without the permission               | 403 `forbidden` (new code)                     |
+| Auth server unreachable                              | 503 `auth_unavailable` (new code); fail closed |
 
 OAuth access tokens issued for Paparazzi are also accepted on the HTTP API (same
 audience, section 4). Session cookies only reach Paparazzi if it runs on a `kiff.website`
@@ -152,11 +152,11 @@ context as `caller` and stored as `owner` on uploads and jobs.
 With Bouncer, `owner = principal.id`. Bouncer's contract says `id` is the only field apps
 key data on [BNC] SPEC 10. In practice:
 
-| Caller | Owner |
-| ------ | ----- |
+| Caller                                                 | Owner                                                                                                                               |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Person through a session, a user key or an OAuth token | Their user id. All their keys and MCP clients share one owner, so they see each other's jobs, and the concurrency cap is per person |
-| Organization key | The key id. Revoking or replacing the key leaves its jobs unreachable until they expire (7 days at most) |
-| Machine token | The client id. Paparazzi refuses machine tokens until a use exists (no catalog role grants Paparazzi permissions to clients) |
+| Organization key                                       | The key id. Revoking or replacing the key leaves its jobs unreachable until they expire (7 days at most)                            |
+| Machine token                                          | The client id. Paparazzi refuses machine tokens until a use exists (no catalog role grants Paparazzi permissions to clients)        |
 
 Also store `principal.orgId` on uploads and jobs (nullable). Bouncer's billing subject is
 the organization (D32) [BNC], so pricing (M3) needs it, and it costs one column now.
@@ -171,16 +171,16 @@ owner string; a new context variable carries the full principal (permissions, `o
 
 ## 6. Changes needed in Bouncer
 
-| # | Change | Why | Size |
-| - | ------ | --- | ---- |
-| B1 | Add Paparazzi permissions to `core`'s catalog and role map (decision 10.4) | The catalog is shared by every app (D3); keys and scopes can only name catalog entries | Small; core release |
-| B2 | Let MCP clients register: open DCR for public native clients (`allowDynamicClientRegistration` and `allowUnauthenticatedClientRegistration`, `token_endpoint_auth_method: none`, PKCE required, application type inferred so loopback redirects work), consent always shown for them, and a sweep that deletes unused registrations (decision 10.2) | Without it only admin-created clients work, and hosted MCP clients cannot be pre-registered | Medium |
-| B3 | Organization choice during OAuth sign-in, or a rule that picks one | A person in two organizations with none active gets a token with no permissions | Medium; already an open Bouncer TODO |
-| B4 | Offer Google, GitHub and Bluesky on the login page during OAuth authorization | People who never set a password cannot finish an MCP sign-in | Small to medium; open Bouncer TODO |
-| B5 | Confirm `offline_access` gives public clients a refresh token, and decide its lifetime | Access tokens live 15 minutes; MCP sessions are longer | VERIFY plus config |
-| B6 | Add Paparazzi to `AUTH_OAUTH_RESOURCES` in production | Tokens are only issued for listed resources | Operator config |
-| B7 | Installable kit and core for an npm project before publishing (decision 10.5) | Nothing is on npm; Paparazzi uses npm, not pnpm | Small |
-| B8 | Finish M4's production token check | Proves the deployed OAuth path end to end | Operator, one session |
+| #   | Change                                                                                                                                                                                                                                                                                                                                              | Why                                                                                         | Size                                 |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------ |
+| B1  | Add Paparazzi permissions to `core`'s catalog and role map (decision 10.4)                                                                                                                                                                                                                                                                          | The catalog is shared by every app (D3); keys and scopes can only name catalog entries      | Small; core release                  |
+| B2  | Let MCP clients register: open DCR for public native clients (`allowDynamicClientRegistration` and `allowUnauthenticatedClientRegistration`, `token_endpoint_auth_method: none`, PKCE required, application type inferred so loopback redirects work), consent always shown for them, and a sweep that deletes unused registrations (decision 10.2) | Without it only admin-created clients work, and hosted MCP clients cannot be pre-registered | Medium                               |
+| B3  | Organization choice during OAuth sign-in, or a rule that picks one                                                                                                                                                                                                                                                                                  | A person in two organizations with none active gets a token with no permissions             | Medium; already an open Bouncer TODO |
+| B4  | Offer Google, GitHub and Bluesky on the login page during OAuth authorization                                                                                                                                                                                                                                                                       | People who never set a password cannot finish an MCP sign-in                                | Small to medium; open Bouncer TODO   |
+| B5  | Confirm `offline_access` gives public clients a refresh token, and decide its lifetime                                                                                                                                                                                                                                                              | Access tokens live 15 minutes; MCP sessions are longer                                      | VERIFY plus config                   |
+| B6  | Add Paparazzi to `AUTH_OAUTH_RESOURCES` in production                                                                                                                                                                                                                                                                                               | Tokens are only issued for listed resources                                                 | Operator config                      |
+| B7  | Installable kit and core for an npm project before publishing (decision 10.5)                                                                                                                                                                                                                                                                       | Nothing is on npm; Paparazzi uses npm, not pnpm                                             | Small                                |
+| B8  | Finish M4's production token check                                                                                                                                                                                                                                                                                                                  | Proves the deployed OAuth path end to end                                                   | Operator, one session                |
 
 Later, not needed to start: Worker service binding for kit calls; an optional per-isolate
 cache for key checks; `@better-auth/cimd` once a Workers-safe fetcher exists (Better Auth
@@ -226,14 +226,14 @@ A, with B documented, keeps the code simple. If neither `BOUNCER_AUTH_URL` nor
 Paparazzi stages follow one milestone per session (AGENTS.md). B-numbers are Bouncer
 changes from section 6.
 
-| Stage | Where | Work | Tests | Done when |
-| ----- | ----- | ---- | ----- | --------- |
-| P0 | Bouncer | B1, B7 (and B8 by the Operator) | Bouncer's own: catalog and role map unit tests, `pnpm pack` output installs in an npm project | Paparazzi can install kit and core and name Paparazzi permissions |
-| P1 | Paparazzi | Auth adapter in `server/auth.ts`: token mode and Bouncer mode behind one `requireCaller`; `caller` = owner; principal on the context; `orgId` column; `forbidden` and `auth_unavailable` error codes; permission checks per route | Unit tests with a mocked fetch: key accepted, revoked key 401, auth down 503, missing permission 403, token mode unchanged. JWT tests sign with a local `jose` key and serve a fake JWKS, as Bouncer's kit tests do | HTTP API works with a `bnc_` key from local Bouncer and with a token-mode JWT |
-| P2 | Paparazzi | MCP: protected resource metadata route(s), `WWW-Authenticate` on 401, `insufficient_scope` on 403, kit on `/api/mcp` | Unit tests for the metadata document and headers; wrong-audience token refused | A token minted by local Bouncer for Paparazzi's audience calls a tool; one for demo-app is refused |
-| P3 | Bouncer | B2, B3, B4, B5 | Bouncer's own unit tests and a smoke script that registers a public client, authorizes with PKCE and a loopback redirect, and refreshes | An unknown MCP client can sign in end to end against local Bouncer |
-| P4 | Paparazzi | `scripts/smoke-mcp-oauth.ts` walking the whole flow against local Bouncer (port 5180) and local Paparazzi; update `smoke-convert.ts` and `smoke-mcp.ts` for keys | The smoke scripts | Both smoke scripts pass locally |
-| P5 | Both, Operator | B6, deploy Paparazzi with `BOUNCER_AUTH_URL`, then connect a real MCP client (for example Claude Code) and run a conversion with a key | Manual, written steps | A real client converts a texture through OAuth, and a revoked key fails |
+| Stage | Where          | Work                                                                                                                                                                                                                              | Tests                                                                                                                                                                                                               | Done when                                                                                          |
+| ----- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| P0    | Bouncer        | B1, B7 (and B8 by the Operator)                                                                                                                                                                                                   | Bouncer's own: catalog and role map unit tests, `pnpm pack` output installs in an npm project                                                                                                                       | Paparazzi can install kit and core and name Paparazzi permissions                                  |
+| P1    | Paparazzi      | Auth adapter in `server/auth.ts`: token mode and Bouncer mode behind one `requireCaller`; `caller` = owner; principal on the context; `orgId` column; `forbidden` and `auth_unavailable` error codes; permission checks per route | Unit tests with a mocked fetch: key accepted, revoked key 401, auth down 503, missing permission 403, token mode unchanged. JWT tests sign with a local `jose` key and serve a fake JWKS, as Bouncer's kit tests do | HTTP API works with a `bnc_` key from local Bouncer and with a token-mode JWT                      |
+| P2    | Paparazzi      | MCP: protected resource metadata route(s), `WWW-Authenticate` on 401, `insufficient_scope` on 403, kit on `/api/mcp`                                                                                                              | Unit tests for the metadata document and headers; wrong-audience token refused                                                                                                                                      | A token minted by local Bouncer for Paparazzi's audience calls a tool; one for demo-app is refused |
+| P3    | Bouncer        | B2, B3, B4, B5                                                                                                                                                                                                                    | Bouncer's own unit tests and a smoke script that registers a public client, authorizes with PKCE and a loopback redirect, and refreshes                                                                             | An unknown MCP client can sign in end to end against local Bouncer                                 |
+| P4    | Paparazzi      | `scripts/smoke-mcp-oauth.ts` walking the whole flow against local Bouncer (port 5180) and local Paparazzi; update `smoke-convert.ts` and `smoke-mcp.ts` for keys                                                                  | The smoke scripts                                                                                                                                                                                                   | Both smoke scripts pass locally                                                                    |
+| P5    | Both, Operator | B6, deploy Paparazzi with `BOUNCER_AUTH_URL`, then connect a real MCP client (for example Claude Code) and run a conversion with a key                                                                                            | Manual, written steps                                                                                                                                                                                               | A real client converts a texture through OAuth, and a revoked key fails                            |
 
 P1 and P2 can start before P3: keys work without B2, and MCP works with admin-created
 clients or a header key. Ownership checks and caps (the other worker) can land before or
