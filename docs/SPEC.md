@@ -774,7 +774,11 @@ Queue facts [CF][VOID]
   credential belongs to the organization, not to the key or user that made it.
   Every read and write of it (HTTP, MCP) needs a caller whose principal names that
   organization now, with the route's or tool's permission: any member or key of
-  the organization may, and a removed member may not. A row without an
+  the organization may; a removed member is refused immediately for cookie
+  sessions and `bnc_` API keys, but an OAuth access token already issued
+  keeps full HTTP and MCP access to that organisation's rows until it expires
+  (up to 15 minutes), and an already issued signed link works until it expires
+  (up to 15 minutes). A row without an
   organization is personal: only the caller that made it (`principal.id`, or `sub`
   in token mode), whatever organization their credential names today. Anything
   else answers exactly like a missing ID. One rule, one module
