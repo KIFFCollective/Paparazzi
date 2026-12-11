@@ -23,6 +23,10 @@ export default defineConfig({
     // The public hostname. BOUNCER_APP_URL and the auth server's token audience must match it.
     routes: [{ pattern: "paparazzi.kiff.website", custom_domain: true }],
 
+    // Signed links carry their signature in the query string (server/services/links.ts),
+    // so Cloudflare must drop query strings from request URLs in logs and traces.
+    observability: { enabled: true, redact_query_string: true },
+
     // Two buckets so each has its own lifecycle rules (docs/SPEC.md 6.1).
     // Code wraps them with createStorage(env.UPLOADS) and createStorage(env.OUTPUTS).
     // Both buckets must exist before `void deploy`: Void creates D1 and queues but not

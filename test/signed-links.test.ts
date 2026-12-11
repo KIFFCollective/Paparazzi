@@ -1,0 +1,363 @@
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { drizzle } from "drizzle-orm/sqlite-proxy";
+import { Hono } from "hono";
+import { sign } from "hono/jwt";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  LINK_TTL_SECONDS,
+  signLink,
+  usableLinkSecret,
+  verifyLink,
+} from "../server/services/links.ts";
+import { shellQuote } from "../server/services/commands.ts";
+import type { Sql } from "../server/services/ownership.ts";
+import { memorySql } from "./memory-sql.ts";
+
+// Signed links (docs/SPEC.md 7.2): one conversion driven through the MCP route, where
+// every file moves over a URL a tool returned, with no Authorization header. The routes
+// and services are the real ones; D1 is an in-memory SQLite, R2 is a map and the queue
+// consumer is played by the test.
+
+const SECRET = "a-link-signing-secret-of-32-chars-or-more";
+const JWT_SECRET = "a-test-jwt-secret-that-is-long-enough";
+const ORIGIN = "http://localhost";
+
+const envValues = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({
+  sql: null as unknown as Sql,
+  db: null as unknown as object,
+  queued: [] as string[],
+}));
+
+vi.mock("void/env", () => ({
+  env: new Proxy({}, { get: (_target, key: string) => envValues.current[key] }),
+}));
+vi.mock("cloudflare:workers", () => ({ env: new Proxy({}, { get: () => undefined }) }));
+vi.mock("void/storage", () => ({ createStorage: (bucket: unknown) => bucket }));
+vi.mock("void/queues", () => ({
+  queues: { jobs: { send: async ({ jobId }: { jobId: string }) => state.queued.push(jobId) } },
+}));
+// The drizzle queries of the services run against the same SQLite as the raw ones.
+vi.mock("void/db", async () => {
+  const { and, eq, lt, sql } = await import("drizzle-orm");
+  const db = new Proxy(
+    {},
+    { get: (_target, key) => (state.db as Record<PropertyKey, Function>)[key].bind(state.db) },
+  );
+  return { db, and, eq, lt, sql };
+});
+vi.mock("../server/services/primary.ts", () => ({
+  primarySql: () => state.sql,
+  readPartsFromPrimary: async (uploadId: string) => {
+    const { results } = await state.sql
+      .prepare(
+        "SELECT part_number AS partNumber, etag FROM upload_parts WHERE upload_id = ? ORDER BY part_number",
+      )
+      .bind(uploadId)
+      .all<{ partNumber: number; etag: string }>();
+    return results;
+  },
+}));
+
+import * as parts from "../routes/api/uploads/[id]/parts/[n].ts";
+import * as uploadsId from "../routes/api/uploads/[id]/index.ts";
+import * as jobsId from "../routes/api/jobs/[id]/index.ts";
+import * as result from "../routes/api/jobs/[id]/result.ts";
+import * as mcp from "../routes/api/mcp.ts";
+import { claimJob, finishJob } from "../server/services/jobs.ts";
+
+/** R2 as far as upload, sniff and download need it. */
+function memoryBucket() {
+  const objects = new Map<string, Uint8Array>();
+  const pending = new Map<string, Uint8Array[]>();
+  const describe = (bytes: Uint8Array) => ({ size: bytes.length, httpEtag: '"etag"' });
+  const resumeMultipartUpload = (key: string) => ({
+    uploadId: key,
+    async uploadPart(n: number, body: ReadableStream) {
+      const list = pending.get(key) ?? [];
+      list[n - 1] = new Uint8Array(await new Response(body).arrayBuffer());
+      pending.set(key, list);
+      return { etag: `etag-${n}` };
+    },
+    async complete() {
+      const bytes = new Uint8Array(Buffer.concat(pending.get(key) ?? []));
+      objects.set(key, bytes);
+      return describe(bytes);
+    },
+    async abort() {},
+  });
+  return {
+    objects,
+    put: async () => {},
+    createMultipartUpload: async (key: string) => resumeMultipartUpload(key),
+    resumeMultipartUpload,
+    head: async (key: string) => (objects.has(key) ? describe(objects.get(key)!) : null),
+    async get(key: string, options?: { range?: { offset: number; length: number } }) {
+      const all = objects.get(key);
+      if (!all) return null;
+      const { offset, length } = options?.range ?? { offset: 0, length: all.length };
+      const bytes = all.slice(offset, offset + length);
+      return {
+        body: new Response(bytes).body,
+        arrayBuffer: async () => bytes.buffer,
+      };
+    },
+    delete: async (key: string) => void objects.delete(key),
+  };
+}
+
+let uploads = memoryBucket();
+let outputs = memoryBucket();
+
+beforeEach(() => {
+  const sqlite = new DatabaseSync(":memory:");
+  state.sql = memorySql(sqlite);
+  state.db = drizzle(async (query, values, method) => {
+    const statement = sqlite.prepare(query);
+    statement.setReturnArrays(true);
+    const args = values as SQLInputValue[];
+    if (method === "run") {
+      statement.run(...args);
+      return { rows: [] };
+    }
+    const rows = statement.all(...args) as unknown as unknown[][];
+    return { rows: method === "get" ? rows[0] : rows };
+  });
+  state.queued = [];
+  uploads = memoryBucket();
+  outputs = memoryBucket();
+  envValues.current = {
+    JWT_SECRET,
+    LINK_SIGNING_SECRET: SECRET,
+    MAX_CONCURRENT_JOBS_PER_OWNER: 3,
+  };
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function mount(): Hono {
+  const app = new Hono();
+  const add = (method: string, path: string, handler: unknown) =>
+    app.on(method, [path], handler as never);
+  add("GET", "/api/uploads/:id", uploadsId.GET);
+  add("DELETE", "/api/uploads/:id", uploadsId.DELETE);
+  add("PUT", "/api/uploads/:id/parts/:n", parts.PUT);
+  add("GET", "/api/jobs/:id", jobsId.GET);
+  add("GET", "/api/jobs/:id/result", result.GET);
+  add("POST", "/api/mcp", mcp.POST);
+  return app;
+}
+
+/** A request as a shell would send it: only what is passed in. */
+async function send(url: string, init: RequestInit = {}): Promise<Response> {
+  return mount().request(url, init, { UPLOADS: uploads, OUTPUTS: outputs } as never);
+}
+
+async function bearer(subject: string): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  return `Bearer ${await sign({ sub: subject, exp }, JWT_SECRET, "HS256")}`;
+}
+
+async function rpc(
+  method: string,
+  params: unknown,
+  subject = "alice",
+): Promise<Record<string, any>> {
+  const response = await send(`${ORIGIN}/api/mcp`, {
+    method: "POST",
+    headers: {
+      authorization: await bearer(subject),
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2025-06-18",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const text = await response.text();
+  const json = response.headers.get("content-type")?.includes("text/event-stream")
+    ? text
+        .split("\n")
+        .find((line) => line.startsWith("data:"))!
+        .slice(5)
+    : text;
+  return (JSON.parse(json) as { result: Record<string, any> }).result;
+}
+
+async function tool(name: string, args: unknown, subject = "alice") {
+  const answer = await rpc("tools/call", { name, arguments: args }, subject);
+  return { isError: answer.isError === true, value: answer.structuredContent };
+}
+
+/** Enough of a PNG for the sniffer: the signature, then IHDR for a 1 x 1 RGBA image. */
+const PNG = new Uint8Array(
+  Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpA8QAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+);
+
+function put(url: string, bytes: Uint8Array, headers: Record<string, string> = {}) {
+  return send(url, {
+    method: "PUT",
+    headers: { "content-length": String(bytes.length), ...headers },
+    body: bytes as BodyInit,
+  });
+}
+
+async function createUpload() {
+  return (await tool("create_upload", { fileName: "brick.png", size: PNG.length })).value;
+}
+
+/** The URL inside a returned curl command. */
+function urlIn(command: string): string {
+  return /"(http[^"]+)"/.exec(command)![1];
+}
+
+describe("one conversion through MCP using only the returned URLs", () => {
+  it("uploads, completes, converts, waits and downloads with no header", async () => {
+    const created = await createUpload();
+    expect(created.command).toContain("curl -g -sS --fail-with-body -T 'brick.png'");
+    expect(Date.parse(created.linksExpireAt)).toBeGreaterThan(Date.now());
+
+    expect((await put(urlIn(created.command), PNG)).status).toBe(200);
+
+    const completed = (await tool("complete_upload", { uploadId: created.id })).value;
+    expect(completed.status).toBe("complete");
+    expect(completed.partUrlTemplate).toBeUndefined();
+
+    const submitted = (
+      await tool("submit_job", { inputs: [created.id], outputs: [{ format: "bc7" }] })
+    ).value;
+    expect(submitted.nextStep).toContain("get_job_status");
+    expect(state.queued).toEqual([submitted.id]);
+
+    // The queue consumer's part.
+    const texture = new TextEncoder().encode("DDS texture bytes");
+    outputs.objects.set("out", texture);
+    await claimJob(submitted.id);
+    await finishJob(submitted.id, {
+      ok: true,
+      outputKey: "out",
+      outputBytes: texture.length,
+      steps: [],
+      sandboxSeconds: 1,
+    });
+
+    const status = (await tool("get_job_status", { jobId: submitted.id })).value;
+    expect(status.status).toBe("succeeded");
+    expect(status.resultUrl).toBeUndefined();
+    expect(status.nextStep).toContain("get_result");
+
+    const done = (await tool("get_result", { jobId: submitted.id })).value;
+    expect(done.command).toBe(`curl -g -fsS -o '${done.fileName}' "${done.downloadUrl}"`);
+    const download = await send(done.downloadUrl);
+    expect(download.status).toBe(200);
+    expect(await download.text()).toBe("DDS texture bytes");
+    expect(download.headers.get("x-content-type-options")).toBe("nosniff");
+
+    const range = await send(done.downloadUrl, { headers: { range: "bytes=0-2" } });
+    expect(await range.text()).toBe("DDS");
+
+    // The signature reaches nothing but its own operation on its own row.
+    const query = new URL(done.downloadUrl).search;
+    for (const [method, path] of [
+      ["GET", `/api/jobs/${submitted.id}${query}`],
+      ["GET", `/api/uploads/${created.id}${query}`],
+      ["DELETE", `/api/uploads/${created.id}${query}`],
+    ]) {
+      expect((await send(`${ORIGIN}${path}`, { method })).status).toBe(401);
+    }
+    const other = done.downloadUrl.replace(submitted.id, created.id);
+    expect((await send(other)).status).toBe(401);
+  });
+
+  it("refuses links that are altered, expired, moved or used for something else", async () => {
+    const first = await createUpload();
+    const second = await createUpload();
+    const url = first.partUrlTemplate.replace("{n}", "1") as string;
+
+    expect(
+      (
+        await put(
+          url.replace(/.$/, (c) => (c === "0" ? "1" : "0")),
+          PNG,
+        )
+      ).status,
+    ).toBe(401);
+    expect((await put(url.replace(/expires=(\d+)/, "expires=9999999999"), PNG)).status).toBe(401);
+    expect((await put(url.replace(first.id, second.id), PNG)).status).toBe(401);
+    expect((await send(`${ORIGIN}/api/jobs/${first.id}/result${new URL(url).search}`)).status).toBe(
+      401,
+    );
+    expect(uploads.objects.size).toBe(0);
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + (LINK_TTL_SECONDS + 1) * 1000);
+    const expired = await put(url, PNG);
+    expect(expired.status).toBe(401);
+    expect(await expired.text()).toContain("refresh_upload_links");
+
+    const fresh = (await tool("refresh_upload_links", { uploadId: first.id })).value;
+    expect((await put(urlIn(fresh.command), PNG)).status).toBe(200);
+    const nothingLeft = (await tool("refresh_upload_links", { uploadId: first.id })).value;
+    expect(nothingLeft.command).toBeUndefined();
+    expect(nothingLeft.nextStep).toContain("complete_upload");
+  });
+
+  it("issues links only to the owner", async () => {
+    const mine = await createUpload();
+    const foreign = await tool("refresh_upload_links", { uploadId: mine.id }, "bob");
+    expect(foreign.isError).toBe(true);
+    expect(foreign.value.error.code).toBe("not_found");
+  });
+
+  it("keeps header auth working on the same routes, signed URL or not", async () => {
+    const created = await createUpload();
+    const url = created.partUrlTemplate.replace("{n}", "1") as string;
+    const authorization = await bearer("alice");
+    expect((await put(url.split("?")[0], PNG, { authorization })).status).toBe(200);
+    expect((await put(url, PNG, { authorization })).status).toBe(200);
+    // A header decides on its own: a bad one is not rescued by a good signature.
+    expect((await put(url, PNG, { authorization: "Bearer nonsense" })).status).toBe(401);
+  });
+});
+
+describe("without a usable LINK_SIGNING_SECRET", () => {
+  for (const secret of [undefined, "too-short"]) {
+    it(`behaves as before (secret: ${secret ?? "unset"})`, async () => {
+      const signed = (await createUpload()).partUrlTemplate.replace("{n}", "1") as string;
+      envValues.current.LINK_SIGNING_SECRET = secret;
+
+      expect((await put(signed, PNG)).status).toBe(401);
+      const created = await createUpload();
+      expect(created.partUrlTemplate).toBe(`${ORIGIN}/api/uploads/${created.id}/parts/{n}`);
+      expect(created.command).toBeUndefined();
+      const listed = await rpc("tools/list", {});
+      const names = (listed.tools as Array<{ name: string }>).map((entry) => entry.name);
+      expect(names).not.toContain("refresh_upload_links");
+    });
+  }
+});
+
+describe("the signature", () => {
+  it("covers the operation, row, owner and expiry", async () => {
+    const link = new URLSearchParams((await signLink(SECRET, "put-parts", "row", "alice")).query);
+    const expires = link.get("expires")!;
+    const signature = link.get("signature")!;
+    const check = (op: "put-parts" | "get-result", row: string, owner: string, key = SECRET) =>
+      verifyLink(key, op, row, owner, expires, signature);
+
+    expect(await check("put-parts", "row", "alice")).toBe(true);
+    expect(await check("get-result", "row", "alice")).toBe(false);
+    expect(await check("put-parts", "other", "alice")).toBe(false);
+    expect(await check("put-parts", "row", "bob")).toBe(false);
+    expect(await check("put-parts", "row", "alice", `${SECRET}x`)).toBe(false);
+    expect(usableLinkSecret("x".repeat(31))).toBeUndefined();
+  });
+
+  it("is quoted safely next to any file name", () => {
+    expect(shellQuote("it's $(here).png")).toBe(`'it'\\''s $(here).png'`);
+  });
+});

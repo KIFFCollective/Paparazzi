@@ -1,7 +1,9 @@
 import { createMcpHandler, originValidationResponse } from "@modelcontextprotocol/server";
 import { defineHandler } from "void";
+import { env } from "void/env";
 import { requireMcpCaller } from "../../server/auth.ts";
 import { uploadsBucket } from "../../server/buckets.ts";
+import { usableLinkSecret } from "../../server/services/links.ts";
 import { buildMcpServer } from "../../server/services/mcp.ts";
 
 // POST /api/mcp   the MCP endpoint (Streamable HTTP, stateless; docs/SPEC.md 7).
@@ -31,6 +33,7 @@ const handle = defineHandler(requireMcpCaller(), async (c) => {
     authMode: c.get("authMode"),
     principal: c.get("principal"),
     origin,
+    linkSecret: usableLinkSecret(env.LINK_SIGNING_SECRET),
     uploads: uploadsBucket(c.env.UPLOADS),
   };
   const handler = createMcpHandler(() => buildMcpServer(context));

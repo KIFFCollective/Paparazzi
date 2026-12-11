@@ -3,11 +3,20 @@ import type { Permission, Principal } from "@kiffcollective/bouncer-core";
 import { type AuthMode, callerCan, missingPermission } from "../auth.ts";
 import { TEXTURES_READ, TEXTURES_CONVERT } from "../permissions.ts";
 import { listFormats } from "./catalog.ts";
+import { downloadCommand, uploadCommand } from "./commands.ts";
 import { resultExpiredError } from "./download.ts";
 import { ApiError } from "./errors.ts";
-import { getOwnedJob, resultFileName, submitJob, toJobView } from "./jobs.ts";
+import { type JobView, getOwnedJob, resultFileName, submitJob, toJobView } from "./jobs.ts";
+import { LINK_TTL_SECONDS, signLink } from "./links.ts";
 import { createUploadSchema, jobIdSchema, submitJobSchema, uploadIdSchema } from "./options.ts";
-import { completeUpload, createUpload, toUploadView } from "./uploads.ts";
+import { readPartsFromPrimary } from "./primary.ts";
+import {
+  type UploadView,
+  completeUpload,
+  createUpload,
+  getOwnedUpload,
+  toUploadView,
+} from "./uploads.ts";
 
 // The MCP tools (docs/SPEC.md 7). Each tool wraps the same service function and zod
 // schema as its HTTP route, so the two interfaces cannot drift apart — including who
@@ -20,7 +29,9 @@ import { completeUpload, createUpload, toUploadView } from "./uploads.ts";
 // no permission, so a read-only key can still call its read tools.
 //
 // Files never travel over MCP: create_upload answers with URLs the agent PUTs the
-// parts to over plain HTTP, and get_result answers with the download URL.
+// parts to over plain HTTP, and get_result answers with the download URL. With
+// LINK_SIGNING_SECRET set those URLs are signed (links.ts), so they work without the
+// caller's token, and the answers carry the curl commands and the next step to take.
 //
 // Errors: our own errors (ApiError) come back as tool errors carrying the same JSON as
 // the HTTP API. Requests whose shape does not match the schema are refused by the SDK
@@ -44,7 +55,29 @@ export type McpContext = {
   /** The API's origin, for absolute part and result URLs, e.g. https://example.com */
   origin: string;
   uploads: R2Bucket;
+  /** The signed-link secret. Undefined: URLs need the Authorization header. */
+  linkSecret?: string;
 };
+
+const MINUTES = LINK_TTL_SECONDS / 60;
+
+/** The whole flow, sent to the client at initialize when signed links are on. */
+const INSTRUCTIONS =
+  "Paparazzi converts images into GPU textures. Files move over plain HTTP, not through " +
+  "MCP, using signed URLs that need no token or header: never ask the user for one. " +
+  "1) create_upload with the file's name and exact size in bytes, then run the returned " +
+  "command in a shell. 2) complete_upload. 3) submit_job (list_formats shows the choices). " +
+  "4) Call get_job_status every few seconds until status is succeeded or failed. " +
+  "5) get_result, then run the returned command. " +
+  `Links expire after ${MINUTES} minutes: call refresh_upload_links (uploads) or get_result ` +
+  "(downloads) for new ones. Without a shell or another way to make HTTP requests you " +
+  "cannot upload: say so and give the user the command to run. A download link also works " +
+  "in the user's browser, so you can give it to them.";
+
+/** Part numbers 1 to `count`. */
+function partNumbers(count: number): number[] {
+  return Array.from({ length: count }, (_, index) => index + 1);
+}
 
 /** Refuses a tool call whose caller lacks `permission`, exactly as the HTTP route would. */
 function requirePermission(context: McpContext, permission: Permission): void {
@@ -84,8 +117,11 @@ async function answer(body: () => Promise<object>): Promise<ToolResult> {
 
 /** Builds a fresh server for one request: the handler is stateless (SPEC 7). */
 export function buildMcpServer(context: McpContext): McpServer {
-  const { caller, orgId, origin, uploads } = context;
-  const server = new McpServer({ name: "paparazzi", version: "0.1.0" });
+  const { caller, orgId, origin, uploads, linkSecret } = context;
+  const server = new McpServer(
+    { name: "paparazzi", version: "0.1.0" },
+    linkSecret ? { instructions: INSTRUCTIONS } : undefined,
+  );
 
   server.registerTool(
     "list_formats",
@@ -105,10 +141,16 @@ export function buildMcpServer(context: McpContext): McpServer {
   server.registerTool(
     "create_upload",
     {
-      description:
-        "Start uploading a source image. The answer gives the part size, the number of parts and " +
-        "partUrlTemplate. PUT each part's bytes to partUrlTemplate with {n} replaced by the part " +
-        "number (1-based), using the same Authorization header, then call complete_upload.",
+      description: linkSecret
+        ? "Start uploading a source image: give its file name and exact size in bytes " +
+          "(`wc -c < FILE`). The answer has a ready-to-run curl command in `command`; run it " +
+          "where the file is (change the file path in it if needed), then call " +
+          "complete_upload. No token or header is needed: the URL is signed and expires " +
+          `after ${MINUTES} minutes (refresh_upload_links gives a new one). In PowerShell, ` +
+          "use curl.exe. Without a shell, give the user the command to run."
+        : "Start uploading a source image. The answer gives the part size, the number of parts and " +
+          "partUrlTemplate. PUT each part's bytes to partUrlTemplate with {n} replaced by the part " +
+          "number (1-based), using the same Authorization header, then call complete_upload.",
       inputSchema: createUploadSchema,
     },
     (request) =>
@@ -116,9 +158,40 @@ export function buildMcpServer(context: McpContext): McpServer {
         requirePermission(context, TEXTURES_CONVERT);
         const upload = await createUpload(caller, orgId, request, uploads);
         const view = toUploadView(upload);
-        return { ...view, partUrlTemplate: `${origin}${view.partUrlTemplate}` };
+        if (!linkSecret) return { ...view, partUrlTemplate: `${origin}${view.partUrlTemplate}` };
+        return signedUpload(linkSecret, view, partNumbers(view.partCount));
       }),
   );
+
+  // Only useful with signed links: the plain URL never expires.
+  if (linkSecret) {
+    server.registerTool(
+      "refresh_upload_links",
+      {
+        description:
+          "New upload links for one of your open uploads, after the old ones expired or a " +
+          "command stopped part way. The returned command sends only the parts still " +
+          "missing. Do not call create_upload again for the same file.",
+        inputSchema: uploadIdSchema,
+      },
+      ({ uploadId }) =>
+        answer(async () => {
+          requirePermission(context, TEXTURES_CONVERT);
+          const upload = await getOwnedUpload(uploadId, caller);
+          if (upload.status !== "open") {
+            throw new ApiError(
+              "conflict",
+              `Upload ${uploadId} is ${upload.status}; only open uploads take parts.`,
+            );
+          }
+          const stored = new Set(
+            (await readPartsFromPrimary(uploadId)).map((part) => part.partNumber),
+          );
+          const missing = partNumbers(upload.partCount).filter((n) => !stored.has(n));
+          return signedUpload(linkSecret, toUploadView(upload), missing);
+        }),
+    );
+  }
 
   server.registerTool(
     "complete_upload",
@@ -131,7 +204,10 @@ export function buildMcpServer(context: McpContext): McpServer {
     ({ uploadId }) =>
       answer(async () => {
         requirePermission(context, TEXTURES_CONVERT);
-        return toUploadView(await completeUpload(uploadId, caller, uploads));
+        const view = toUploadView(await completeUpload(uploadId, caller, uploads));
+        if (!linkSecret) return view;
+        const { partUrlTemplate: _done, ...done } = view;
+        return { ...done, nextStep: `Call submit_job with inputs ["${view.id}"].` };
       }),
   );
 
@@ -147,7 +223,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     (request) =>
       answer(async () => {
         requirePermission(context, TEXTURES_CONVERT);
-        return withAbsoluteUrls(toJobView(await submitJob(caller, orgId, request)));
+        return presentJob(toJobView(await submitJob(caller, orgId, request)));
       }),
   );
 
@@ -156,23 +232,28 @@ export function buildMcpServer(context: McpContext): McpServer {
     {
       description:
         "One of your jobs: its status (queued, running, succeeded, failed), its step results, " +
-        "and the error if it failed.",
+        "and the error if it failed. To wait for a job, call this every few seconds until " +
+        "status is succeeded or failed.",
       inputSchema: jobIdSchema,
       annotations: { readOnlyHint: true },
     },
     ({ jobId }) =>
       answer(async () => {
         requirePermission(context, TEXTURES_READ);
-        return withAbsoluteUrls(toJobView(await getOwnedJob(jobId, caller)));
+        return presentJob(toJobView(await getOwnedJob(jobId, caller)));
       }),
   );
 
   server.registerTool(
     "get_result",
     {
-      description:
-        "Where to download one of your succeeded jobs: a URL to GET with the same " +
-        "Authorization header (Range requests supported), its file name and size.",
+      description: linkSecret
+        ? "Download one of your succeeded jobs: a ready-to-run curl command in `command`, a " +
+          "signed downloadUrl that needs no token or header (it also opens in a browser), " +
+          `the file name and size. The link expires after ${MINUTES} minutes; call this ` +
+          "again for a new one. Range requests are supported (curl -C -)."
+        : "Where to download one of your succeeded jobs: a URL to GET with the same " +
+          "Authorization header (Range requests supported), its file name and size.",
       inputSchema: jobIdSchema,
       annotations: { readOnlyHint: true },
     },
@@ -184,17 +265,61 @@ export function buildMcpServer(context: McpContext): McpServer {
         if (job.status !== "succeeded") {
           throw new ApiError("conflict", `Job ${jobId} is ${job.status}; it has no result.`);
         }
-        return {
+        const result = {
           jobId,
           downloadUrl: `${origin}/api/jobs/${jobId}/result`,
           fileName: resultFileName(job),
           bytes: job.outputBytes,
         };
+        if (!linkSecret) return result;
+        const link = await signLink(linkSecret, "get-result", jobId, caller);
+        const downloadUrl = `${result.downloadUrl}?${link.query}`;
+        return {
+          ...result,
+          downloadUrl,
+          command: downloadCommand(result.fileName, downloadUrl),
+          linksExpireAt: link.expiresAt,
+          nextStep:
+            "Run command to save the file. Without a shell, give the user downloadUrl to open " +
+            "in a browser. If the link has expired, call get_result again.",
+        };
       }),
   );
 
-  function withAbsoluteUrls<T extends { resultUrl?: string }>(view: T): T {
-    return view.resultUrl ? { ...view, resultUrl: `${origin}${view.resultUrl}` } : view;
+  /** The answer for create_upload and refresh_upload_links when links are signed. */
+  async function signedUpload(secret: string, view: UploadView, parts: number[]) {
+    const link = await signLink(secret, "put-parts", view.id, caller);
+    const urlTemplate = `${origin}${view.partUrlTemplate}?${link.query}`;
+    const answered = { ...view, partUrlTemplate: urlTemplate, linksExpireAt: link.expiresAt };
+    if (parts.length === 0) {
+      return { ...answered, nextStep: "Every part is stored. Call complete_upload." };
+    }
+    return {
+      ...answered,
+      command: uploadCommand({ ...view, urlTemplate, parts }),
+      nextStep:
+        `Run command in a shell, then call complete_upload with uploadId "${view.id}". ` +
+        "The file path in the command is the name you gave; change it if the file is " +
+        "elsewhere. If the link expires first, call refresh_upload_links.",
+    };
+  }
+
+  /**
+   * A job as the tools show it. With signed links, the plain resultUrl would need a token
+   * the agent may not have, so it is replaced by what to call next.
+   */
+  function presentJob(view: JobView) {
+    if (!linkSecret) {
+      return view.resultUrl ? { ...view, resultUrl: `${origin}${view.resultUrl}` } : view;
+    }
+    const { resultUrl: _needsHeader, ...job } = view;
+    const nextStep =
+      job.status === "succeeded"
+        ? "Call get_result to get the download command."
+        : job.status === "queued" || job.status === "running"
+          ? "Wait about 5 seconds, then call get_job_status again."
+          : undefined;
+    return nextStep ? { ...job, nextStep } : job;
   }
 
   return server;

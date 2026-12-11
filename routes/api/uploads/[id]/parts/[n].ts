@@ -1,14 +1,14 @@
 import { defineHandler } from "void";
 import { uploadsBucket } from "../../../../../server/buckets.ts";
-import { requireCaller } from "../../../../../server/auth.ts";
+import { requireCallerOrLink } from "../../../../../server/auth.ts";
 import { TEXTURES_CONVERT } from "../../../../../server/permissions.ts";
 import { errorResponse } from "../../../../../server/http.ts";
 import { uploadPart } from "../../../../../server/services/uploads.ts";
 
 // PUT /api/uploads/:id/parts/:n   raw bytes, with Content-Length
 // Parts may be sent in parallel and retried; a retry replaces the earlier attempt
-// (textures:convert, like every upload write).
-export const PUT = defineHandler(requireCaller(TEXTURES_CONVERT), async (c) => {
+// (textures:convert, like every upload write, or a signed link from the MCP tools).
+export const PUT = defineHandler(requireCallerOrLink(TEXTURES_CONVERT, "put-parts"), async (c) => {
   try {
     const lengthHeader = c.req.header("content-length");
     const contentLength = lengthHeader === undefined ? undefined : Number(lengthHeader);

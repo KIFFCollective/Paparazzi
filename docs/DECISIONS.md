@@ -496,3 +496,20 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-10: Go-live step 6 added `paparazzi.kiff.website` as a custom domain.
   `void domain add` wrote the route to `void.lock.json` but not to `void.config.ts`, so
   it is listed there by hand; without it a later deploy would remove the domain.
+- 2026-12-10: MCP tools return signed links, signed by the Worker, not R2 presigned
+  URLs (SPEC 7.2). Found in production: an OAuth MCP client does not share its token
+  with its shell, so it could not move files. R2 presigned URLs would need the S3 key
+  pair and `aws4fetch`, put the account ID in URLs, and go around the Worker, which
+  stores part etags in D1, refuses parts for closed uploads and sets the download
+  headers (`nosniff`, attachment). Our own HMAC keeps all of that and uses only
+  WebCrypto. The cost is that bytes still pass through the Worker, as before.
+- 2026-12-10: A signed link is checked for permission and ownership when issued, not
+  when used, and is not stored. Asking Bouncer again on use is not possible without a
+  credential, and a table of live links would be state to keep for a 15-minute window.
+  So a revoked key's links last up to 15 minutes; changing `LINK_SIGNING_SECRET` ends
+  them all. The secret is separate from `JWT_SECRET`, which Bouncer mode removes.
+- 2026-12-10: `observability: { enabled: true, redact_query_string: true }` in
+  `void.config.ts`, because invocation logs record request URLs. The config needs an
+  `enabled` flag beside the redaction one, so this also turns Workers Logs on at the
+  next deploy if it was off. The signature is hex so that tail logs, which redact long
+  hex runs, hide it too.

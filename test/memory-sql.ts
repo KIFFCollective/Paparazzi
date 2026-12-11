@@ -11,9 +11,11 @@ import type { Sql } from "../server/services/ownership.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../db/migrations", import.meta.url));
 
-/** An in-memory SQLite with the committed migrations applied, speaking the Sql dialect. */
-export function memorySql(): Sql {
-  const sqlite = new DatabaseSync(":memory:");
+/**
+ * An in-memory SQLite with the committed migrations applied, speaking the Sql dialect.
+ * Pass `sqlite` to reach the same database another way (drizzle, test/signed-links.test.ts).
+ */
+export function memorySql(sqlite: DatabaseSync = new DatabaseSync(":memory:")): Sql {
   const files = readdirSync(MIGRATIONS)
     .filter((name) => name.endsWith(".sql"))
     .sort();

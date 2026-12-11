@@ -12,6 +12,13 @@ export default defineEnv({
   // from production so no hand-minted token can authenticate any more.
   JWT_SECRET: string().optional(),
 
+  // HMAC key for the short-lived signed links the MCP tools return, so a client that
+  // cannot send its token from a shell can still move files (server/services/links.ts).
+  // Optional and separate from every other secret: without it, or shorter than 32
+  // characters, the tools return plain URLs that need the Authorization header.
+  // Changing it ends every link already handed out.
+  LINK_SIGNING_SECRET: string().optional(),
+
   // Bouncer mode (docs/research/auth-with-bouncer.md sections 3, 5, 7). Set both
   // values and the API gate switches from token mode to Bouncer: a session cookie, a
   // `bnc_` API key or an OAuth access token becomes one Principal, and the owner of

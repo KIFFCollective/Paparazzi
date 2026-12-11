@@ -50,6 +50,8 @@ If `localhost:5173` does not answer from Windows, use the WSL address
 npx wrangler r2 bucket create paparazzi-uploads    # Void does not create buckets
 npx wrangler r2 bucket create paparazzi-outputs
 npx void secret put JWT_SECRET
+# Signed links for MCP clients: a random value of its own, never shown on screen.
+node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))" | npx void secret put LINK_SIGNING_SECRET
 npx void deploy                                    # retry once if the image push fails
 ```
 
@@ -67,6 +69,25 @@ With it gone, no hand-minted token can authenticate again, and an accidental uns
 of the Bouncer URLs can never quietly return the API to token mode. Setting exactly
 one of the two Bouncer URLs is never a working configuration: every protected route
 answers 503 `auth_unavailable` until both are set or both are unset.
+
+### Signed links
+
+An MCP client that signs in with OAuth cannot put its token into a shell command. With
+`LINK_SIGNING_SECRET` set, the MCP tools return upload and download URLs that carry a
+signature, work without a header and expire after 15 minutes (`docs/SPEC.md` 7.2).
+Set it in both auth modes, as shown above. Without it, or with fewer than 32
+characters, the URLs need the `Authorization` header.
+
+Self-hosting notes:
+
+- Use a value of its own, not a copy of `JWT_SECRET`. For local development add it to
+  `.env`.
+- Anyone holding a link can use it until it expires. Replacing the secret ends every
+  link at once.
+- The signature is in the query string. `void.config.ts` turns on
+  `observability.redact_query_string` so Cloudflare does not log it (this also turns
+  Workers Logs on). If a proxy or log service of yours sits in front, drop query
+  strings there too.
 
 In Bouncer mode the MCP endpoint speaks OAuth discovery: `/api/mcp`'s 401s carry a
 `WWW-Authenticate` challenge pointing at
