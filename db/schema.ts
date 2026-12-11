@@ -60,44 +60,47 @@ export const uploadParts = sqliteTable(
 );
 
 /** One row per conversion job. */
-export const jobs = sqliteTable("jobs", {
-  id: text("id").primaryKey(),
-  owner: text("owner").notNull(),
-  /** The organization the job belongs to, as on uploads. */
-  orgId: text("org_id"),
-  status: text("status", {
-    enum: ["queued", "running", "succeeded", "failed", "expired"],
-  }).notNull(),
-  /** JSON array of upload IDs. Exactly one in v1. */
-  inputs: text("inputs").notNull(),
-  /** JSON: the source facts routing needs (kind, dynamic range, animation). */
-  source: text("source").notNull(),
-  inputKey: text("input_key").notNull(),
-  /** JSON array of resolved outputs, every default filled in. Exactly one in v1. */
-  outputs: text("outputs").notNull(),
-  /** JSON array of notes for the caller, for example "the output is KTX2". */
-  notes: text("notes").notNull(),
-  outputKey: text("output_key"),
-  outputBytes: integer("output_bytes"),
-  // JSON array of step results: tool, exit code, milliseconds, trimmed stderr.
-  steps: text("steps"),
-  error: text("error"),
-  /**
-   * Seconds the job's sandbox existed, from the first file operation to its destroy
-   * (services/convert.ts). Memory and disk are billed for exactly that window
-   * (SPEC 5.3, 12), so it is recorded from day one (SPEC 9) and pricing reads it in
-   * M3. Null while the job is queued or running.
-   */
-  sandboxSeconds: real("sandbox_seconds"),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-},
-(table) => [
-  /** Index for org-scoped running-job count. */
-  index("idx_jobs_org_status").on(table.orgId, table.status),
-  /** Index for personal running-job count (org_id IS NULL AND owner = ?). */
-  index("idx_jobs_owner_status").on(table.owner, table.status),
-]);
+export const jobs = sqliteTable(
+  "jobs",
+  {
+    id: text("id").primaryKey(),
+    owner: text("owner").notNull(),
+    /** The organization the job belongs to, as on uploads. */
+    orgId: text("org_id"),
+    status: text("status", {
+      enum: ["queued", "running", "succeeded", "failed", "expired"],
+    }).notNull(),
+    /** JSON array of upload IDs. Exactly one in v1. */
+    inputs: text("inputs").notNull(),
+    /** JSON: the source facts routing needs (kind, dynamic range, animation). */
+    source: text("source").notNull(),
+    inputKey: text("input_key").notNull(),
+    /** JSON array of resolved outputs, every default filled in. Exactly one in v1. */
+    outputs: text("outputs").notNull(),
+    /** JSON array of notes for the caller, for example "the output is KTX2". */
+    notes: text("notes").notNull(),
+    outputKey: text("output_key"),
+    outputBytes: integer("output_bytes"),
+    // JSON array of step results: tool, exit code, milliseconds, trimmed stderr.
+    steps: text("steps"),
+    error: text("error"),
+    /**
+     * Seconds the job's sandbox existed, from the first file operation to its destroy
+     * (services/convert.ts). Memory and disk are billed for exactly that window
+     * (SPEC 5.3, 12), so it is recorded from day one (SPEC 9) and pricing reads it in
+     * M3. Null while the job is queued or running.
+     */
+    sandboxSeconds: real("sandbox_seconds"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    /** Index for org-scoped running-job count. */
+    index("idx_jobs_org_status").on(table.orgId, table.status),
+    /** Index for personal running-job count (org_id IS NULL AND owner = ?). */
+    index("idx_jobs_owner_status").on(table.owner, table.status),
+  ],
+);
 
 export type Upload = typeof uploads.$inferSelect;
 export type Job = typeof jobs.$inferSelect;
