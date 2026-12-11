@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import type { Permission, Principal } from "@kiffcollective/bouncer-core";
-import { callerCan, missingPermission } from "../auth.ts";
+import { type AuthMode, callerCan, missingPermission } from "../auth.ts";
 import { listFormats } from "./catalog.ts";
 import { resultExpiredError } from "./download.ts";
 import { ApiError } from "./errors.ts";
@@ -30,8 +30,14 @@ import { completeUpload, createUpload, toUploadView } from "./uploads.ts";
 export type McpContext = {
   /** The owner of uploads and jobs: `principal.id`, or the token's `sub` in token mode. */
   caller: string;
-  /** The caller's organization, when Bouncer names one. Stored on what the tools create. */
+  /** The organization, when Bouncer names one. Stored on what the tools create. */
   orgId: string | null;
+  /**
+   * The mode that authenticated the caller, as the gate decided it — never inferred
+   * from the principal. Token mode grants every permission; Bouncer mode without a
+   * principal refuses.
+   */
+  authMode: AuthMode;
   /** The caller's principal. Null in token mode, which grants every permission. */
   principal: Principal | null;
   /** The API's origin, for absolute part and result URLs, e.g. https://example.com */
@@ -41,7 +47,9 @@ export type McpContext = {
 
 /** Refuses a tool call whose caller lacks `permission`, exactly as the HTTP route would. */
 function requirePermission(context: McpContext, permission: Permission): void {
-  if (!callerCan(context.principal, permission)) throw missingPermission(permission);
+  if (!callerCan(context.authMode, context.principal, permission)) {
+    throw missingPermission(permission);
+  }
 }
 
 type ToolResult = {

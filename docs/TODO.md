@@ -14,6 +14,16 @@ items need a person (accounts, money, legal, decisions).
   repo's file is the source of truth; a change lands as a reviewed PR copying it into
   Bouncer's `apps/auth-server/permissions/` and a redeploy there. Bouncer `main`
   already carries the matching `paparazzi.json` (PR #20).
+- **[Operator] Decide what `org_id` grants before billing (M3).** Bouncer mode stores
+  the caller's organization on every upload and job, but nothing reads the column yet:
+  ownership, caps and downloads are all per owner id. Before pricing bills
+  organizations, decide whether an organization also gets shared visibility
+  (org-wide jobs) or org-level caps, or stays a billing identifier only.
+- **[Operator] Decide the job cap for organization keys.** An organization API key
+  owns its jobs by key id (Bouncer's contract), so `MAX_CONCURRENT_JOBS_PER_OWNER` is
+  per key today: an organization with several keys gets the cap times keys. Keep
+  that, or count queued and running jobs per organization instead (an org-aware
+  check beside the owner check).
 - **[Agent] Run the P1 smoke against local Bouncer** (research doc section 9, "done
   when"): `bnc_` keys and a Bouncer-minted token against a locally deployed
   Paparazzi. The unit tests cover the wiring with a mocked auth server; the live

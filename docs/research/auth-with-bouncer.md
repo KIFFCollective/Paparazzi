@@ -385,3 +385,11 @@ P1 was implemented on 2026-12-11, and three assumptions had moved:
 Implementation notes: the gate is one `requireCaller(permission?)` — Bouncer mode with
 both env values set, token mode otherwise (10.8 A kept whole; the plan's `AUTH_MODE`
 override was dropped as redundant). Stage P2 was not started.
+
+Security review follow-up, same PR: "token mode otherwise" was tightened to "token
+mode when both Bouncer URLs are unset" — with exactly one of the two set the gate
+now answers 503 `auth_unavailable` instead of running token mode (section 7's "the
+default when `BOUNCER_AUTH_URL` is unset" is superseded), so a half-switched
+deployment can never quietly reopen the API to `JWT_SECRET` tokens.
+`callerCan` also takes the authenticated mode explicitly now, so a null principal
+means grant-all in token mode only; in Bouncer mode it is refused.

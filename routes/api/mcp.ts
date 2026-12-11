@@ -27,6 +27,7 @@ const handle = defineHandler(requireCaller(), async (c) => {
   const context = {
     caller: c.get("caller"),
     orgId: c.get("orgId"),
+    authMode: c.get("authMode"),
     principal: c.get("principal"),
     origin,
     uploads: uploadsBucket(c.env.UPLOADS),

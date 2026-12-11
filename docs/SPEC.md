@@ -699,16 +699,20 @@ Queue facts [CF][VOID]
     `@kiffcollective/bouncer-kit` turns a session cookie, a `bnc_` API key or an
     OAuth access token into one Principal; the owner of uploads and jobs is
     `principal.id`, and `principal.orgId` is stored on every row for M3's billing.
-    Token mode (the M1 gate kept whole, for self-hosting, development and CI;
-    `BOUNCER_AUTH_URL` unset): HS256 JWT with `JWT_SECRET`, owner = `sub`, all
-    permissions. No credential, or neither mode configured: 401 / 503, never access.
+    Token mode (the M1 gate kept whole, for self-hosting, development and CI; both
+    Bouncer URLs unset): HS256 JWT with `JWT_SECRET`, owner = `sub`, all permissions.
+    Exactly one Bouncer URL set: 503 `auth_unavailable`, never a fallback to token
+    mode. No credential, or neither mode configured: 401 / 503, never access.
   - Every route names its permission from `bouncer.permissions.json`:
     `textures:convert` for uploads and jobs (spends sandbox time), `textures:read`
     for formats, own jobs and results. The MCP route checks per tool instead, so a
     read-only key can still call its read tools; HTTP routes and MCP tools decide
-    through the same `callerCan`.
+    through the same `callerCan`, which takes the authenticated mode explicitly —
+    a null principal in Bouncer mode is refused, never treated as token mode's
+    grant-all.
   - Error codes: `unauthorized` 401, `forbidden` 403 (valid caller, missing
-    permission), `auth_unavailable` 503 (auth server unreachable; fail closed).
+    permission), `auth_unavailable` 503 (auth server unreachable, or the Bouncer
+    env half-set; fail closed).
   - MCP OAuth (protected resource metadata, `WWW-Authenticate`, `insufficient_scope`)
     is stage P2, on `/api/mcp`; until then the MCP route takes keys and tokens like
     every other route. Dynamic client registration needs Bouncer change B2.

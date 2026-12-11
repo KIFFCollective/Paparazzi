@@ -14,7 +14,11 @@ import { callerCan, requireCaller } from "../server/auth.ts";
 // and a fresh JWKS cache inside it; env values are per-case through the void/env mock.
 //
 // The second thing these tests pin is fail-closed: whenever the auth server cannot
-// answer, the gate refuses (503 auth_unavailable) and the handler must never run.
+// answer, or the Bouncer env is only half-switched, the gate refuses (503
+// auth_unavailable) and the handler must never run. Bouncer mode must also survive a
+// forged credential: a token from the wrong issuer, and the classic algorithm
+// confusion (an HS256 token whose "secret" is the auth server's published public key),
+// are both refused below.
 
 const AUTH = "https://auth.example.com";
 const TOKEN_SECRET = "0123456789abcdef0123456789abcdef0123456789";
@@ -105,11 +109,11 @@ function serveAuth(who: Principal | null, jwksDown = false): FetchHandler {
 async function accessToken(
   claims: JWTPayload,
   audience: string,
-  options: { aud?: string; exp?: string } = {},
+  options: { aud?: string; exp?: string; iss?: string } = {},
 ): Promise<string> {
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "EdDSA", kid: "k1", typ: "at+jwt" })
-    .setIssuer(AUTH)
+    .setIssuer(options.iss ?? AUTH)
     .setAudience(options.aud ?? audience)
     .setIssuedAt()
     .setExpirationTime(options.exp ?? "15m")
@@ -426,6 +430,43 @@ describe("Bouncer mode: OAuth access tokens (fake JWKS)", () => {
     expect(unknown.refusal?.status).toBe(401);
   });
 
+  it("refuses a token from the wrong issuer with 401, though its key is the trusted one", async () => {
+    const audience = bouncerEnv();
+    stubAuth(serveAuth(principal()));
+
+    // Signed by the auth server's own key but claiming another issuer: only the kit's
+    // issuer check tells this from a real token.
+    const result = await gate(
+      "textures:read",
+      bearer(await accessToken(userClaims, audience, { iss: "https://evil.example.com" })),
+    );
+    expect(result.ran).toBe(false);
+    expect(result.refusal?.status).toBe(401);
+    expect((await errorBody(result.refusal!)).code).toBe("unauthorized");
+  });
+
+  it("refuses an algorithm-confusion token with 401: the JWK is not an HMAC secret", async () => {
+    const audience = bouncerEnv();
+    stubAuth(serveAuth(principal()));
+
+    // The classic confusion attack: the attacker takes the auth server's published
+    // public key (the JWKS entry, kid and all) and signs an HS256 token with its raw
+    // bytes as the HMAC secret. It is refused because jose will only verify HS256
+    // against an `oct` JWK, and only when the JWK's pinned alg matches.
+    const secret = new Uint8Array(await crypto.subtle.exportKey("raw", publicKey));
+    const confused = await new SignJWT(userClaims)
+      .setProtectedHeader({ alg: "HS256", kid: "k1", typ: "at+jwt" })
+      .setIssuer(AUTH)
+      .setAudience(audience)
+      .setIssuedAt()
+      .setExpirationTime("15m")
+      .sign(secret);
+    const result = await gate("textures:read", bearer(confused));
+    expect(result.ran).toBe(false);
+    expect(result.refusal?.status).toBe(401);
+    expect((await errorBody(result.refusal!)).code).toBe("unauthorized");
+  });
+
   it("answers 503 auth_unavailable, never access, when the JWKS cannot be fetched", async () => {
     const audience = bouncerEnv();
     stubAuth(serveAuth(principal(), true));
@@ -440,14 +481,36 @@ describe("Bouncer mode: OAuth access tokens (fake JWKS)", () => {
 // --- Bouncer mode configuration -----------------------------------------------------
 
 describe("Bouncer mode configuration", () => {
-  it("answers 503 not_configured when the auth URL is set without the app URL", async () => {
+  it("answers 503 auth_unavailable when BOUNCER_AUTH_URL is set without BOUNCER_APP_URL", async () => {
     envValues.current = { BOUNCER_AUTH_URL: AUTH };
     stubAuth(serveAuth(principal()));
 
     const result = await gate("textures:read", bearer(KEY));
     expect(result.ran).toBe(false);
     expect(result.refusal?.status).toBe(503);
-    expect((await errorBody(result.refusal!)).code).toBe("not_configured");
+    const body = await errorBody(result.refusal!);
+    expect(body.code).toBe("auth_unavailable");
+    expect(body.message).toContain("BOUNCER_APP_URL is not set");
+  });
+
+  it("answers 503 auth_unavailable when BOUNCER_APP_URL is set without BOUNCER_AUTH_URL, never token mode", async () => {
+    // The dangerous half: with JWT_SECRET still present, a minted token would be
+    // accepted by token mode's grant-everything gate. Half-switched Bouncer must
+    // refuse both that token and a `bnc_` key, whose auth server is unnamed.
+    envValues.current = {
+      BOUNCER_APP_URL: "https://app.example.com",
+      JWT_SECRET: TOKEN_SECRET,
+    };
+    stubAuth(serveAuth(principal()));
+
+    const withToken = await gate("textures:read", bearer(await mintedToken("alice")));
+    expect(withToken.ran).toBe(false);
+    expect(withToken.refusal?.status).toBe(503);
+    expect((await errorBody(withToken.refusal!)).code).toBe("auth_unavailable");
+
+    const withKey = await gate("textures:read", bearer(KEY));
+    expect(withKey.ran).toBe(false);
+    expect(withKey.refusal?.status).toBe(503);
   });
 });
 
@@ -507,17 +570,22 @@ describe("token mode (the built-in self-hosting gate)", () => {
 // --- callerCan -----------------------------------------------------------------------
 
 describe("callerCan", () => {
-  it("grants everything in token mode (no principal) and nothing for a malformed name", async () => {
-    expect(callerCan(null, "textures:convert")).toBe(true);
-    expect(callerCan(null, "textures:read")).toBe(true);
+  it("grants everything in token mode, and nothing for a malformed name", async () => {
+    expect(callerCan("token", null, "textures:convert")).toBe(true);
+    expect(callerCan("token", null, "textures:read")).toBe(true);
     // A malformed permission is a programming error; refuse, never grant.
-    expect(callerCan(null, "not-a-permission" as Permission)).toBe(false);
+    expect(callerCan("token", null, "not-a-permission" as Permission)).toBe(false);
+    expect(callerCan("bouncer", principal(), "not-a-permission" as Permission)).toBe(false);
+  });
+
+  it("refuses a null principal in Bouncer mode: no principal never means grant-all", async () => {
+    expect(callerCan("bouncer", null, "textures:read")).toBe(false);
+    expect(callerCan("bouncer", null, "textures:convert")).toBe(false);
   });
 
   it("asks the principal's effective permissions in Bouncer mode", async () => {
     const readOnly = principal({ permissions: ["textures:read"] });
-    expect(callerCan(readOnly, "textures:read")).toBe(true);
-    expect(callerCan(readOnly, "textures:convert")).toBe(false);
-    expect(callerCan(null, "textures:read")).toBe(true);
+    expect(callerCan("bouncer", readOnly, "textures:read")).toBe(true);
+    expect(callerCan("bouncer", readOnly, "textures:convert")).toBe(false);
   });
 });

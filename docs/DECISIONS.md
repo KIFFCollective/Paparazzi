@@ -425,3 +425,17 @@ One short entry per non-obvious choice. Newest at the bottom.
   Future permission changes go this repo first, then a reviewed copy PR into Bouncer
   (TODO). The two permissions and the owner/admin/member grants are exactly the plan's
   10.4 recommendation A.
+- 2026-12-11: Security review fixes on the P1 branch. (1) Token mode now runs only when
+  both Bouncer URLs are unset; exactly one of `BOUNCER_AUTH_URL` / `BOUNCER_APP_URL`
+  set answers 503 `auth_unavailable` (superseding the `not_configured` the auth-URL-only
+  half used to get), because the dangerous half — `BOUNCER_APP_URL` set without
+  `BOUNCER_AUTH_URL` — silently ran token mode, where any leaked `JWT_SECRET` token
+  grants everything while the operator believes Bouncer keys are required. (2)
+  `callerCan` takes the authenticated mode as an explicit argument (`AuthMode` on the
+  context, threaded to the MCP tools): `principal === null` no longer _means_ token
+  mode, so a null principal in Bouncer mode is refused instead of granting all. Tests
+  pin both halves of the half-switched env, the Bouncer-mode null refusal, a
+  wrong-issuer token, and an HS256 algorithm-confusion token signed with the JWKS's
+  public key (jose refuses: an asymmetric JWK is not an HMAC secret and its pinned
+  `alg` must match). The README's deploy section now says to remove `JWT_SECRET` from
+  production when switching to Bouncer mode.

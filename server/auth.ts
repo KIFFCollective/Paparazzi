@@ -24,17 +24,23 @@ import { errorResponse } from "./http.ts";
 //   A bad, revoked or expired credential, and an unreachable auth server, never
 //   reach the handler: the kit fails closed, and its result is mapped onto
 //   Paparazzi's error shape below.
-// - Token mode, on when BOUNCER_AUTH_URL is unset (kept whole for self-hosting,
+// - Token mode, on when both Bouncer URLs are unset (kept whole for self-hosting,
 //   local development and CI; no KIFF service is contacted): the M1 gate, an HS256
 //   JWT signed with JWT_SECRET and minted by scripts/mint-token.ts. The owner is
 //   the token's `sub`, and every permission is granted.
 //
-// Neither mode configured: protected routes answer 503 not_configured, as in M1.
+// Exactly one of the two Bouncer URLs set is a half-switched deployment, never a
+// working configuration: protected routes answer 503 auth_unavailable instead of
+// falling back to token mode, so a missing value cannot quietly reopen the API to
+// hand-minted JWT_SECRET tokens. Neither mode configured at all: 503 not_configured,
+// as in M1.
 
 declare module "void" {
   interface CloudContextVariables {
     /** The owner of uploads and jobs: `principal.id`, or `sub` in token mode. */
     caller: string;
+    /** Which mode authenticated the caller; read by `callerCan`. */
+    authMode: AuthMode;
     /** The caller's principal. Null in token mode, which has no principal. */
     principal: Principal | null;
     /** The organization behind the credential, when Bouncer names one. */
@@ -42,8 +48,13 @@ declare module "void" {
   }
 }
 
+/** The one gate's two configurations. Which one runs is decided by the env, not the caller. */
+export type AuthMode = "bouncer" | "token";
+
 /** What a caller is allowed to do, set by `requireCaller` and read by every handler. */
 type Caller = {
+  /** The mode that authenticated the caller. */
+  mode: AuthMode;
   caller: string;
   principal: Principal | null;
   orgId: string | null;
@@ -69,6 +80,7 @@ export function requireCaller(permission?: Permission) {
       return errorResponse(checked);
     }
     c.set("caller", checked.caller);
+    c.set("authMode", checked.mode);
     c.set("principal", checked.principal);
     c.set("orgId", checked.orgId);
     await next();
@@ -76,16 +88,25 @@ export function requireCaller(permission?: Permission) {
 }
 
 /**
- * True when the caller may act with `permission`. Token mode (no principal) grants
- * everything; Bouncer mode asks the principal's effective permissions. Both HTTP
- * routes (through `requireCaller`) and MCP tools (services/mcp.ts) decide through this
- * one function, so the two interfaces cannot drift.
+ * True when the caller may act with `permission`. `mode` must be the one that
+ * authenticated the caller, not something inferred from the principal: token mode
+ * grants everything (its M1 contract, and it has no principal); Bouncer mode asks the
+ * principal's effective permissions, and a null principal is refused — in Bouncer mode
+ * no principal means nobody was authenticated, never "grant". Both HTTP routes
+ * (through `requireCaller`) and MCP tools (services/mcp.ts) decide through this one
+ * function, so the two interfaces cannot drift.
  */
-export function callerCan(principal: Principal | null, permission: Permission): boolean {
+export function callerCan(
+  mode: AuthMode,
+  principal: Principal | null,
+  permission: Permission,
+): boolean {
   const parsed = parsePermission(permission);
   // A malformed name is a programming error (routes pass literals); refuse, never grant.
   if (parsed === null) return false;
-  return principal === null || can(principal, parsed.resource, parsed.action);
+  if (mode === "token") return true;
+  if (principal === null) return false;
+  return can(principal, parsed.resource, parsed.action);
 }
 
 /** The refusal a caller without `permission` gets, on either interface. */
@@ -122,12 +143,17 @@ function bouncerKit(config: { authUrl: string; audience: string }): Kit {
 /** Reads the Bouncer env values, or the ApiError that fail-closes every route. */
 function bouncerConfig(): { mode: "bouncer"; kit: Kit } | { mode: "token" } | ApiError {
   const authUrl = env.BOUNCER_AUTH_URL;
-  if (!authUrl) return { mode: "token" };
   const audience = env.BOUNCER_APP_URL;
-  if (!audience) {
+  if (!authUrl && !audience) return { mode: "token" };
+  if (!authUrl || !audience) {
+    // One without the other is a half-switched deployment. Answer 503 auth_unavailable
+    // rather than running token mode: falling back would quietly reopen the API to
+    // hand-minted JWT_SECRET tokens exactly when the operator believes Bouncer keys
+    // are required. Both values are needed, and neither is a default for the other.
+    const missing = authUrl ? "BOUNCER_APP_URL" : "BOUNCER_AUTH_URL";
     return new ApiError(
-      "not_configured",
-      "BOUNCER_AUTH_URL is set but BOUNCER_APP_URL is not; API authentication is not configured.",
+      "auth_unavailable",
+      `Bouncer auth needs both BOUNCER_AUTH_URL and BOUNCER_APP_URL; ${missing} is not set.`,
     );
   }
   try {
@@ -147,10 +173,10 @@ async function checkBouncer(
 ): Promise<Caller | ApiError> {
   const { principal, error } = await authKit.authenticate(request);
   if (principal === null) return authRefusal(error);
-  if (permission !== undefined && !callerCan(principal, permission)) {
+  if (permission !== undefined && !callerCan("bouncer", principal, permission)) {
     return missingPermission(permission);
   }
-  return { caller: principal.id, principal, orgId: principal.orgId };
+  return { mode: "bouncer", caller: principal.id, principal, orgId: principal.orgId };
 }
 
 /**
@@ -213,7 +239,7 @@ async function checkToken(header: string | undefined): Promise<Caller | ApiError
     return new ApiError("unauthorized", "The token must name its caller (sub).");
   }
   // Token mode grants every permission (docs/research/auth-with-bouncer.md section 7).
-  return { caller: payload.sub, principal: null, orgId: null };
+  return { mode: "token", caller: payload.sub, principal: null, orgId: null };
 }
 
 function errorText(error: unknown): string {
