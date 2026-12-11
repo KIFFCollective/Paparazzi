@@ -75,6 +75,14 @@ the BC7 difference comes from the encoder's block choices (bc7e through ISPC), n
 its input. The blue channel carries most of it, as expected from bc7e's perceptual
 weights (blue 16 against green 64).
 
+## Result on GitHub
+
+- Run 48749902769 (EPYC 7763) recorded the variants with `--add-variant`: exactly the 16
+  cases above, each byte-identical to the two earlier runs on that CPU.
+- Run 48751904848 (AMD EPYC 9V45, Zen 5, AVX-512): 90 of 90 match the golden data
+  directly, with no variant. Two different AVX-512 CPUs give the same bytes.
+- Run 48753346861 (EPYC 7763): 90 of 90 pass; the 16 cases match the recorded variant.
+
 ## Why not a tolerance on decoded pixels
 
 A tolerance wide enough for the CPU difference would have to allow 5 steps on BC7,

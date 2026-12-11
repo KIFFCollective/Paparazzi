@@ -558,5 +558,6 @@ One short entry per non-obvious choice. Newest at the bottom.
   the same tools, accepted only by exact match, never for a changed header.
   `--add-variant` (also the workflow's `add_variant` input, which uploads the manifest)
   records them; `--update` drops them, so record them again after accepting an upgrade.
-  The CPU variant here was recorded on GitHub's AMD EPYC 7763. Measurements and the
+  The CPU variant here was recorded on GitHub's AMD EPYC 7763; an EPYC 9V45 (AVX-512)
+  matched the golden data with no variant. Measurements and the
   rejected options (tolerance, pinning the SIMD level): `docs/research/golden-cpu-dispatch.md`.

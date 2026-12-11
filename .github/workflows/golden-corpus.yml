@@ -17,8 +17,6 @@ on:
           only) and upload the manifest as an artifact to review and commit.
         type: boolean
         default: false
-  # TEMPORARY: investigation of the first CI failure. Remove before merge.
-  pull_request:
 
 permissions:
   contents: read
