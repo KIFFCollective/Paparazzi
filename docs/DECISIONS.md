@@ -526,3 +526,17 @@ One short entry per non-obvious choice. Newest at the bottom.
   prefix and split into `warnings` in the view, which needs no database migration.
 - 2026-12-11: The golden corpus runs weekly and on demand in GitHub Actions
   (`golden-corpus.yml`), not on every push: it builds the converter image first.
+- 2026-12-11: The golden corpus keeps zero tolerance and records exact per-CPU variants.
+  The first GitHub run (AMD EPYC 7763, AVX2) failed 16 ctt cases (12 BC7, four 16-bit or
+  float) that pass on the maintainer's Zen 5 (AVX-512). Cause: ctt picks SIMD code at run
+  time (fearless_simd levels and the ISPC kernels' sse2/sse4/avx2/avx512skx versions), with
+  no override. Same binaries, packages and tool versions on both, and two runner runs were
+  byte-identical, so it is neither nondeterminism nor image drift. Differences: BC7 at most
+  5 of 255 steps, 16-bit unorm 1 step, half float 1 ULP, float 8 ULP. A pixel tolerance that
+  wide would pass ctt 0.5.0's changes to the same 16-bit and float cases (1 step, 1 ULP), so
+  instead a manifest entry may list `variants`: texture digests another CPU produced from
+  the same tools, accepted only by exact match, never for a changed header.
+  `--add-variant` (also the workflow's `add_variant` input, which uploads the manifest)
+  records them; `--update` drops them, so record them again after accepting an upgrade.
+  The CPU variant here was recorded on GitHub's AMD EPYC 7763. Measurements and the
+  rejected options (tolerance, pinning the SIMD level): `docs/research/golden-cpu-dispatch.md`.

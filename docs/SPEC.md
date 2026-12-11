@@ -83,6 +83,11 @@ Dropped: sharp, bmp-js, bcn-encdec-wasm, a pure npm approach.
 - Repo https://github.com/cwfitzgerald/ctt, v0.6.1, 2026-10-28. Young
   (first release 2026-03-09, one main author). 0.6.1 fixes an etcpak crash
   on CPUs without AVX2.
+- Picks SIMD code at run time, with no flag to fix it: fearless_simd levels
+  (AVX-512 or AVX2 and lower) and ISPC kernels for sse2, sse4, avx2 and avx512skx.
+  BC7 (bc7e) and 16-bit or float outputs from 8-bit sources differ slightly between an
+  AVX2 and an AVX-512 CPU, each deterministic (2026-12-11,
+  `docs/research/golden-cpu-dispatch.md`).
 - Reads PNG (8 and 16 bit), JPG, TIFF, BMP, WebP, GIF, EXR, Radiance HDR,
   and uncompressed DDS and KTX2, detected from bytes. Animated or multi-page
   files give only the first frame. Tested 2026-11-06 in the image: TGA fails
@@ -906,7 +911,8 @@ Quality and operations
 - Output verification: unit tests for validation, state transitions and
   routing; smoke scripts for real conversions; a golden corpus
   (`node scripts/golden.ts`, 2026-12-10) that fails on any change to texture
-  data or loader-visible headers.
+  data or loader-visible headers. Outputs that differ by CPU (ctt's run-time SIMD
+  choice) are recorded per CPU and still compared exactly (DECISIONS 2026-12-11).
 - [?] Logging: each step's exit code, warnings and trimmed stderr in D1,
   the full log in the outputs bucket under `jobs/<jobId>/log.txt`.
 

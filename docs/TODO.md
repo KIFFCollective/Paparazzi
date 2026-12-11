@@ -52,6 +52,15 @@ items need a person (accounts, money, legal, decisions).
 
 ## Later
 
+- **[Operator] Pin ctt's SIMD level?** Outputs differ slightly by CPU (AVX2 against
+  AVX-512), also between Cloudflare hosts. Pinning needs a patched fearless_simd and the
+  ISPC kernels built from source for one target, and changes encoder speed. Only worth it
+  if byte-identical repeat conversions matter (`docs/research/golden-cpu-dispatch.md`).
+- **[Agent] When the weekly golden run fails only on ctt texture data** (same tools, same
+  headers), check the CPU it printed. If it is a CPU kind with no recorded variant, run the
+  workflow by hand with `add_variant`, review the uploaded manifest and commit it. Any
+  other failure is a real change.
+
 - **[Operator] Probe route: decide when to retire it.** `POST /api/m0/probe` is kept as a
   regression check on the deployed container (cpuinfo, cold start, 150 MiB round trip).
   Run it after deploys that touch the image or the sandbox code. When it stops being
