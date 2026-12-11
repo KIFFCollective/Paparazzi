@@ -61,6 +61,7 @@ Then apply the R2 lifecycle rules (`infra/r2/README.md`). Retention periods live
 ```sh
 node scripts/fetch-fixtures.ts                            # test images into test/fixtures/
 node scripts/smoke-image.ts                               # tool chains, plain Docker
+node scripts/golden.ts                                    # outputs unchanged? (after tool upgrades)
 node --env-file=.env scripts/smoke-convert.ts <base-url>  # every lane through the API
 node --env-file=.env scripts/smoke-mcp.ts <base-url>      # one job through MCP
 ```

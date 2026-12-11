@@ -47,6 +47,16 @@ describe("splitCubemapDds", () => {
     });
   });
 
+  it("handles a Node Buffer that sits inside a larger one, as small files do", () => {
+    const cube = makeCubemap(4);
+    const pool = Buffer.alloc(cube.length + 64);
+    pool.set(cube, 64);
+    const { faces } = splitCubemapDds(pool.subarray(64));
+    const view = new DataView(faces[0].buffer);
+    expect(view.getUint32(112, true)).toBe(0); // the cube face flags are gone
+    expect(view.getUint32(136, true)).toBe(0);
+  });
+
   it("writes plain 2D headers: no cube flags, one mip, array size 1", () => {
     const face = splitCubemapDds(makeCubemap(4)).faces[0]!;
     const view = new DataView(face.buffer);

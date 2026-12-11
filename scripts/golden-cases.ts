@@ -1,0 +1,128 @@
+// The golden corpus cases: every output format at least once, plus one case for each
+// routing step or option that changes pixels. Inputs are the committed files in
+// test/golden/inputs/. Names must be unique; they are the keys of the manifest.
+
+import { FORMATS } from "../server/services/formats.ts";
+import { type OutputSpec, QUALITIES } from "../server/services/options.ts";
+
+export type GoldenCase = { name: string; input: string; output: OutputSpec };
+
+/**
+ * DDS has no sRGB version of these two, so ctt fails on an sRGB source (docs/TODO.md).
+ * They are read as linear here.
+ */
+const NEEDS_LINEAR = ["r8unorm", "rg8unorm"];
+
+/** One case per format, from the 64x64 colour or HDR input. */
+const everyFormat: GoldenCase[] = FORMATS.map((format) => ({
+  name: `format-${format.id}`,
+  input: format.range === "hdr" ? "hdr.exr" : "color.png",
+  output: {
+    format: format.id,
+    ...(NEEDS_LINEAR.includes(format.id) && { colorSpace: "linear" as const }),
+  },
+}));
+
+/** The quality presets we map to each encoder's own levels (SPEC 3.4). */
+const everyQuality: GoldenCase[] = [
+  ["bc7", "color.png"],
+  ["astc_6x6", "color.png"],
+  ["bc6h", "hdr.exr"],
+  ["astc_hdr_4x4", "hdr.exr"],
+  ["astc_hdr_6x6", "hdr.exr"],
+  ["uastc_hdr_6x6", "hdr.exr"],
+].flatMap(([format, input]) =>
+  QUALITIES.filter((quality) => quality !== "normal").map((quality) => ({
+    name: `quality-${format}-${quality}`,
+    input,
+    output: { format, quality },
+  })),
+);
+
+/** Every input kind the sniffer accepts, through its decoder, to uncompressed pixels. */
+const everyInput: GoldenCase[] = [
+  "color.jpg",
+  "color.tif",
+  "color.bmp",
+  "color.gif",
+  "color.webp",
+  "color.avif",
+  "color.jxl",
+  "rgba8.dds",
+  "hdr.hdr",
+  "rgba16f.ktx2",
+].map((input) => ({
+  name: `input-${input.replace(".", "-")}`,
+  input,
+  output: {
+    format: input.startsWith("hdr") || input.startsWith("rgba16f") ? "rgba16float" : "rgba8unorm",
+  },
+}));
+
+const options: GoldenCase[] = [
+  // Usage presets.
+  { name: "usage-normal", input: "normal.png", output: { usage: "normal" } },
+  { name: "usage-mask", input: "color.png", output: { usage: "mask" } },
+  // Mip filters, for both tools.
+  ...(["catmull-rom", "gaussian", "lanczos3"] as const).flatMap((mipFilter) => [
+    { name: `mip-ctt-${mipFilter}`, input: "color.png", output: { format: "bc7", mipFilter } },
+    {
+      name: `mip-basisu-${mipFilter}`,
+      input: "hdr.exr",
+      output: { format: "astc_hdr_4x4", mipFilter },
+    },
+  ]),
+  { name: "no-mipmaps", input: "color.png", output: { format: "bc7", mipmaps: false } },
+  // A size that is not a multiple of any block size.
+  { name: "odd-bc7", input: "odd.png", output: { format: "bc7" } },
+  { name: "odd-astc_6x6", input: "odd.png", output: { format: "astc_6x6" } },
+  // How the source is read and how alpha is written.
+  { name: "linear-source", input: "color.png", output: { format: "bc7", colorSpace: "linear" } },
+  { name: "premultiplied", input: "color.png", output: { format: "bc7", alpha: "premultiplied" } },
+  { name: "flip-y", input: "color.png", output: { format: "rgba8unorm", flipY: true } },
+  // Supercompression.
+  {
+    name: "ktx2-zstd",
+    input: "color.png",
+    output: { format: "bc7", container: "ktx2", supercompression: "zstd" },
+  },
+  {
+    name: "ktx2-zlib",
+    input: "color.png",
+    output: { format: "bc7", container: "ktx2", supercompression: "zlib" },
+  },
+  {
+    name: "ktx2-basisu-zstd",
+    input: "hdr.exr",
+    output: { format: "astc_hdr_4x4", supercompression: "zstd" },
+  },
+  // Animation.
+  { name: "animation-array", input: "anim.webp", output: { format: "rgba8unorm" } },
+  { name: "animation-first", input: "anim.webp", output: { format: "bc7", frames: "first" } },
+  // Cubemaps, uncompressed so that face order and orientation are in the hashes.
+  { name: "cube-cross", input: "cross.png", output: { format: "rgba8unorm", cubemap: "cross" } },
+  { name: "cube-strip", input: "strip.png", output: { format: "rgba8unorm", cubemap: "strip" } },
+  {
+    name: "cube-panorama",
+    input: "panorama.exr",
+    output: { format: "rgba16float", cubemap: "panorama" },
+  },
+  {
+    name: "cube-panorama-bc6h",
+    input: "panorama.exr",
+    output: { format: "bc6h", cubemap: "panorama" },
+  },
+  // The cubemap lane through our face splitter and basisu.
+  {
+    name: "cube-panorama-astc_hdr_6x6",
+    input: "panorama.exr",
+    output: { format: "astc_hdr_6x6", cubemap: "panorama" },
+  },
+];
+
+export const GOLDEN_CASES: GoldenCase[] = [
+  ...everyFormat,
+  ...everyQuality,
+  ...everyInput,
+  ...options,
+];
