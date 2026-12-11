@@ -1,7 +1,8 @@
 // Runs one conversion through the MCP endpoint, the way an agent would: list_formats,
 // create_upload, PUT the parts over HTTP, complete_upload, submit_job, poll
 // get_job_status, get_result, then download the file. Also checks that a bad request
-// comes back as a readable tool error. Manual script, never in CI.
+// comes back as a readable tool error. When the server has LINK_SIGNING_SECRET, the file
+// moves over the signed URLs with no Authorization header. Manual script, never in CI.
 //
 //   node scripts/smoke-mcp.ts http://localhost:5173 [fixture] [format]
 //
@@ -44,11 +45,23 @@ const created = await step("create_upload", () =>
   callTool<UploadView>("create_upload", { fileName: fixture, size: bytes.length }),
 );
 if (created.isError) throw new Error(created.text);
-// The part URLs are absolute over MCP; the HTTP client wants a path.
-const partUrlTemplate = created.value.partUrlTemplate.replace(baseUrl, "");
-await step("PUT parts over HTTP", () =>
-  http.putParts({ ...created.value, partUrlTemplate }, bytes),
-);
+// With signed links, the URLs carry their own proof and no header is sent.
+const signed = created.value.partUrlTemplate.includes("signature=");
+await step(`PUT parts over HTTP (${signed ? "signed URLs" : "with the header"})`, async () => {
+  const { partCount, partSize, partUrlTemplate } = created.value;
+  if (!signed) {
+    // The part URLs are absolute over MCP; the HTTP client wants a path.
+    const template = partUrlTemplate.replace(baseUrl, "");
+    return http.putParts({ ...created.value, partUrlTemplate: template }, bytes);
+  }
+  for (let n = 1; n <= partCount; n++) {
+    const response = await fetch(partUrlTemplate.replace("{n}", String(n)), {
+      method: "PUT",
+      body: new Uint8Array(bytes.subarray((n - 1) * partSize, n * partSize)),
+    });
+    if (!response.ok) throw new Error(`part ${n}: ${response.status} ${await response.text()}`);
+  }
+});
 
 const completed = await step("complete_upload", () =>
   callTool<UploadView>("complete_upload", { uploadId: created.value.id }),
@@ -99,9 +112,8 @@ const result = await step("get_result", () =>
 if (result.isError) throw new Error(result.text);
 
 const download = await step("download", async () => {
-  const response = await fetch(result.value.downloadUrl, {
-    headers: { authorization: http.authorization },
-  });
+  const headers: Record<string, string> = signed ? {} : { authorization: http.authorization };
+  const response = await fetch(result.value.downloadUrl, { headers });
   return { status: response.status, bytes: (await response.arrayBuffer()).byteLength };
 });
 if (download.status !== 200 || download.bytes !== result.value.bytes) {

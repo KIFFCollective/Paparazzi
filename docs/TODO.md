@@ -5,6 +5,10 @@ items need a person (accounts, money, legal, decisions).
 
 ## Now
 
+- **[Operator] Set `LINK_SIGNING_SECRET` in production, then deploy** (README, Deploy).
+  Until then OAuth MCP clients still cannot move files. After the deploy, run one
+  conversion from a real OAuth client, and check in the dashboard that Workers Logs are
+  off, or on with query string redaction (README).
 - **[Operator] Bouncer P5 before the first production key** (research doc section 9):
   add Paparazzi to `AUTH_OAUTH_RESOURCES` on the auth server (B6, the `appid=origin`
   form from Bouncer PR #20), deploy Paparazzi with `BOUNCER_AUTH_URL` and

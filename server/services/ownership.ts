@@ -110,6 +110,22 @@ export async function ownedJob(db: Sql, id: string, owner: string): Promise<Job>
   return toJob(row);
 }
 
+/**
+ * Who owns a row, for checking a signed link (services/links.ts): such a request names
+ * no caller, and the signature covers the owner. Never answer a request with this value.
+ */
+export async function ownerOfRow(
+  db: Sql,
+  table: "uploads" | "jobs",
+  id: string,
+): Promise<string | undefined> {
+  const { results } = await db
+    .prepare(`SELECT owner FROM ${table} WHERE id = ?`)
+    .bind(id)
+    .all<{ owner: string }>();
+  return results[0]?.owner;
+}
+
 // --- Creating a job under the owner's concurrency cap ------------------------------
 
 /** The columns a submit fills in; the rest get their defaults in SQL. */

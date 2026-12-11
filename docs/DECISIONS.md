@@ -496,3 +496,25 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-10: Go-live step 6 added `paparazzi.kiff.website` as a custom domain.
   `void domain add` wrote the route to `void.lock.json` but not to `void.config.ts`, so
   it is listed there by hand; without it a later deploy would remove the domain.
+- 2026-12-10: MCP tools return signed links, signed by the Worker, not R2 presigned
+  URLs (SPEC 7.2). Found in production: an OAuth MCP client does not share its token
+  with its shell, so it could not move files. R2 presigned URLs would need the S3 key
+  pair and `aws4fetch`, put the account ID in URLs, and go around the Worker, which
+  stores part etags in D1, refuses parts for closed uploads and sets the download
+  headers (`nosniff`, attachment). Our own HMAC keeps all of that and uses only
+  WebCrypto. The cost is that bytes still pass through the Worker, as before.
+- 2026-12-10: A signed link is checked for permission and ownership when issued, not
+  when used, and is not stored. Asking Bouncer again on use is not possible without a
+  credential, and a table of live links would be state to keep for a 15-minute window.
+  So a revoked key's links last up to 15 minutes; changing `LINK_SIGNING_SECRET` ends
+  them all. The secret is separate from `JWT_SECRET`, which Bouncer mode removes.
+- 2026-12-10: Owner decision: Workers Logs stay off unless someone opts in.
+  `void.config.ts` has no `observability` block, not even `enabled: false`, which would
+  override a dashboard opt-in on every deploy. Anyone opting in must set
+  `observability: { enabled: true, redact_query_string: true }` together, because
+  invocation logs record request URLs and those carry link signatures. The hex
+  signature is only an extra: Cloudflare documents URL redaction of long hex runs for
+  Tail Workers, not for `wrangler tail` or stored logs.
+- 2026-12-10: Upload commands only name a file made of harmless ASCII characters,
+  otherwise a stand-in the client copies its file to. Quoting each shell separately
+  would need the server to know the shell, and a wrong guess runs the file name.

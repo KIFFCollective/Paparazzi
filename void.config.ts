@@ -23,6 +23,10 @@ export default defineConfig({
     // The public hostname. BOUNCER_APP_URL and the auth server's token audience must match it.
     routes: [{ pattern: "paparazzi.kiff.website", custom_domain: true }],
 
+    // No observability block: Workers Logs stay off unless someone opts in. Anyone who
+    // does must set { enabled: true, redact_query_string: true } together, because signed
+    // links carry their signature in the query string (docs/SPEC.md 7.2).
+
     // Two buckets so each has its own lifecycle rules (docs/SPEC.md 6.1).
     // Code wraps them with createStorage(env.UPLOADS) and createStorage(env.OUTPUTS).
     // Both buckets must exist before `void deploy`: Void creates D1 and queues but not

@@ -587,7 +587,8 @@ function resolvePermission(argument: string, values: Map<string, string>): strin
 }
 
 function requireCallerPermissions(source: string, values: Map<string, string>): string[] {
-  return [...source.matchAll(/requireCaller\(([^)]*)\)/g)]
+  // requireCallerOrLink takes the permission first and the link operation second.
+  return [...source.matchAll(/requireCaller(?:OrLink)?\(([^),]*)/g)]
     .map((match) => resolvePermission(match[1], values))
     .sort();
 }
@@ -622,6 +623,14 @@ describe("the route files' permission wiring", () => {
       expected.map(({ file, permissions }) => `${file}: ${[...permissions].sort().join(" ")}`),
     );
 
+    // Signed links reach exactly two routes, each for one operation (SPEC 7.2).
+    const linked = expected
+      .map(({ file }) =>
+        /requireCallerOrLink\([^,]*, "([a-z-]+)"\)/.exec(readFileSync(file, "utf8")),
+      )
+      .flatMap((match) => (match ? [match[1]] : []));
+    expect(linked).toEqual(["put-parts", "get-result"]);
+
     // The MCP route authenticates through its own gate, which wears the OAuth face
     // (server/auth.ts, stage P2) and takes no string permission: each tool checks its
     // own through the same callerCan.
@@ -637,7 +646,9 @@ describe("the route files' permission wiring", () => {
     const guards = [...toolsFile.matchAll(/requirePermission\(context, ([^)]+)\)/g)].map((m) =>
       resolvePermission(m[1], values),
     );
+    // create_upload, refresh_upload_links, complete_upload and submit_job convert.
     expect(guards.sort()).toEqual([
+      TEXTURES_CONVERT,
       TEXTURES_CONVERT,
       TEXTURES_CONVERT,
       TEXTURES_CONVERT,

@@ -39,6 +39,8 @@ export async function resultResponse(
     "Content-Type": "application/octet-stream",
     "Content-Disposition": `attachment; filename="${resultFileName(job)}"`,
     "X-Content-Type-Options": "nosniff",
+    // A result belongs to one owner, and its URL may carry a signature.
+    "Cache-Control": "private, no-store",
     "Accept-Ranges": "bytes",
     ETag: head.httpEtag,
   });

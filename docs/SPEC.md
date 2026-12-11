@@ -563,7 +563,7 @@ HTTP API (built in M1a; every route but health and formats goes through the gate
 MCP tools
 
 - create_upload, complete_upload, submit_job, get_job_status, get_result,
-  list_formats
+  list_formats, and refresh_upload_links when signed links are on (7.2)
 - Parts are sent over HTTP even when the agent uses MCP; `create_upload`
   returns the part URLs and part size.
 - Validation errors must be readable by an agent so it can self-correct.
@@ -605,7 +605,7 @@ MCP tools
 Every upload uses R2 multipart through the Workers binding, so each request
 stays under the Worker body limit (100 MB on Free and Pro zones) while
 files can be up to about 5 TiB. [CF] One code path for small and large
-files: a small file is a one-part upload. No presigned URLs, so no
+files: a small file is a one-part upload. No R2 presigned URLs, so no
 `aws4fetch`, no CORS setup and no account ID in URLs.
 
 1. `POST /api/uploads` with file name, size and type. The service calls
@@ -643,6 +643,41 @@ Downloads [VOID]
 - A route streams the output from `OUTPUTS.get()` with `nosniff` and
   `Content-Disposition: attachment`, so auth and quotas apply. Range
   requests let clients resume big downloads.
+
+### 7.2 Signed links for MCP clients
+
+An MCP client signed in with OAuth keeps its token to itself, so its shell
+cannot send the `Authorization` header the part and result routes need. With
+`LINK_SIGNING_SECRET` set (at least 32 characters, used for nothing else),
+the MCP tools return signed URLs instead (`server/services/links.ts`):
+
+- `?expires=<unix seconds>&signature=<hex>`, an HMAC-SHA256 (WebCrypto) over
+  the operation, the upload or job ID, its owner and the expiry. Compared
+  with `crypto.subtle.verify`, which takes constant time.
+- Two operations only: send the parts of one upload (`PUT
+  /api/uploads/:id/parts/:n`) and download one job's result (`GET
+  /api/jobs/:id/result`). No other route reads the signature.
+- Links expire after 15 minutes. `refresh_upload_links` (open uploads, only
+  the missing parts) and `get_result` give new ones.
+- Permission and ownership are checked when a link is issued, not when it is
+  used: revoking a key or token leaves its links working until they expire.
+  The upload's status and the result's expiry are still checked on use.
+  Changing the secret ends every link at once.
+- A request with an `Authorization` header is judged by the header alone.
+- The tool answers carry a ready-to-run curl `command`, `linksExpireAt` and
+  `nextStep`, and the server sends the whole flow as MCP `instructions`. A
+  client without a shell cannot upload; it can give the user the command, or
+  a download link to open in a browser.
+- Signatures are never logged by the app. Workers Logs are off unless someone
+  opts in, and opting in must set `observability` to
+  `{ enabled: true, redact_query_string: true }` together, in the config or
+  the dashboard. A live tail may show full URLs.
+- Commands are for a POSIX shell. A user's file name appears in one only when
+  it is plain ASCII letters, digits, `.`, `_`, `-` and spaces; otherwise the
+  command reads a stand-in name the client copies the file to. URLs are single
+  quoted.
+- Downloads are sent with `Cache-Control: private, no-store`.
+- Without the secret nothing changes: plain URLs that need the header.
 
 ## 8. Job lifecycle
 

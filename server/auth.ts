@@ -13,6 +13,9 @@ import { env } from "void/env";
 import { ALL_PERMISSIONS } from "./permissions.ts";
 import { ApiError } from "./services/errors.ts";
 import { errorResponse } from "./http.ts";
+import { type LinkOperation, usableLinkSecret, verifyLink } from "./services/links.ts";
+import { ownerOfRow } from "./services/ownership.ts";
+import { primarySql } from "./services/primary.ts";
 
 // One gate for every API route and MCP tool call (docs/research/auth-with-bouncer.md,
 // sections 3, 5 and 7). Two modes behind one `requireCaller`:
@@ -45,7 +48,7 @@ declare module "void" {
     /** The owner of uploads and jobs: `principal.id`, or `sub` in token mode. */
     caller: string;
     /** Which mode authenticated the caller; read by `callerCan`. */
-    authMode: AuthMode;
+    authMode: CallerSource;
     /** The caller's principal. Null in token mode, which has no principal. */
     principal: Principal | null;
     /** The organization behind the credential, when Bouncer names one. */
@@ -55,6 +58,9 @@ declare module "void" {
 
 /** The one gate's two configurations. Which one runs is decided by the env, not the caller. */
 export type AuthMode = "bouncer" | "token";
+
+/** How a request got in: one of the two modes, or a signed link, which holds no permissions. */
+export type CallerSource = AuthMode | "link";
 
 /** What a caller is allowed to do, set by `requireCaller` and read by every handler. */
 type Caller = {
@@ -93,6 +99,47 @@ export function requireCaller(permission?: Permission) {
 }
 
 /**
+ * The gate for the two routes a signed link may reach: part upload and result download
+ * (services/links.ts). A request with an Authorization header, or any request while
+ * LINK_SIGNING_SECRET is not set, goes through `requireCaller` as on every other route.
+ * A request with a `signature` and no header acts as the row's owner, for this one
+ * operation on the row the path names. Permission and ownership were checked when the
+ * link was made, so revoking a key does not stop its links until they expire.
+ */
+export function requireCallerOrLink(permission: Permission, operation: LinkOperation) {
+  const requireHeader = requireCaller(permission);
+  return defineMiddleware(async (c, next) => {
+    const secret = usableLinkSecret(env.LINK_SIGNING_SECRET);
+    const signature = c.req.query("signature");
+    if (!secret || signature === undefined || c.req.header("authorization") !== undefined) {
+      return requireHeader(c, next);
+    }
+    const id = c.req.param("id") ?? "";
+    const table = operation === "put-parts" ? "uploads" : "jobs";
+    const owner = await ownerOfRow(primarySql(), table, id);
+    const valid =
+      owner !== undefined &&
+      (await verifyLink(secret, operation, id, owner, c.req.query("expires"), signature));
+    // One answer for a bad, expired or unknown link, so it says nothing about the row.
+    if (!valid) {
+      return errorResponse(
+        new ApiError(
+          "unauthorized",
+          "This link is invalid or has expired. Call the MCP tool again for a new one " +
+            "(refresh_upload_links for uploads, get_result for downloads).",
+        ),
+      );
+    }
+    c.set("caller", owner);
+    // A link is neither mode: with no principal, callerCan refuses it everything.
+    c.set("authMode", "link");
+    c.set("principal", null);
+    c.set("orgId", null);
+    await next();
+  });
+}
+
+/**
  * True when the caller may act with `permission`. `mode` must be the one that
  * authenticated the caller, not something inferred from the principal: token mode
  * grants everything (its M1 contract, and it has no principal); Bouncer mode asks the
@@ -102,7 +149,7 @@ export function requireCaller(permission?: Permission) {
  * function, so the two interfaces cannot drift.
  */
 export function callerCan(
-  mode: AuthMode,
+  mode: CallerSource,
   principal: Principal | null,
   permission: Permission,
 ): boolean {
