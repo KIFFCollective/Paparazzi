@@ -10,6 +10,7 @@ import { parsePermission } from "@kiffcollective/bouncer-core";
 import { verify } from "hono/jwt";
 import { defineMiddleware } from "void";
 import { env } from "void/env";
+import { ALL_PERMISSIONS } from "./permissions.ts";
 import { ApiError } from "./services/errors.ts";
 import { errorResponse } from "./http.ts";
 
@@ -34,6 +35,10 @@ import { errorResponse } from "./http.ts";
 // falling back to token mode, so a missing value cannot quietly reopen the API to
 // hand-minted JWT_SECRET tokens. Neither mode configured at all: 503 not_configured,
 // as in M1.
+//
+// Stage P2 adds the MCP route's OAuth face below: `requireMcpCaller` (the same
+// authentication plus RFC 9728's WWW-Authenticate challenges) and the protected
+// resource metadata document at /.well-known/oauth-protected-resource.
 
 declare module "void" {
   interface CloudContextVariables {
@@ -140,24 +145,42 @@ function bouncerKit(config: { authUrl: string; audience: string }): Kit {
   return kit;
 }
 
-/** Reads the Bouncer env values, or the ApiError that fail-closes every route. */
-function bouncerConfig(): { mode: "bouncer"; kit: Kit } | { mode: "token" } | ApiError {
+/** The Bouncer env values, read by the gate and the metadata route alike. */
+function bouncerUrls(): { authUrl: string; audience: string } | "unset" | "half-set" {
   const authUrl = env.BOUNCER_AUTH_URL;
   const audience = env.BOUNCER_APP_URL;
-  if (!authUrl && !audience) return { mode: "token" };
-  if (!authUrl || !audience) {
+  if (!authUrl && !audience) return "unset";
+  if (!authUrl || !audience) return "half-set";
+  // The audience is the app's own origin. A trailing slash would make the kit's
+  // audience, the metadata document's `resource` and the `resource_metadata` URL three
+  // different strings (and the first two must be one: clients send the document's
+  // `resource` as RFC 8707's parameter, which comes back as the token's `aud`), so it
+  // is stripped once here, where every reader gets the value.
+  return { authUrl, audience: audience.replace(/\/+$/, "") };
+}
+
+/** The 503 every Bouncer-mode surface answers when only one of the two URLs is set. */
+function halfSetError(): ApiError {
+  const missing = env.BOUNCER_AUTH_URL ? "BOUNCER_APP_URL" : "BOUNCER_AUTH_URL";
+  return new ApiError(
+    "auth_unavailable",
+    `Bouncer auth needs both BOUNCER_AUTH_URL and BOUNCER_APP_URL; ${missing} is not set.`,
+  );
+}
+
+/** Reads the Bouncer env values, or the ApiError that fail-closes every route. */
+function bouncerConfig(): { mode: "bouncer"; kit: Kit } | { mode: "token" } | ApiError {
+  const urls = bouncerUrls();
+  if (urls === "unset") return { mode: "token" };
+  if (urls === "half-set") {
     // One without the other is a half-switched deployment. Answer 503 auth_unavailable
     // rather than running token mode: falling back would quietly reopen the API to
     // hand-minted JWT_SECRET tokens exactly when the operator believes Bouncer keys
     // are required. Both values are needed, and neither is a default for the other.
-    const missing = authUrl ? "BOUNCER_APP_URL" : "BOUNCER_AUTH_URL";
-    return new ApiError(
-      "auth_unavailable",
-      `Bouncer auth needs both BOUNCER_AUTH_URL and BOUNCER_APP_URL; ${missing} is not set.`,
-    );
+    return halfSetError();
   }
   try {
-    return { mode: "bouncer", kit: bouncerKit({ authUrl, audience }) };
+    return { mode: "bouncer", kit: bouncerKit(urls) };
   } catch (error) {
     // createKit checks its config and throws KitConfigError; env's url() validation
     // already rejects bad values at startup, so this only fires on a broken
@@ -240,6 +263,156 @@ async function checkToken(header: string | undefined): Promise<Caller | ApiError
   }
   // Token mode grants every permission (docs/research/auth-with-bouncer.md section 7).
   return { mode: "token", caller: payload.sub, principal: null, orgId: null };
+}
+
+// --- MCP OAuth face (stage P2) ------------------------------------------------------
+
+/** The shape of the metadata document (RFC 9728 section 2). */
+export type ProtectedResourceMetadata = {
+  /** The app's resource identifier: its origin, the one OAuth audience. */
+  resource: string;
+  /** Issuer identifiers of the authorization servers that can issue tokens for it. */
+  authorization_servers: string[];
+  /** The scopes authorization requests can name, exactly the app's permissions. */
+  scopes_supported: Permission[];
+  /** How a bearer token may be sent; only the Authorization header is accepted. */
+  bearer_methods_supported: string[];
+  /** Display name, shown on the authorization server's consent page. */
+  resource_name: string;
+};
+
+/**
+ * The RFC 9728 document served at `/.well-known/oauth-protected-resource`: what an MCP
+ * client reads to find the authorization server and the scopes to ask for
+ * (docs/research/auth-with-bouncer.md section 4). Only Bouncer mode has one — token
+ * mode has no OAuth, so the route answers 404 instead — and a half-switched env
+ * answers the same 503 as the gate, never a document naming a server that cannot issue
+ * tokens for this app.
+ */
+export function protectedResourceMetadata(): ProtectedResourceMetadata | ApiError {
+  const urls = bouncerUrls();
+  if (urls === "half-set") return halfSetError();
+  if (urls === "unset") {
+    return new ApiError("not_found", "There is no OAuth metadata in token mode.");
+  }
+  return {
+    // The resource identifier is the configured audience: the one string clients send
+    // as RFC 8707's `resource` parameter, which the kit then checks as the token's aud.
+    resource: urls.audience,
+    // The auth server's issuer identifier (RFC 8414): its origin, as the kit checks iss.
+    authorization_servers: [new URL(urls.authUrl).origin],
+    scopes_supported: [...ALL_PERMISSIONS],
+    // The gate reads the Authorization header only, never body or query (RFC 6750 §2).
+    bearer_methods_supported: ["header"],
+    resource_name: "Paparazzi",
+  };
+}
+
+/**
+ * The MCP route's gate: the same authentication as `requireCaller`, wearing the OAuth
+ * face the MCP spec requires (docs/research/auth-with-bouncer.md section 4). Its 401s
+ * carry a Bearer challenge pointing at the metadata document and naming the scopes
+ * (RFC 9728 §5.1; the discovery an MCP client needs arrives with the refusal itself),
+ * and a caller who authenticated but holds none of Paparazzi's permissions is refused
+ * with 403 `error="insufficient_scope"` naming them: every tool needs one of the two,
+ * so such a caller can do nothing here, and the MCP spec's step-up flow wants that
+ * answer as one 403 rather than a tool error each. Token mode has no OAuth to
+ * advertise, so its answers are exactly `requireCaller`'s.
+ */
+export function requireMcpCaller() {
+  return defineMiddleware(async (c, next) => {
+    const config = bouncerConfig();
+    // A broken or half-set Bouncer configuration is fail-closed exactly like the HTTP
+    // gate, and carries no challenge: there is no working OAuth to point at.
+    if (config instanceof ApiError) return errorResponse(config);
+    if (config.mode === "token") {
+      const checked = await checkToken(c.req.header("authorization"));
+      if (checked instanceof ApiError) return errorResponse(checked);
+      c.set("caller", checked.caller);
+      c.set("authMode", checked.mode);
+      c.set("principal", checked.principal);
+      c.set("orgId", checked.orgId);
+      await next();
+      return;
+    }
+    const checked = await checkBouncer(config.kit, c.req.raw, undefined);
+    if (checked instanceof ApiError) {
+      return errorResponse(checked, mcpChallenge(config.kit.config.audience, checked, c.req.raw));
+    }
+    if (!holdsAnyPaparazziPermission(checked.principal)) {
+      return errorResponse(
+        missingEveryPermission(),
+        insufficientScopeChallenge(config.kit.config.audience),
+      );
+    }
+    c.set("caller", checked.caller);
+    c.set("authMode", checked.mode);
+    c.set("principal", checked.principal);
+    c.set("orgId", checked.orgId);
+    await next();
+  });
+}
+
+/** The refusal a caller with none of Paparazzi's permissions gets on the MCP route. */
+function missingEveryPermission(): ApiError {
+  return new ApiError(
+    "forbidden",
+    `Your key or token holds none of Paparazzi's permissions: ${ALL_PERMISSIONS.join(", ")}.`,
+  );
+}
+
+/**
+ * True when the principal may do something on the MCP route at all: it holds at least
+ * one of Paparazzi's permissions. The tools still check their own, so a read-only key
+ * passes here and keeps its read tools — this check only refuses the caller for whom
+ * every tool would refuse. A null principal cannot reach here (checkBouncer refuses
+ * it first) and callerCan refuses one anyway: fail closed.
+ */
+function holdsAnyPaparazziPermission(principal: Principal | null): boolean {
+  return ALL_PERMISSIONS.some((permission) => callerCan("bouncer", principal, permission));
+}
+
+/**
+ * The challenge for a refusal on the MCP route, or null when none belongs there. Only
+ * the 401s carry one: the 503s (auth server unreachable, rate limited) mean "retry",
+ * not "sign in", and the kit's CSRF 403 is an origin problem, not a scope one. A
+ * credential that arrived but failed is named `invalid_token`; RFC 6750 §3 leaves
+ * requests without any credential a plain challenge.
+ */
+function mcpChallenge(audience: string, refusal: ApiError, request: Request): string | null {
+  if (refusal.code !== "unauthorized") return null;
+  return bearerChallenge(audience, request.headers.has("authorization"));
+}
+
+/** The Bearer challenge on the MCP route's 401s (RFC 9728 §5.1, RFC 6750 §3). */
+function bearerChallenge(audience: string, credentialPresent: boolean): string {
+  const params = [
+    ...(credentialPresent ? ['error="invalid_token"'] : []),
+    `resource_metadata="${metadataUrl(audience)}"`,
+    `scope="${scopeList()}"`,
+  ];
+  // RFC 9110: one space after the auth scheme, then the comma-separated auth-params.
+  return `Bearer ${params.join(", ")}`;
+}
+
+/** The challenge on the MCP route's 403: the scopes this caller lacks (MCP spec,
+ * "Runtime Insufficient Scope Errors"). */
+function insufficientScopeChallenge(audience: string): string {
+  return `Bearer error="insufficient_scope", scope="${scopeList()}", resource_metadata="${metadataUrl(audience)}"`;
+}
+
+/**
+ * The metadata document's URL: RFC 9728 §3.1's insertion of the well-known string into
+ * the resource identifier. The identifier is the app's origin, so this is the root
+ * well-known path (plan decision 10.3 A), where routes/.well-known/ serves it.
+ */
+function metadataUrl(audience: string): string {
+  return `${audience}/.well-known/oauth-protected-resource`;
+}
+
+/** The scopes a caller needs on the MCP route, as one RFC 6750 §3 scope string. */
+function scopeList(): string {
+  return ALL_PERMISSIONS.join(" ");
 }
 
 function errorText(error: unknown): string {

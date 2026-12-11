@@ -445,3 +445,42 @@ One short entry per non-obvious choice. Newest at the bottom.
   public key (jose refuses: an asymmetric JWK is not an HMAC secret and its pinned
   `alg` must match). The README's deploy section now says to remove `JWT_SECRET` from
   production when switching to Bouncer mode.
+
+- 2026-12-11: MCP OAuth, stage P2. The protected resource metadata (RFC 9728) is
+  served at the root well-known path only, `/.well-known/oauth-protected-resource`,
+  per plan 10.3 A: the resource identifier is the app's origin, and the root path is
+  the one RFC 9728 §3 derives from that identifier. The path-insertion form
+  `/.well-known/oauth-protected-resource/api/mcp` is deliberately not served: that
+  URL is derived from a resource identifier ending in `/api/mcp`, an audience the kit
+  refuses, and a document there claiming the origin audience would fail RFC 9728
+  §3.3's identity check for any client that probed it. Spec-compliant clients take
+  the URL from the `WWW-Authenticate` header (preferred over probing) and fall back
+  to probing the path form then the root, so the root alone serves both. VERIFY with
+  a real client in P5 (plan 10.3's own VERIFY item). `BOUNCER_APP_URL` is normalized
+  once (trailing slashes stripped) where the env is read, so the kit's audience, the
+  document's `resource` and the `resource_metadata` URL are always one string — a
+  client that follows the document cannot request a token the kit would refuse.
+- 2026-12-11: `/api/mcp` requires one of the two Paparazzi permissions at the route
+  (`requireMcpCaller` in `server/auth.ts`), answering 403 with `WWW-Authenticate:
+  Bearer error="insufficient_scope", scope="textures:read textures:convert",
+  resource_metadata="…"` — the MCP spec's step-up signal, and the only honest
+  referent for the plan's "403 for missing scope": without a route-level check the
+  route's only 403 was the kit's CSRF refusal, which is not a scope problem, and a
+  mislabelled challenge would send clients to request scopes that cannot fix it. This
+  supersedes P1's "a key with no Paparazzi permission can still initialize": such a
+  caller can use no tool, so one refusal beats six. The P1 property that matters is
+  kept whole — a read-only key passes the route check (it holds `textures:read`) and
+  still calls the read tools; per-tool narrowing stays a tool error carrying the HTTP
+  error JSON. The 401 challenges name `error="invalid_token"` only when an
+  Authorization header actually arrived (RFC 6750 §3 leaves requests without any
+  credential a plain challenge); a failed session cookie is the one case so labelled,
+  accepted because MCP clients are Bearer senders by spec.
+- 2026-12-11: Token mode has no OAuth face, and neither does a half-switched
+  deployment. The metadata route answers 404 `not_found` in token mode (there is no
+  authorization server to name, and MCP requires `authorization_servers` to name at
+  least one — a document without it would send clients into a dead end), and
+  token-mode 401s carry no `WWW-Authenticate`. With exactly one Bouncer URL set the
+  metadata route answers the gate's 503 `auth_unavailable`, so a half-set deployment
+  never advertises an OAuth flow it cannot complete. The route is public and offline:
+  the document is built from the env alone and never calls the auth server
+  (`test/mcp-oauth.test.ts` fails the test if it does).

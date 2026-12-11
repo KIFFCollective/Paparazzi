@@ -554,6 +554,10 @@ HTTP API (built in M1a; every route but health and formats goes through the gate
   `GET /api/jobs/:id`, `GET /api/jobs/:id/result` (attachment, `nosniff`,
   single byte ranges, 416 past the end)
 - `GET /api/formats` (public)
+- `GET /.well-known/oauth-protected-resource` (public): the RFC 9728 metadata
+  document naming the authorization server and the two scopes — MCP OAuth's
+  discovery point (stage P2). 404 in token mode, 503 while the Bouncer env is
+  half-set.
 - Upload size cap: 1 GiB, provisional (DECISIONS 2026-11-06).
 
 MCP tools
@@ -565,8 +569,10 @@ MCP tools
 - Validation errors must be readable by an agent so it can self-correct.
 - Endpoint (built in M1b): `POST /api/mcp`, Streamable HTTP, stateless,
   `@modelcontextprotocol/server` 2.3.1 (`createMcpHandler`, web-standard
-  `fetch`). Same JWT gate as the HTTP API until M2. `create_upload` and
-  `get_result` return absolute URLs.
+  `fetch`). Same gate as the HTTP API (`server/auth.ts`), plus the MCP OAuth face
+  since stage P2: 401s carry `WWW-Authenticate` pointing at the metadata route
+  above, and a caller holding neither scope gets 403 `error="insufficient_scope"`.
+  `create_upload` and `get_result` return absolute URLs.
 - Errors: our own errors come back as tool errors (`isError`) carrying the
   same JSON as the HTTP API. A request that does not match a tool's zod
   schema is refused by the SDK before our code runs, as a tool error whose
@@ -590,9 +596,9 @@ MCP tools
   inputs and the `usage` presets.
 - Error shape (decided 2026-11-06): `{ error: { code, message, issues:
   [{ path, message, allowed? }] } }` for HTTP and MCP alike
-  (`server/services/errors.ts`). Codes: `invalid_request` 400,
-  `unauthorized` 401, `not_found` 404, `conflict` 409, `unsupported_input`
-  422, `not_configured` 503.
+  (`server/services/errors.ts`). Codes and statuses: `invalid_request` 400,
+  `unauthorized` 401, `forbidden` 403, `not_found` 404, `conflict` 409,
+  `unsupported_input` 422, `not_configured` 503, `auth_unavailable` 503.
 
 ### 7.1 Multipart uploads through the Worker
 
@@ -713,9 +719,19 @@ Queue facts [CF][VOID]
   - Error codes: `unauthorized` 401, `forbidden` 403 (valid caller, missing
     permission), `auth_unavailable` 503 (auth server unreachable, or the Bouncer
     env half-set; fail closed).
-  - MCP OAuth (protected resource metadata, `WWW-Authenticate`, `insufficient_scope`)
-    is stage P2, on `/api/mcp`; until then the MCP route takes keys and tokens like
-    every other route. Dynamic client registration needs Bouncer change B2.
+  - MCP OAuth (stage P2, built 2026-12-11) on `/api/mcp`: every 401 carries
+    `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource",
+    scope="textures:read textures:convert"` (`error="invalid_token"` when a credential
+    arrived but failed), and the route requires one of the two permissions, so a
+    caller holding neither gets 403 with `error="insufficient_scope"` naming both —
+    the tools still check their own, so a read-only key keeps its read tools. The
+    metadata document (RFC 9728) is public at `/.well-known/oauth-protected-resource`:
+    `resource` is the origin (the one audience, plan 10.3 A), `authorization_servers`
+    names Bouncer, `scopes_supported` is the two permissions. Token mode has no OAuth:
+    the route answers 404 and its 401s carry no challenge; a half-set Bouncer env
+    answers 503 on the metadata route too. Dynamic client registration needs Bouncer
+    change B2 (stage P3), so unknown MCP clients use a `bnc_` key or an admin-created
+    client.
 - Uploads and jobs belong to the caller that created them (`principal.id` in Bouncer
   mode, `sub` in token mode); every route checks ownership. (Built 2026-12-10 for the
   JWT gate's owner, in one module so HTTP and MCP share it; a foreign ID answers
@@ -775,13 +791,15 @@ Open decisions
   take `inputs: uploadId[]`, but M1 accepts exactly one. Six separate
   faces and multi-file arrays are enabled later.
 - Frame cap for animated inputs: 256 frames (decided 2026-11-06, 3.3).
-- Auth (decided 2026-12-10, HTTP API built 2026-12-11): one gate in `server/auth.ts`
+- Auth (decided 2026-12-10, HTTP API built 2026-12-11, MCP OAuth face 2026-12-11):
+  one gate in `server/auth.ts`
   covers two modes. Bouncer mode (KIFF's sign-in service, `BOUNCER_AUTH_URL` +
   `BOUNCER_APP_URL`): API keys, session cookies and OAuth access tokens become one
   Principal; owner = `principal.id`; permissions come from
   `bouncer.permissions.json`, checked per route. Token mode (the M1 HS256 JWT gate,
-  kept for self-hosting and development): owner = `sub`, all permissions. MCP OAuth
-  (P2) and the first production key (P5) are still open; see
+  kept for self-hosting and development): owner = `sub`, all permissions. The live
+  end-to-end checks (P4's smoke scripts, P5's real client) and the first production
+  key are still open; see
   `docs/research/auth-with-bouncer.md` sections 6 and 9.
 - Retention periods: decided 2026-11-07 (6.1): uploads 2 days, unfinished
   uploads 1 day, results 7 days, configurable in

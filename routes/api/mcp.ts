@@ -1,20 +1,21 @@
 import { createMcpHandler, originValidationResponse } from "@modelcontextprotocol/server";
 import { defineHandler } from "void";
-import { requireCaller } from "../../server/auth.ts";
+import { requireMcpCaller } from "../../server/auth.ts";
 import { uploadsBucket } from "../../server/buckets.ts";
 import { buildMcpServer } from "../../server/services/mcp.ts";
 
 // POST /api/mcp   the MCP endpoint (Streamable HTTP, stateless; docs/SPEC.md 7).
 //
-// Auth is the same gate as the HTTP API, but no permission is required here: each
-// tool checks its own (services/mcp.ts), so a key that can only read may still call
-// the read tools. P2 adds the OAuth metadata routes and WWW-Authenticate headers
-// (docs/research/auth-with-bouncer.md section 9).
+// The gate is the MCP face of server/auth.ts (stage P2): the same authentication as
+// the HTTP API plus the OAuth signals MCP clients read — a Bearer challenge on every
+// 401 pointing at /.well-known/oauth-protected-resource and naming the scopes, and a
+// 403 error="insufficient_scope" for a caller holding none of Paparazzi's permissions.
+// The tools still check their own permission, so a read-only key calls the read tools.
 //
 // The SDK's handler is web-standard (Request in, Response out) and keeps no state
 // between requests, so a new one is built per request with the caller baked in.
 
-const handle = defineHandler(requireCaller(), async (c) => {
+const handle = defineHandler(requireMcpCaller(), async (c) => {
   const request = c.req.raw;
   const origin = new URL(request.url).origin;
 

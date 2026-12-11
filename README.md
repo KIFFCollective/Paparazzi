@@ -68,6 +68,13 @@ of the Bouncer URLs can never quietly return the API to token mode. Setting exac
 one of the two Bouncer URLs is never a working configuration: every protected route
 answers 503 `auth_unavailable` until both are set or both are unset.
 
+In Bouncer mode the MCP endpoint speaks OAuth discovery: `/api/mcp`'s 401s carry a
+`WWW-Authenticate` challenge pointing at
+`/.well-known/oauth-protected-resource`, the public document naming the auth server
+and the two scopes, and a caller holding neither scope gets 403
+`error="insufficient_scope"`. Token mode has no OAuth: the metadata route answers
+404, and MCP clients send the minted token as their Authorization header.
+
 ## Test it
 
 ```sh
