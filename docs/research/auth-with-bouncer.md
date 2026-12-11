@@ -171,6 +171,8 @@ Migration: none. Uploads expire after 2 days and results after 7 [CODE]
 `retention.ts`. Rows owned by old `sub` values simply expire. Bouncer ids are random
 strings, so a hand-minted `sub` cannot collide with one by accident.
 
+Superseded in part 2026-12-11: rows with an `org_id` belong to the organization (SPEC 9).
+
 Fit with the ownership worker: that work keys checks and caps on an `owner: string`. This
 plan keeps that type and only changes where the string comes from. `caller` stays the
 owner string; a new context variable carries the full principal (permissions, `orgId`).

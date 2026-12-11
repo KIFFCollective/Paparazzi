@@ -14,12 +14,7 @@ export const POST = defineHandler(requireCaller(TEXTURES_CONVERT), async (c) => 
   try {
     const parsed = createUploadSchema.safeParse(await readJson(c.req.raw));
     if (!parsed.success) throw fromZodError(parsed.error);
-    const upload = await createUpload(
-      c.get("caller"),
-      c.get("orgId"),
-      parsed.data,
-      uploadsBucket(c.env.UPLOADS),
-    );
+    const upload = await createUpload(c.get("caller"), parsed.data, uploadsBucket(c.env.UPLOADS));
     return c.json(toUploadView(upload), 201);
   } catch (error) {
     return errorResponse(error);

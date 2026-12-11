@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type SQLInputValue, DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { drizzle } from "drizzle-orm/sqlite-proxy";
 import type { Sql } from "../server/services/ownership.ts";
 
 // An in-memory SQLite loaded with the committed D1 migrations, speaking the Sql
@@ -55,4 +56,19 @@ export async function seedUpload(
     )
     .bind(id, owner, orgId, `uploads/${id}/input`)
     .run();
+}
+
+/** The same SQLite behind drizzle, standing in for `void/db` in the route tests. */
+export function memoryDrizzle(sqlite: DatabaseSync) {
+  return drizzle(async (query, values, method) => {
+    const statement = sqlite.prepare(query);
+    statement.setReturnArrays(true);
+    const args = values as SQLInputValue[];
+    if (method === "run") {
+      statement.run(...args);
+      return { rows: [] };
+    }
+    const rows = statement.all(...args) as unknown as unknown[][];
+    return { rows: method === "get" ? rows[0] : rows };
+  });
 }

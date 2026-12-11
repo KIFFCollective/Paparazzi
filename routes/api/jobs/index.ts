@@ -9,7 +9,7 @@ import { submitJob, toJobView } from "../../../server/services/jobs.ts";
 // Needs textures:convert: submitting spends sandbox time.
 export const POST = defineHandler(requireCaller(TEXTURES_CONVERT), async (c) => {
   try {
-    const job = await submitJob(c.get("caller"), c.get("orgId"), await readJson(c.req.raw));
+    const job = await submitJob(c.get("caller"), await readJson(c.req.raw));
     return c.json(toJobView(job), 202);
   } catch (error) {
     return errorResponse(error);

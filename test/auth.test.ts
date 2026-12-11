@@ -3,6 +3,7 @@ import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { sign } from "hono/jwt";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { callerCan, requireCaller } from "../server/auth.ts";
+import type { Caller } from "../server/services/ownership.ts";
 import { TEXTURES_READ, TEXTURES_CONVERT } from "../server/permissions.ts";
 
 // The one API gate (server/auth.ts), tested in both of its modes
@@ -162,8 +163,8 @@ async function gate(permission: Permission | undefined, request: Request): Promi
   return {
     refusal: null,
     ran,
-    caller: values.get("caller") as string,
-    orgId: values.get("orgId") as string | null,
+    caller: (values.get("caller") as Caller | undefined)?.id,
+    orgId: (values.get("caller") as Caller | undefined)?.orgId,
     principal: values.get("principal") as Principal | null,
   };
 }

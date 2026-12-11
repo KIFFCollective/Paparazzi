@@ -9,6 +9,7 @@ import { ApiError } from "./errors.ts";
 import { type JobView, getOwnedJob, resultFileName, submitJob, toJobView } from "./jobs.ts";
 import { LINK_TTL_SECONDS, signLink } from "./links.ts";
 import { createUploadSchema, jobIdSchema, submitJobSchema, uploadIdSchema } from "./options.ts";
+import type { Caller } from "./ownership.ts";
 import { readPartsFromPrimary } from "./primary.ts";
 import {
   type UploadView,
@@ -21,7 +22,7 @@ import {
 // The MCP tools (docs/SPEC.md 7). Each tool wraps the same service function and zod
 // schema as its HTTP route, so the two interfaces cannot drift apart — including who
 // owns what: every tool that names an upload or job checks the caller against the row's
-// owner, and a foreign row answers exactly like a missing one (services/ownership.ts).
+// owner and organization, and a foreign row answers exactly like a missing one (services/ownership.ts).
 //
 // Each tool also checks the same permission its HTTP route requires, through the same
 // callerCan (server/auth.ts): create_upload, complete_upload and submit_job need
@@ -40,10 +41,8 @@ import {
 
 /** What a tool call needs from the HTTP request it arrived in. */
 export type McpContext = {
-  /** The owner of uploads and jobs: `principal.id`, or the token's `sub` in token mode. */
-  caller: string;
-  /** The organization, when Bouncer names one. Stored on what the tools create. */
-  orgId: string | null;
+  /** Whose uploads and jobs the tools reach, and who they create them for. */
+  caller: Caller;
   /**
    * The mode that authenticated the caller, as the gate decided it — never inferred
    * from the principal. Token mode grants every permission; Bouncer mode without a
@@ -117,7 +116,7 @@ async function answer(body: () => Promise<object>): Promise<ToolResult> {
 
 /** Builds a fresh server for one request: the handler is stateless (SPEC 7). */
 export function buildMcpServer(context: McpContext): McpServer {
-  const { caller, orgId, origin, uploads, linkSecret } = context;
+  const { caller, origin, uploads, linkSecret } = context;
   const server = new McpServer(
     { name: "paparazzi", version: "0.1.0" },
     linkSecret ? { instructions: INSTRUCTIONS } : undefined,
@@ -158,10 +157,10 @@ export function buildMcpServer(context: McpContext): McpServer {
     (request) =>
       answer(async () => {
         requirePermission(context, TEXTURES_CONVERT);
-        const upload = await createUpload(caller, orgId, request, uploads);
+        const upload = await createUpload(caller, request, uploads);
         const view = toUploadView(upload);
         if (!linkSecret) return { ...view, partUrlTemplate: `${origin}${view.partUrlTemplate}` };
-        return signedUpload(linkSecret, view, partNumbers(view.partCount));
+        return signedUpload(linkSecret, view, upload.owner, partNumbers(view.partCount));
       }),
   );
 
@@ -190,7 +189,7 @@ export function buildMcpServer(context: McpContext): McpServer {
             (await readPartsFromPrimary(uploadId)).map((part) => part.partNumber),
           );
           const missing = partNumbers(upload.partCount).filter((n) => !stored.has(n));
-          return signedUpload(linkSecret, toUploadView(upload), missing);
+          return signedUpload(linkSecret, toUploadView(upload), upload.owner, missing);
         }),
     );
   }
@@ -225,7 +224,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     (request) =>
       answer(async () => {
         requirePermission(context, TEXTURES_CONVERT);
-        return presentJob(toJobView(await submitJob(caller, orgId, request)));
+        return presentJob(toJobView(await submitJob(caller, request)));
       }),
   );
 
@@ -274,7 +273,7 @@ export function buildMcpServer(context: McpContext): McpServer {
           bytes: job.outputBytes,
         };
         if (!linkSecret) return result;
-        const link = await signLink(linkSecret, "get-result", jobId, caller);
+        const link = await signLink(linkSecret, "get-result", jobId, job.owner);
         const downloadUrl = `${result.downloadUrl}?${link.query}`;
         return {
           ...result,
@@ -289,8 +288,10 @@ export function buildMcpServer(context: McpContext): McpServer {
   );
 
   /** The answer for create_upload and refresh_upload_links when links are signed. */
-  async function signedUpload(secret: string, view: UploadView, parts: number[]) {
-    const link = await signLink(secret, "put-parts", view.id, caller);
+  // `owner` is the row's, not the caller's: in an organization they can differ, and the
+  // link is verified against the row (server/auth.ts).
+  async function signedUpload(secret: string, view: UploadView, owner: string, parts: number[]) {
+    const link = await signLink(secret, "put-parts", view.id, owner);
     const urlTemplate = `${origin}${view.partUrlTemplate}?${link.query}`;
     const answered = { ...view, partUrlTemplate: urlTemplate, linksExpireAt: link.expiresAt };
     if (parts.length === 0) {

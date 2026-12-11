@@ -14,7 +14,7 @@ import { ALL_PERMISSIONS } from "./permissions.ts";
 import { ApiError } from "./services/errors.ts";
 import { errorResponse } from "./http.ts";
 import { type LinkOperation, usableLinkSecret, verifyLink } from "./services/links.ts";
-import { ownerOfRow } from "./services/ownership.ts";
+import { type Caller, ownerOfRow } from "./services/ownership.ts";
 import { primarySql } from "./services/primary.ts";
 
 // One gate for every API route and MCP tool call (docs/research/auth-with-bouncer.md,
@@ -22,9 +22,9 @@ import { primarySql } from "./services/primary.ts";
 //
 // - Bouncer mode, on when BOUNCER_AUTH_URL and BOUNCER_APP_URL are both set: the
 //   published `@kiffcollective/bouncer-kit` turns a session cookie, a `bnc_` API key
-//   or an OAuth access token into one Principal. The owner of uploads and jobs
-//   becomes principal.id, the only field Bouncer's contract lets apps key data on;
-//   principal.orgId is stored beside it because Bouncer bills organizations (M3).
+//   or an OAuth access token into one Principal. principal.id and principal.orgId
+//   together decide which uploads and jobs are the caller's (services/ownership.ts):
+//   the organization's when the credential names one, personal ones otherwise.
 //   A bad, revoked or expired credential, and an unreachable auth server, never
 //   reach the handler: the kit fails closed, and its result is mapped onto
 //   Paparazzi's error shape below.
@@ -45,14 +45,12 @@ import { primarySql } from "./services/primary.ts";
 
 declare module "void" {
   interface CloudContextVariables {
-    /** The owner of uploads and jobs: `principal.id`, or `sub` in token mode. */
-    caller: string;
+    /** Who owns what: `principal.id` (`sub` in token mode) and the organization. */
+    caller: Caller;
     /** Which mode authenticated the caller; read by `callerCan`. */
     authMode: CallerSource;
     /** The caller's principal. Null in token mode, which has no principal. */
     principal: Principal | null;
-    /** The organization behind the credential, when Bouncer names one. */
-    orgId: string | null;
   }
 }
 
@@ -63,12 +61,11 @@ export type AuthMode = "bouncer" | "token";
 export type CallerSource = AuthMode | "link";
 
 /** What a caller is allowed to do, set by `requireCaller` and read by every handler. */
-type Caller = {
+type Checked = {
   /** The mode that authenticated the caller. */
   mode: AuthMode;
-  caller: string;
+  caller: Caller;
   principal: Principal | null;
-  orgId: string | null;
 };
 
 /**
@@ -93,7 +90,6 @@ export function requireCaller(permission?: Permission) {
     c.set("caller", checked.caller);
     c.set("authMode", checked.mode);
     c.set("principal", checked.principal);
-    c.set("orgId", checked.orgId);
     await next();
   });
 }
@@ -102,9 +98,11 @@ export function requireCaller(permission?: Permission) {
  * The gate for the two routes a signed link may reach: part upload and result download
  * (services/links.ts). A request with an Authorization header, or any request while
  * LINK_SIGNING_SECRET is not set, goes through `requireCaller` as on every other route.
- * A request with a `signature` and no header acts as the row's owner, for this one
- * operation on the row the path names. Permission and ownership were checked when the
- * link was made, so revoking a key does not stop its links until they expire.
+ * A request with a `signature` and no header acts as the row's owner and organization,
+ * for this one operation on the row the path names. Permission, ownership and membership
+ * were checked when the link was made and cannot be checked again here (there is no
+ * credential to ask Bouncer about), so a revoked key's or removed member's links work
+ * until they expire (docs/DECISIONS.md).
  */
 export function requireCallerOrLink(permission: Permission, operation: LinkOperation) {
   const requireHeader = requireCaller(permission);
@@ -119,7 +117,7 @@ export function requireCallerOrLink(permission: Permission, operation: LinkOpera
     const owner = await ownerOfRow(primarySql(), table, id);
     const valid =
       owner !== undefined &&
-      (await verifyLink(secret, operation, id, owner, c.req.query("expires"), signature));
+      (await verifyLink(secret, operation, id, owner.id, c.req.query("expires"), signature));
     // One answer for a bad, expired or unknown link, so it says nothing about the row.
     if (!valid) {
       return errorResponse(
@@ -134,7 +132,6 @@ export function requireCallerOrLink(permission: Permission, operation: LinkOpera
     // A link is neither mode: with no principal, callerCan refuses it everything.
     c.set("authMode", "link");
     c.set("principal", null);
-    c.set("orgId", null);
     await next();
   });
 }
@@ -240,13 +237,13 @@ async function checkBouncer(
   authKit: Kit,
   request: Request,
   permission: Permission | undefined,
-): Promise<Caller | ApiError> {
+): Promise<Checked | ApiError> {
   const { principal, error } = await authKit.authenticate(request);
   if (principal === null) return authRefusal(error);
   if (permission !== undefined && !callerCan("bouncer", principal, permission)) {
     return missingPermission(permission);
   }
-  return { mode: "bouncer", caller: principal.id, principal, orgId: principal.orgId };
+  return { mode: "bouncer", caller: { id: principal.id, orgId: principal.orgId }, principal };
 }
 
 /**
@@ -283,8 +280,8 @@ function authRefusal(error: ErrorCode | null): ApiError {
 
 // --- Token mode (self-hosting; DECISIONS 2026-11-06) --------------------------------
 
-/** Returns the caller (`sub`) of a valid token, or the ApiError explaining the refusal. */
-async function checkToken(header: string | undefined): Promise<Caller | ApiError> {
+/** Returns the caller (`sub`, no organization) of a valid token, or the ApiError explaining the refusal. */
+async function checkToken(header: string | undefined): Promise<Checked | ApiError> {
   const secret = env.JWT_SECRET;
   if (!secret) return new ApiError("not_configured", "API authentication is not configured.");
 
@@ -309,7 +306,7 @@ async function checkToken(header: string | undefined): Promise<Caller | ApiError
     return new ApiError("unauthorized", "The token must name its caller (sub).");
   }
   // Token mode grants every permission (docs/research/auth-with-bouncer.md section 7).
-  return { mode: "token", caller: payload.sub, principal: null, orgId: null };
+  return { mode: "token", caller: { id: payload.sub, orgId: null }, principal: null };
 }
 
 // --- MCP OAuth face (stage P2) ------------------------------------------------------
@@ -378,7 +375,6 @@ export function requireMcpCaller() {
       c.set("caller", checked.caller);
       c.set("authMode", checked.mode);
       c.set("principal", checked.principal);
-      c.set("orgId", checked.orgId);
       await next();
       return;
     }
@@ -395,7 +391,6 @@ export function requireMcpCaller() {
     c.set("caller", checked.caller);
     c.set("authMode", checked.mode);
     c.set("principal", checked.principal);
-    c.set("orgId", checked.orgId);
     await next();
   });
 }
