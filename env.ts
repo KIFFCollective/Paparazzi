@@ -7,6 +7,14 @@ export default defineEnv({
   // bytes. Mint tokens with scripts/mint-token.ts.
   JWT_SECRET: string().optional(),
 
+  // How many of one owner's jobs may be queued or running at once
+  // (server/services/jobs.ts). Queued jobs count because they reserve the owner a
+  // place in the queue; running ones are whole sandboxes. Default 3; override per
+  // deployment with `void secret put MAX_CONCURRENT_JOBS_PER_OWNER`.
+  // Must be a positive integer: zero would refuse every submit, negatives and
+  // fractions would silently misbehave (PR #7 review follow-up 5).
+  MAX_CONCURRENT_JOBS_PER_OWNER: positiveInteger().default(3),
+
   // Bearer token for the M0 probe route (routes/api/m0/probe.ts). Optional: when it is
   // not set, the route answers 404. Remove together with the route.
   M0_PROBE_TOKEN: string().optional(),
@@ -18,3 +26,57 @@ export default defineEnv({
   R2_ACCESS_KEY_ID: string().optional(),
   R2_SECRET_ACCESS_KEY: string().optional(),
 });
+
+// A Standard Schema v1 validator for positive integers, used by env.ts because Void's
+// built-in `number()` accepts zero, negatives and fractions. Any Standard Schema is
+// accepted by defineEnv (void/docs/guide/env-vars.md). The shape mirrors the one the
+// internal helpers return, so `.optional()` and `.default()` work the same way.
+type StandardIssue = { message: string };
+type StandardSuccess = { value: number };
+type StandardFailure = { issues: StandardIssue[] };
+type StandardResult = StandardSuccess | StandardFailure;
+
+function positiveInteger(): {
+  "~standard": { version: 1; vendor: string; validate(value: unknown): StandardResult };
+  optional(): {
+    "~standard": { version: 1; vendor: string; validate(value: unknown): StandardResult };
+  };
+  default(value: number): {
+    "~standard": { version: 1; vendor: string; validate(value: unknown): StandardResult };
+  };
+} {
+  return {
+    ...buildPositiveInteger({ optional: false }),
+    optional() {
+      return buildPositiveInteger({ optional: true });
+    },
+    default(value: number) {
+      return buildPositiveInteger({ optional: false, defaultValue: value });
+    },
+  };
+}
+
+function buildPositiveInteger(state: { optional: boolean; defaultValue?: number }): {
+  "~standard": { version: 1; vendor: string; validate(value: unknown): StandardResult };
+} {
+  return {
+    "~standard": {
+      version: 1 as const,
+      vendor: "paparazzi",
+      validate(value: unknown): StandardResult {
+        if (value === undefined || value === null || value === "") {
+          if (state.defaultValue !== undefined) return { value: state.defaultValue };
+          if (state.optional) return { value: undefined as unknown as number };
+          return { issues: [{ message: "Required" }] };
+        }
+        // Env values arrive as strings from .env or the shell; coerce anything else.
+        const raw = typeof value === "string" ? value : String(value as string | number | boolean);
+        const n = Number(raw);
+        if (!Number.isInteger(n) || n < 1) {
+          return { issues: [{ message: `Expected a positive integer, got "${raw}"` }] };
+        }
+        return { value: n };
+      },
+    },
+  };
+}

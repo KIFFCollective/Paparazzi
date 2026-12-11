@@ -6,10 +6,14 @@ import { completeUpload, toUploadView } from "../../../../server/services/upload
 
 // POST /api/uploads/:id/complete
 // Joins the parts, checks the size and sniffs the file type. Only complete uploads can
-// be used in a job.
+// be used in a job; only the upload's owner can complete it.
 export const POST = defineHandler(requireCaller, async (c) => {
   try {
-    const upload = await completeUpload(c.req.param("id") ?? "", uploadsBucket(c.env.UPLOADS));
+    const upload = await completeUpload(
+      c.req.param("id") ?? "",
+      c.get("caller"),
+      uploadsBucket(c.env.UPLOADS),
+    );
     return c.json(toUploadView(upload));
   } catch (error) {
     return errorResponse(error);

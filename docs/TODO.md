@@ -5,11 +5,9 @@ items need a person (accounts, money, legal, decisions).
 
 ## Now
 
-- **[Operator] Decide when to deploy `main`.** Production runs the 2026-11-07 code (commit
-  `9d8e099`, void 1.4.0). After a deploy, run `scripts/smoke-convert.ts`,
-  `scripts/smoke-mcp.ts` and `scripts/bench-production.ts` against it.
-- **[Operator] Before M2: approve `@better-auth/api-key`** (TECH_STACK 8.2) and decide how
-  keys are issued (by hand, or self-service sign-up). See `docs/roadmap/v1.md`, M2.
+- **[Operator] Before the API-keys session: approve `@better-auth/api-key`** (TECH_STACK 8.2)
+  and decide how keys are issued (by hand, or self-service sign-up). See
+  `docs/roadmap/v1.md`, M2.
 - **[Operator] File the drafted issues** in `docs/ISSUES.md`: two for Void (R2 bucket
   provisioning, `S3Mount` support) and two for ctt (TGA detection, decoding compressed
   inputs). When a ctt release fixes them, add TGA and compressed DDS/KTX2 back
@@ -28,7 +26,10 @@ items need a person (accounts, money, legal, decisions).
   `probe-checks.ts` and the `M0_PROBE_TOKEN` secret.
 - **[Operator] Pricing (milestone M3).** Design the pricing model, plans,
   quotas and retention per plan. Starting facts are in `docs/SPEC.md`
-  section 12; sandbox seconds per job (M2) feed it.
+  section 12; sandbox seconds per job (M2) feed it. Note for quotas:
+  `sandbox_seconds` may be NULL on queued/running jobs (not yet measured),
+  and on very short retries (the queue handed the job back for lack of a
+  sandbox and no file operation ran); treat NULL as zero, not as missing.
 - **[Operator] Research: HEIC input.** Out of scope for now; AVIF is
   supported instead. Before adding it, check HEVC patent licensing for a
   commercial service, and whether Debian's libde265 decoder (already pulled

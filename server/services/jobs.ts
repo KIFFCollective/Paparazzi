@@ -1,4 +1,5 @@
 import { and, db, eq, lt, sql } from "void/db";
+import { env } from "void/env";
 import { queues } from "void/queues";
 import { type Job, jobs } from "../../db/schema.ts";
 import { ApiError, fromZodError, invalidField } from "./errors.ts";
@@ -10,28 +11,38 @@ import {
   resolveOutput,
   submitJobSchema,
 } from "./options.ts";
-import { readUploadFromPrimary } from "./primary.ts";
+import {
+  type StepResult,
+  finishJobOn,
+  insertJobUnderCap,
+  ownedJob,
+  readUploadOwnedBy,
+} from "./ownership.ts";
+import { primarySql } from "./primary.ts";
 import { retentionSeconds } from "./retention.ts";
 import type { InputKind } from "./sniff.ts";
+
+export { type StepResult } from "./ownership.ts";
 
 // Job rows and their status changes (docs/SPEC.md 8). Every change is a conditional
 // UPDATE that names the status it expects, and the caller checks whether a row actually
 // changed. That is the whole concurrency story (TECH_STACK principle 5): a duplicate
-// queue delivery finds no `queued` row to claim and stops.
-
-export type StepResult = {
-  tool: string;
-  exitCode: number;
-  ms: number;
-  stderr: string;
-};
+// queue delivery finds no `queued` row to claim and stops. Submits follow the same idea
+// for the owner's cap: the count and the insert are one statement (ownership.ts).
 
 /** Validates a submit request, stores the job as `queued` and sends it to the queue. */
 export async function submitJob(owner: string, body: unknown): Promise<Job> {
   const job = await storeJob(owner, body);
-  // If the send fails, the job stays `queued` with no message, and the sweeper fails it
-  // after QUEUED_TIMEOUT_S. The caller gets the error now and can submit again.
-  await queues.jobs.send({ jobId: job.id });
+  try {
+    await queues.jobs.send({ jobId: job.id });
+  } catch (error) {
+    // A failed send would leave the queued row holding a cap slot for up to 65 minutes
+    // (the sweeper's QUEUED_TIMEOUT_S plus the cron interval), locking the owner out
+    // while their retries are refused with 409. Mark it failed now so the slot frees
+    // and the caller can resubmit at once (PR #7 review follow-up 1).
+    await failQueuedRow(job.id, "The job could not be queued. Please submit it again.");
+    throw error;
+  }
   return job;
 }
 
@@ -40,9 +51,10 @@ async function storeJob(owner: string, body: unknown): Promise<Job> {
   if (!parsed.success) throw fromZodError(parsed.error);
   const request: SubmitJobRequest = parsed.data;
 
-  // Read from the primary: an upload completed a moment ago must count as complete.
+  // Read from the primary as this owner: an upload completed a moment ago must count as
+  // complete, and another owner's upload must look the same as a missing one.
   const uploadId = request.inputs[0];
-  const upload = await readUploadFromPrimary(uploadId);
+  const upload = await readUploadOwnedBy(primarySql(), uploadId, owner);
   if (!upload) throw invalidField("inputs.0", `No upload with ID ${uploadId}.`);
   if (upload.status !== "complete" || !upload.kind || !upload.dynamicRange) {
     throw invalidField(
@@ -58,26 +70,62 @@ async function storeJob(owner: string, body: unknown): Promise<Job> {
   };
   const { output, notes } = resolveOutput(request.outputs[0], source, "outputs.0");
 
-  const [row] = await db
-    .insert(jobs)
-    .values({
+  // The insert itself enforces the owner's concurrency cap, so two submits that race
+  // each other cannot both get under it (ownership.ts).
+  // The validator in env.ts ensures this is a positive integer at startup.
+  const cap = env.MAX_CONCURRENT_JOBS_PER_OWNER as number;
+  const job = await insertJobUnderCap(
+    primarySql(),
+    {
       id: newId(),
       owner,
-      status: "queued",
       inputs: JSON.stringify(request.inputs),
       source: JSON.stringify(source),
       inputKey: upload.objectKey,
       outputs: JSON.stringify([output]),
       notes: JSON.stringify(notes),
-    })
-    .returning();
-  return row;
+    },
+    cap,
+  );
+  if (!job) {
+    throw new ApiError(
+      "conflict",
+      `You already have ${cap} jobs queued or running. Wait for one to finish before submitting another.`,
+    );
+  }
+  return job;
 }
 
-export async function getJob(id: string): Promise<Job> {
+/**
+ * Marks a `queued` row `failed` when the queue send itself failed, so the owner's cap
+ * slot frees immediately instead of waiting for the sweeper's one-hour timeout.
+ * The WHERE is conditional: if the job has already been claimed (running) between the
+ * send failure and this cleanup, we leave it alone — the consumer will finish it.
+ */
+export async function failQueuedRow(id: string, error: string): Promise<void> {
+  await db
+    .update(jobs)
+    .set({ status: "failed", error, updatedAt: sql`(unixepoch())` })
+    .where(and(eq(jobs.id, id), eq(jobs.status, "queued")));
+}
+
+/**
+ * The job row for the queue consumer, which runs any owner's job. Routes and MCP tools
+ * must not use this: they call getOwnedJob, so a foreign job looks missing (SPEC 9).
+ * The name makes that boundary obvious — a caller that reaches for it should pause.
+ */
+export async function getJobForConsumer(id: string): Promise<Job> {
   const rows = await db.select().from(jobs).where(eq(jobs.id, id)).limit(1);
   if (!rows[0]) throw new ApiError("not_found", `No job with ID ${id}.`);
   return rows[0];
+}
+
+/**
+ * A job for its owner, on the primary so a job just submitted answers on the next
+ * request. A missing job and another owner's job are the same 404 (ownership.ts).
+ */
+export async function getOwnedJob(id: string, owner: string): Promise<Job> {
+  return ownedJob(primarySql(), id, owner);
 }
 
 /** Moves a job from `queued` to `running`. Returns false if someone else got it first. */
@@ -85,26 +133,41 @@ export async function claimJob(id: string): Promise<boolean> {
   return changeStatus(id, "queued", { status: "running" });
 }
 
-/** Moves a job from `running` back to `queued`, for example when no sandbox was free. */
-export async function releaseJob(id: string): Promise<boolean> {
+/**
+ * Moves a job from `running` back to `queued`, for example when no sandbox was free.
+ * If the sandbox ran for a known window before being handed back, that time is added to
+ * the row's running total so billing does not lose it (PR #7 review follow-up 4).
+ */
+export async function releaseJob(id: string, sandboxSeconds?: number): Promise<boolean> {
+  if (sandboxSeconds && sandboxSeconds > 0) {
+    const changed = await db
+      .update(jobs)
+      .set({
+        status: "queued",
+        sandboxSeconds: sql`coalesce(sandbox_seconds, 0) + ${sandboxSeconds}`,
+        updatedAt: sql`(unixepoch())`,
+      })
+      .where(and(eq(jobs.id, id), eq(jobs.status, "running")))
+      .returning({ id: jobs.id });
+    return changed.length === 1;
+  }
   return changeStatus(id, "running", { status: "queued" });
 }
 
 export async function finishJob(
   id: string,
   outcome:
-    | { ok: true; outputKey: string; outputBytes: number; steps: StepResult[] }
-    | { ok: false; error: string; steps: StepResult[] },
-): Promise<boolean> {
-  const values = outcome.ok
-    ? {
-        status: "succeeded" as const,
-        outputKey: outcome.outputKey,
-        outputBytes: outcome.outputBytes,
-        steps: JSON.stringify(outcome.steps),
+    | {
+        ok: true;
+        outputKey: string;
+        outputBytes: number;
+        steps: StepResult[];
+        /** How long the job's sandbox existed (services/convert.ts, SPEC 9). */
+        sandboxSeconds: number;
       }
-    : { status: "failed" as const, error: outcome.error, steps: JSON.stringify(outcome.steps) };
-  return changeStatus(id, "running", values);
+    | { ok: false; error: string; steps: StepResult[]; sandboxSeconds: number },
+): Promise<boolean> {
+  return finishJobOn(primarySql(), id, outcome);
 }
 
 // --- Stuck jobs (the sweeper, crons/sweep-stuck-jobs.ts) ---------------------------
@@ -131,7 +194,15 @@ const LOST_WHILE_QUEUED =
 export async function failStuckJobs(): Promise<{ running: string[]; queued: string[] }> {
   const running = await db
     .update(jobs)
-    .set({ status: "failed", error: LOST_WHILE_RUNNING, updatedAt: sql`(unixepoch())` })
+    .set({
+      status: "failed",
+      error: LOST_WHILE_RUNNING,
+      // The sandbox was alive from the claim (updated_at) to now — the most expensive
+      // jobs, so we record the billed window rather than leave NULL (PR #7 review #4).
+      // max(0, ...) guards against clock drift making updated_at slightly in the future.
+      sandboxSeconds: sql`max(0, (unixepoch()) - updated_at)`,
+      updatedAt: sql`(unixepoch())`,
+    })
     .where(
       and(
         eq(jobs.status, "running"),

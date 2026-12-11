@@ -1,0 +1,1 @@
+ALTER TABLE `jobs` ADD `sandbox_seconds` real;

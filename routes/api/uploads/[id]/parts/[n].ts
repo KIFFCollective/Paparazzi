@@ -12,6 +12,7 @@ export const PUT = defineHandler(requireCaller, async (c) => {
     const contentLength = lengthHeader === undefined ? undefined : Number(lengthHeader);
     const result = await uploadPart(
       c.req.param("id") ?? "",
+      c.get("caller"),
       Number(c.req.param("n") ?? ""),
       contentLength,
       c.req.raw.body,

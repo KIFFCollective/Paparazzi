@@ -1,7 +1,7 @@
 import { UsageLimit } from "void/limits";
 import { outputsBucket, uploadsBucket } from "../buckets.ts";
-import { convert } from "./convert.ts";
-import { claimJob, finishJob, getJob, jobPlan, releaseJob } from "./jobs.ts";
+import { convert, readSandboxSeconds } from "./convert.ts";
+import { claimJob, finishJob, getJobForConsumer, jobPlan, releaseJob } from "./jobs.ts";
 
 // The one place that takes a queued job to a finished one. Called by the queue
 // consumer (queues/jobs.ts).
@@ -25,12 +25,12 @@ export async function runJob(
   if (!(await claimJob(jobId))) {
     return { status: "skipped" };
   }
-  const job = await getJob(jobId);
+  const job = await getJobForConsumer(jobId);
 
   const started = Date.now();
-  let result;
+  let outcome;
   try {
-    result = await convert({
+    outcome = await convert({
       jobId,
       plan: jobPlan(job),
       inputKey: job.inputKey,
@@ -41,10 +41,13 @@ export async function runJob(
   } catch (error) {
     if (error instanceof UsageLimit) {
       // No sandbox capacity. Hand the job back so the queue's retry can claim it again.
-      await releaseJob(jobId);
+      // If the sandbox was alive before the limit was hit, record the billed window so
+      // it is not lost when the job is retried (PR #7 review follow-up 4).
+      await releaseJob(jobId, readSandboxSeconds(error));
     }
     throw error;
   }
+  const { result, sandboxSeconds } = outcome;
   const totalMs = Date.now() - started;
 
   if (result.ok) {
@@ -53,6 +56,7 @@ export async function runJob(
       outputKey: result.outputKey,
       outputBytes: result.outputBytes,
       steps: result.steps,
+      sandboxSeconds,
     });
     return {
       status: "succeeded",
@@ -61,6 +65,6 @@ export async function runJob(
       totalMs,
     };
   }
-  await finishJob(jobId, { ok: false, error: result.error, steps: result.steps });
+  await finishJob(jobId, { ok: false, error: result.error, steps: result.steps, sandboxSeconds });
   return { status: "failed", error: result.error, totalMs };
 }

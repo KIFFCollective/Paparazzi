@@ -1,12 +1,13 @@
 import { defineHandler } from "void";
 import { requireCaller } from "../../../../server/auth.ts";
 import { errorResponse } from "../../../../server/http.ts";
-import { getJob, toJobView } from "../../../../server/services/jobs.ts";
+import { getOwnedJob, toJobView } from "../../../../server/services/jobs.ts";
 
-// GET /api/jobs/:id   status, step results and, once succeeded, the result URL
+// GET /api/jobs/:id   status, step results and, once succeeded, the result URL.
+// The caller's jobs only: a missing job and another owner's answer the same 404.
 export const GET = defineHandler(requireCaller, async (c) => {
   try {
-    return c.json(toJobView(await getJob(c.req.param("id") ?? "")));
+    return c.json(toJobView(await getOwnedJob(c.req.param("id") ?? "", c.get("caller"))));
   } catch (error) {
     return errorResponse(error);
   }

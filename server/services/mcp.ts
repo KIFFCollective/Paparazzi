@@ -2,12 +2,14 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { listFormats } from "./catalog.ts";
 import { resultExpiredError } from "./download.ts";
 import { ApiError } from "./errors.ts";
-import { getJob, resultFileName, submitJob, toJobView } from "./jobs.ts";
+import { getOwnedJob, resultFileName, submitJob, toJobView } from "./jobs.ts";
 import { createUploadSchema, jobIdSchema, submitJobSchema, uploadIdSchema } from "./options.ts";
 import { completeUpload, createUpload, toUploadView } from "./uploads.ts";
 
 // The MCP tools (docs/SPEC.md 7). Each tool wraps the same service function and zod
-// schema as its HTTP route, so the two interfaces cannot drift apart.
+// schema as its HTTP route, so the two interfaces cannot drift apart — including who
+// owns what: every tool that names an upload or job checks the caller against the row's
+// owner, and a foreign row answers exactly like a missing one (services/ownership.ts).
 //
 // Files never travel over MCP: create_upload answers with URLs the agent PUTs the
 // parts to over plain HTTP, and get_result answers with the download URL.
@@ -92,11 +94,12 @@ export function buildMcpServer(context: McpContext): McpServer {
     "complete_upload",
     {
       description:
-        "Finish an upload after every part was sent. Checks the size and works out the file " +
-        "type from its bytes. Only complete uploads can be used in submit_job.",
+        "Finish one of your uploads after every part was sent. Checks the size and works out " +
+        "the file type from its bytes. Only complete uploads can be used in submit_job.",
       inputSchema: uploadIdSchema,
     },
-    ({ uploadId }) => answer(async () => toUploadView(await completeUpload(uploadId, uploads))),
+    ({ uploadId }) =>
+      answer(async () => toUploadView(await completeUpload(uploadId, caller, uploads))),
   );
 
   server.registerTool(
@@ -115,26 +118,27 @@ export function buildMcpServer(context: McpContext): McpServer {
     "get_job_status",
     {
       description:
-        "A job's status (queued, running, succeeded, failed), its step results, and the error " +
-        "if it failed.",
+        "One of your jobs: its status (queued, running, succeeded, failed), its step results, " +
+        "and the error if it failed.",
       inputSchema: jobIdSchema,
       annotations: { readOnlyHint: true },
     },
-    ({ jobId }) => answer(async () => withAbsoluteUrls(toJobView(await getJob(jobId)))),
+    ({ jobId }) =>
+      answer(async () => withAbsoluteUrls(toJobView(await getOwnedJob(jobId, caller)))),
   );
 
   server.registerTool(
     "get_result",
     {
       description:
-        "Where to download a succeeded job's output: a URL to GET with the same Authorization " +
-        "header (Range requests supported), its file name and size.",
+        "Where to download one of your succeeded jobs: a URL to GET with the same " +
+        "Authorization header (Range requests supported), its file name and size.",
       inputSchema: jobIdSchema,
       annotations: { readOnlyHint: true },
     },
     ({ jobId }) =>
       answer(async () => {
-        const job = await getJob(jobId);
+        const job = await getOwnedJob(jobId, caller);
         if (job.status === "expired") throw resultExpiredError(jobId);
         if (job.status !== "succeeded") {
           throw new ApiError("conflict", `Job ${jobId} is ${job.status}; it has no result.`);
