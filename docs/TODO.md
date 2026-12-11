@@ -17,7 +17,22 @@ items need a person (accounts, money, legal, decisions).
   for is not possible through Void yet (SPEC 5.4). Nothing reads it. Either keep it for
   when Void supports mounts, or revoke it in the dashboard and delete both secrets.
 
+- **[Operator] `mipFilter` does nothing for the basisu HDR formats** (ASTC HDR 4x4 and
+  6x6, UASTC HDR 6x6; `docs/research/quality-probes.md`). Choose: reject it at submit
+  with a clear message, or accept it and say so in the notes and `/api/formats`.
+- **[Operator] `r8unorm` and `rg8unorm` fail in DDS from sRGB sources** (PNG, JPEG, ...):
+  DDS has no sRGB version of them, so the job fails in ctt with "unsupported format:
+  R8_SRGB is not supported in DDS". Choose: read the source as linear by default for
+  these two, or reject at submit. `colorSpace: "linear"` and KTX2 avoid it today.
+- **[Operator] Deploy to ship the cubemap splitter fix** (2026-12-10): until then small
+  ASTC HDR cubemaps fail.
+- **[Operator] Run the golden corpus in CI?** It needs a Docker build of the image
+  (several minutes) and has only run on one AMD desktop.
+
 ## Later
+
+- **[Agent] Run `node scripts/golden.ts` on a second CPU** (Intel, or in a Cloudflare
+  sandbox) when one is at hand: the encoders pick code paths by CPU.
 
 - **[Operator] Probe route: decide when to retire it.** `POST /api/m0/probe` is kept as a
   regression check on the deployed container (cpuinfo, cold start, 150 MiB round trip).

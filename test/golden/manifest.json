@@ -1,0 +1,777 @@
+{
+  "tools": [
+    "ctt 0.6.1",
+    "Basis Universal LDR/HDR GPU Texture Supercompression System v2.50.0",
+    "vips-8.16.1",
+    "djxl v0.11.2 [AVX2,SSE4,SSE2]"
+  ],
+  "cases": {
+    "format-bc1": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=72 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "c61bbb8610d317565e05be109d5bffedb8952671c7fbefa67be3d96e9afd9bcb"
+      ]
+    },
+    "format-bc2": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=75 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "fcf035275d12b92f7424e3199ffd280532af47eea36ee06fa1f9d943ebb80519"
+      ]
+    },
+    "format-bc3": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=78 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "6ef346c45a50e7c13b8d08e6865e396aa5765edf4f0dc6ae739523f6460f2d7e"
+      ]
+    },
+    "format-bc4": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=80 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "7f5fb358c1c2b06fe6393ae041f59114b2ae14d04eaf4e19165888426edb7318"
+      ]
+    },
+    "format-bc4s": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=81 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "36c8dd2a6a056db1face82f3be8dbe69986b15873ec676e35ef9721f30ec109d"
+      ]
+    },
+    "format-bc5": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=83 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "f185564f5da4637a5d265ee80df39640a33f0100d13215d6ea6be036dc3bd788"
+      ]
+    },
+    "format-bc5s": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=84 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "d94a5884348ee5603f0b094cc2ac84244aa26c69a2cff34253fab072ea6de0c7"
+      ]
+    },
+    "format-bc7": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "6ab1792eed7a76e53a6ff34ea6c2ee728ae6584852fbd446c4b3e60c2a9f2577"
+      ]
+    },
+    "format-bc6h": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=95 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "af151699924d42591c780286592763a151e3fbd4d8636f8665fba9283c34e3de"
+      ]
+    },
+    "format-bc6hsf": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=96 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "12cdee74068cf1745e74e555d6df29e74bf767b9c5ce819cfd17c9b23a3b60b1"
+      ]
+    },
+    "format-etc1": {
+      "header": "ktx2 vk=148 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=1da1b7b8c470",
+      "data": [
+        "903c64b37fdbc5378a6bbdbd84793283a64cded210a501910bbe30fb42585754",
+        "28f09282839b7325329dec43be02a12b222222b39bc1250f307f249856cd943e",
+        "11583192786212f0b531bd26c62733892419de1fdace9eac86087bf3d66aca82",
+        "1b2b87d1363484f2891b028861b2f9019e38f2c768cc7f7c6bc89f9bbce7f837",
+        "f8505126fe71087b5b088d5879626d9dcb00d4dc77d6a070673f82f225cd57a0",
+        "de736704f9983e27cad0a61e6db9a11ed05bca455aac5a7738b0dae988d9b379",
+        "96e245180b7e9075e66fecf313a47a2e1446cf325eada68d396dd0e1654b252f"
+      ]
+    },
+    "format-etc2_rgb": {
+      "header": "ktx2 vk=148 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=1da1b7b8c470",
+      "data": [
+        "903c64b37fdbc5378a6bbdbd84793283a64cded210a501910bbe30fb42585754",
+        "28f09282839b7325329dec43be02a12b222222b39bc1250f307f249856cd943e",
+        "11583192786212f0b531bd26c62733892419de1fdace9eac86087bf3d66aca82",
+        "1b2b87d1363484f2891b028861b2f9019e38f2c768cc7f7c6bc89f9bbce7f837",
+        "f8505126fe71087b5b088d5879626d9dcb00d4dc77d6a070673f82f225cd57a0",
+        "de736704f9983e27cad0a61e6db9a11ed05bca455aac5a7738b0dae988d9b379",
+        "96e245180b7e9075e66fecf313a47a2e1446cf325eada68d396dd0e1654b252f"
+      ]
+    },
+    "format-etc2_rgba": {
+      "header": "ktx2 vk=152 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=7472a6965674",
+      "data": [
+        "a6a8dd86d3856f11d4c75da199248829b88e58ed39c01bff3c8e6b01e8f1b95d",
+        "8240cbc8c51e5e9ffce1d470596c0864faecee80f7e8188b4e2c38699a6af90f",
+        "9bd3dce879b8b3a86060b8f181138c9ee0c2870fbca3bb2ab0815e59f0b0a3f4",
+        "bfabb986d252b4da51c804ffc6bc396dde0543eb19388595ab5a12575cba4b11",
+        "da80ff6d15946f8aba4c0e41a365fa54a2de548401d46be2530b8fe40832e74c",
+        "3dc0ef8cce71be4997c9c9a8551fb71ca01fd3be086e90f57f9b47faae06a585",
+        "9d00096c10e96001ba65b170d26f389bb6de7c043b39a898a36eb7a432a1ae9a"
+      ]
+    },
+    "format-eac_r": {
+      "header": "ktx2 vk=153 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=ed6b2dd0ec18",
+      "data": [
+        "c48e18030cd5b13b3a931f862115dfbc55c2816f599a3809d7f0e70faa47cd38",
+        "e6c84fab9e45e448aee476eb93b6c06f2c04f94909dd73c15a9d93b463f446f5",
+        "5d4a003799d76d54ea6a1810dee1c3a4fca4d8f756068ef6eeee8bb7a8ce9c21",
+        "fd2749603bc956518bb0b641fffad6e721ecb24a71dfdd1de8f03bdc20fcb56d",
+        "934833c19c1ad0ca1dfca2bd24d67ee194899c86330d47acb794c9778cbcc85d",
+        "8c7977bde37cd288de2766636becd44afa6591fdcb540c1304cc0a6dba9a883a",
+        "1b8b3d92ea7725612c074f5f46abfc2087b74e79803265f9a2ca6fe689f79a70"
+      ]
+    },
+    "format-eac_rg": {
+      "header": "ktx2 vk=155 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=48e8c7d2ad26",
+      "data": [
+        "cd962dffed5129885c45746501e89f76bb53fa097d10ae05bba061b113e449fc",
+        "331582cd2780affc86a4394f7c958bc181cb560d2ef689028db2837da104e9f0",
+        "c8de9551ccd50ef59e1aaf463ddd85862899a4299e9a59852df9fbc4d86b71e6",
+        "3b40044be799007ce993c62bb57203317535dbc4b2d09de2a518cca4472ec1d4",
+        "5dc4a8eb3da9603b44b6f358cdfe67217a8e457032df3fce081f3c5e24d2461f",
+        "f62e81f895aeb3b8966765c2356c80adf6bd338fbdfc5f302ba976df6074ec29",
+        "3877be3d012c1913d78f7e43ab83f75e757f2e27ab30534df5015f05bf26abcd"
+      ]
+    },
+    "format-astc_4x4": {
+      "header": "ktx2 vk=158 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=340f3b7b1ebb",
+      "data": [
+        "dd8e027e4b26464155e8d2011e38871fe9eb4ae7842dd224fc12e3af01c1db48",
+        "9fd93179f8f405624600971e36944dbd3dbeeaaf5abece47a4dff4986ecccffe",
+        "4a194c9c80ff6b7d34b5f77bb730a520ba0734433ecb662e987135ee3ee0c7ec",
+        "aed5f7f2beac9bf4be100aba3623f3d77c5f3b2bec3f2bf398805a060a2d0468",
+        "db811818699b1ca4e91492298de8ad8442be54bf29567619573f511eff6df02a",
+        "d4664ee1326753c9783d1e1b1f46c57eeb0d2f8ebe96f207c02dcd0db30c52de",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_5x4": {
+      "header": "ktx2 vk=160 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=0cc32f7b1f40",
+      "data": [
+        "5b5f146e5a337c45345c0294755af5d51a07afa582376dd8b90e6a028d4336eb",
+        "cc39e6d8964796c59368900a00ee5ac14612b2a037dedcf0cf094d741eaa0846",
+        "807437d88912f767d490190ae65f5c916f28a0bdd9b464ebce78a81e25ffa6f6",
+        "c9cee4a31502c8db8845d21c72a08eca7b80cc15c5107f4d64cb745732459fbb",
+        "f7629930c0c41c1944e5c672eb2128bf8d03251fb7b5aa456ec29dc5da78f9c5",
+        "2abf6583fddcdd3d067f77aa6e1582325722332f4a242fa8c4d853c30d37c5a1",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_5x5": {
+      "header": "ktx2 vk=162 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=9b38eca77e10",
+      "data": [
+        "375ee897f1be92b7f1eeb31a24819b6dce5dd3ae5f46c9e03c95be41136eeb13",
+        "5c090099a11ff22a0423e105b5fef265fc69c22c9b64c2efe607998c794e70dc",
+        "cec4f2797a2ba4a2813d751869029171969f8548cd26df9da22b62b009151c30",
+        "b7802c620878ad889c36834fc6fc099999fe0dcce46b785968af8503d50113c5",
+        "580059e0a09d939ab103d7051efd6918fa097a3986037f936c2000e97f4ab89c",
+        "010e245437f0a87a03b12e0e2118c8da25b1dc77d46967444018417ab0ce3328",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_6x5": {
+      "header": "ktx2 vk=164 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=ec2855f73539",
+      "data": [
+        "6ef5d947ec2a2ca9c282308494180a6d33a27115077644d0964c0de0725402e2",
+        "bab54609b4275f3e2e3bce17d378d69f162f15976d4b59ab2dab1825079b5e82",
+        "dd49f27dbced1e0562af9e5e7e78998e4e3e20bb2b2f6185b930f78f8c1ba65e",
+        "1b272d2130421c0a76a4afefbe3a03381b3c8f95262db6b003f27c86db3989bb",
+        "847e142400e9caf098456d1f06a9bbadcb1d8e248dc7afd2ac67e2e033cba162",
+        "c89ab8d997d9bb965ca03e319fa0b57bb9abd033565d0c273812fe0efda1ac34",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_6x6": {
+      "header": "ktx2 vk=166 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=a6aeeb679ed1",
+      "data": [
+        "8c391c68acefec7a3798767589f6e5a09f822d947b98d0c49daaa7079aaeb57d",
+        "46198ac09f293e242f506f5db17f7b6c3d25829b1a35cd5de21fc7cfc7b72ba5",
+        "f25b2f0099a6fac9a4e51dbc4ab0abcd59176053f0a2ca64dc6bd58e7a15775b",
+        "5be68fca021c883d0fe04efd0678f994965613f90d669f411c34fe3084c8c971",
+        "1ca5719503de95401ee095d151ce298a0695109e0f1b3f3817b24dddbaa83cdd",
+        "7196db774e7fa29497ab3adbff72786709d89029bbb183d5dbc12baced8c96ee",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_8x5": {
+      "header": "ktx2 vk=168 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=64348522b98f",
+      "data": [
+        "ae61180031b36481660d31250cc9241c8c0e1fc56c2f0d4293c43c3216c9e3ce",
+        "6fc9f6ff2b1bba4dd3b3a217fe5b932e852c7e67df28aeb9dfc8e93179d13c59",
+        "9695c87e3c95f81a7b6457ce921c97c1f5826310a025961eee33fb46e30bc6b3",
+        "c75ddbd59ffcd04ef9e63905b9e0811d343992478c00151a0e90e200a9ad255f",
+        "f04be2599fbf7f7943a99d4fbc8d0b90e1f56bf9a868b52baeca8f09a6f3b7bb",
+        "2676cc65e396a01905932f9694707b203216c852d4212ed2e0f25f47a0ffd0e7",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_8x6": {
+      "header": "ktx2 vk=170 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=7cf254390aa1",
+      "data": [
+        "977d63993c4bf8c7d71eb9d7f097b4b3a6893864376b659508a41a77e8b0f392",
+        "a296161c480a8cc0ac52d1442dac325c6162258b59ff79434329c0b75df5e7e5",
+        "ff01b4525d64707dc2f38baa0783f17745b95f1b3ebbb78d6a73bd54098022cb",
+        "74d0516e39821a90b82726661ea6b7613d778f430287babdcbeda0660151cb87",
+        "7333b41aeaea8b79561bf6678804f52dec24317d2155b99f39af65a0914feadb",
+        "9269dba9df82a860ab21df4181d70e14407a4ac5de40a90a7f2b1a8f673ec7a2",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_8x8": {
+      "header": "ktx2 vk=172 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=da5b665454a8",
+      "data": [
+        "c7aba4d1c0c21eb9a35b1aefcb7aa252c63fdd1eabfefd66d483573cb82c179a",
+        "06ced2064e1db700f752992bff8d4a2011698d0f102189ae544ee77859917461",
+        "5c1a57d7002a73b9303e619da6cbf911414279319399b1f2a9703c5fcf388eed",
+        "8205875de9986847640f7f6c4bad3a9583b0db35a4565194a032278f23dd76ef",
+        "4eeb9efa5ceeb79dc93e6078cd8509e5925fdf8471f2bcba9e0b74ece2dc116b",
+        "376dc68da601c8c4040c40470bca4a27cecd235bcb36744ce4974708147c2e06",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_10x5": {
+      "header": "ktx2 vk=174 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=1eae91b52533",
+      "data": [
+        "4f206989088a8e226eafa2c71fce430dd5ab93208915dc7fa002f27599e60b0a",
+        "359d49b94acc1a6776cc5c86384c631bcbb203c01ab97406c6cb23e372ed6049",
+        "149d0aeb29a76ebc2ae24f7ae91125b7a7d32817dd657a4a92e4640d39fa1e62",
+        "2866cb1b3c52d9ea42e7c3cc1a1183b72ab77e249353501f1287cacc25d0847a",
+        "74f4abb852424dbfc9cbd1aba5166ae387d8408ca3a7aad466bddde498a87a45",
+        "8aa0da6107cdb6005e9c449139fc19d1f76bdb89947cbe6a25eb5278feac9e3b",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_10x6": {
+      "header": "ktx2 vk=176 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=debaba18310c",
+      "data": [
+        "1030cddaf3ea8128f703fe14bb18aabfe2f120aaeb22ecca46ffed0a936f9177",
+        "9fac084f504ca91f2eb51250b3c0a959712f54e5b3fbb6c2865d8ad6e82becf1",
+        "2646a5cc980a1c9dd125ad8ef245186760016ce08a64ba365fcdb97c62e32574",
+        "b89ba1ede2e20eabb58acc14888ea5b9a2d8abb29255ff2cd897271129bf604e",
+        "74f4abb852424dbfc9cbd1aba5166ae387d8408ca3a7aad466bddde498a87a45",
+        "c506e2352ecf5068880b5bfcbdfc4b3530f9d77067f6341e7c5be8c969836962",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_10x8": {
+      "header": "ktx2 vk=178 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=52af5c391711",
+      "data": [
+        "a91740ff29716dcd464c54aedd188e32500c42aa929c2a79bd2655ad4808757a",
+        "80a59ee6b0102b5d1a0ade25163c1b9e7ea1ee41db57f8a0b7f2be3909f51667",
+        "a59a4c51e7497d7dac1ddd27acd22d2ed991a5d936fc7a0d7ca20a6ab0b674fb",
+        "e5359501105131cb83476add54611d71e28d1d0698a409a582103fc313684489",
+        "10c2004d54eace182d03e029546dcc2ff48c2b409abed5b42a7fa86cafe1fa1e",
+        "66d1a30bc87e1b8a61f5a97ec83aaa163790027e999177b78721da560b6918fc",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_10x10": {
+      "header": "ktx2 vk=180 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=7807a4b8f411",
+      "data": [
+        "6862d6d88bc5aafe322135b17dacb01080efb7e39a8abd1ddb0ed1f778c62d0d",
+        "f3b55f8541edf57ec3d22f0ebf8fd57ff7756951e80100764c3719596ae66d11",
+        "25bcadd0327188af7d31a37da4fad2a54dc84cbec9b491d53ecee5584f551593",
+        "32fec908011b3801cca93210624cfdb57be2dad3cb3e737fdb9c2c8257e7f79e",
+        "61bf9bcd6aa861a9d13a429be0a01eec238baf0e69c6afd68e6f1cca8d41b353",
+        "ce852f031a60ffc8d78c310bbe77dc9bb8f11b8527c0a3470285f4e0ad2d69e5",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_12x10": {
+      "header": "ktx2 vk=182 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=f8650cf5c435",
+      "data": [
+        "32c75179a81dd7a562165b3923e2624e8cdb377e60fa7788c2aaf1df93790820",
+        "ebfe0ee8bc0d51e654888cac662a6cc6c5c59b488b3a1a904cd3347acb2b1115",
+        "0c7ba599e21e4a8f640fc57d1fb6843eeb230b375b38336df602339c78f6a881",
+        "9d2c4d301986a12e7180a13a6676236a1d815c80d2fd3a3c1f70ebd067a330bf",
+        "6cb48a6afacf9db788892a01dfd451d0e1d35d1f028eff066a96cf6c87bdfa70",
+        "51b8a141b00cee6177f94dba03d0b3ddf86f51925efa0afe9a30f4d383103897",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-astc_12x12": {
+      "header": "ktx2 vk=184 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=2004511d9ed2",
+      "data": [
+        "4bfa3e128b34e4aa1c06825f09bc9ef82c0afd6770aa02e1a43455735b6f6772",
+        "25d6d7f4d9973370d1a55621b92a1fe8ce793839307ec68c73df43348b24fab3",
+        "6cc4034c68da7cb8c8d96f7d6d605bca073e2791d504c203076397969e989df8",
+        "45a9f248cd331a158ab585121fca0e706c988235009c8abe0cead018f843355d",
+        "a5008bd230b3b2b4bfa3f835088e4c32b54d8cac4957c355e96b93e975255f3e",
+        "a29b4df12ddfe97933fad246a904e79af066c56d4f9c1f31a88288637b46b4d3",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "format-rgba8unorm": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "28f0b825ec3d69b5995a4c636197d3fd505136ed41501a7cc46808e00c046550"
+      ]
+    },
+    "format-bgra8unorm": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=91 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "4aca890be85cd1373ee97d393385341b1206246b241b877e852ef92e7dc7c4d8"
+      ]
+    },
+    "format-r8unorm": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=61 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "99d2d98dc1a693776455538431df2fefa9c95417911611a85818dde96e2ff3aa"
+      ]
+    },
+    "format-rg8unorm": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=49 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "df72ec7373117d648d69587a3a2f54b315fe9ef901de968df587d42223b7a0a2"
+      ]
+    },
+    "format-r16unorm": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=56 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "52ec0e6dbbcf6c4c6917f056853c35880458d92a0105ecf856f9897bb8ed2146"
+      ]
+    },
+    "format-rgba16unorm": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=11 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "1fafaedb1254322a13580d4453d4025fe535315deb5d5c0d663cd8afac7ebb08"
+      ]
+    },
+    "format-r16float": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=54 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "227d82d0221d690ca74a1125efdb714fd593c2d4750698715c82bbaebce7d0a5"
+      ]
+    },
+    "format-rg16float": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=34 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "7f335553646bbbbe553633bbf08ae12cbf20e3149d325a8c8f901bc82a20e83d"
+      ]
+    },
+    "format-rgba16float": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=10 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "f12b2e50d20e131f0f07483bbf343a838424aebb8e4332306a5c4154fc16fc10"
+      ]
+    },
+    "format-rgba32float": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=2 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "41414eedafa1702798c232a9712efb7d9859d56c6d05137d934fb7284696bbba"
+      ]
+    },
+    "format-rg11b10ufloat": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=26 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "6891026e2ea73be631b76b811b9b52f9ca4c730772b422e6ad217bce277c6901"
+      ]
+    },
+    "format-rgb9e5ufloat": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=67 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "7b4d4b1df30bc00b926d61fb8fab5aae21b4477a6e784bd2639951cdc41eb3f1"
+      ]
+    },
+    "format-astc_hdr_4x4": {
+      "header": "ktx2 vk=1000066000 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=594c24be095c KTXmapRange=�?",
+      "data": [
+        "f23c91693858a131ad209d2de0af011621642d598afdece36d3af19597e2c0ec",
+        "d10705642b2c059ba710cbd566c9190e659469ebfd3722cb0f37b4367dc1bfcc",
+        "327ac5be282dc7095f1c5a45b40c7cfd87f873dd9d636355009c4e7c8acf901b",
+        "7b734cc6e7fdae7ea49e4c24dc89e65ddf5f53f8842b67acffd5d111cde94125",
+        "a337552d38f6d60fc04fd05e25d81c8d168854302bb64c2d169fc3873759e0be",
+        "38096fc93d7472264636b153a0d6e5605a421cc40e532233b28220f46bd0d852",
+        "6de3d06e477bdcd245758c9e57f15b23fc9f55cdebe73225673a2e6033255fcc"
+      ]
+    },
+    "format-astc_hdr_6x6": {
+      "header": "ktx2 vk=1000066004 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=9a3dcf567a55 KTXmapRange=�?",
+      "data": [
+        "d688304413aa9fd4fc5782c3f97efae79a0efa13d0dc110513fc24aa57b60af6",
+        "cc60b01011155e4fecda64ee8806929539ad4a4e32539cf0b27a155387f4cf47",
+        "c28cffbe60f941cc478613fdde92ea779a8e0b449c3653bd597d1da8b9d60cbd",
+        "f51b8f8884f726202b2605b63d31e41cf05bd68486a97b4756202f010e637656",
+        "eadeb83ff06f45a07b535cee695d0cde1aae915c13b36cab1060b515c1816f36",
+        "11d3993e706589f815b5a9b7dfc82a6327ce6c3410b4ce17567c4e1423fb6984",
+        "6de3d06e477bdcd245758c9e57f15b23fc9f55cdebe73225673a2e6033255fcc"
+      ]
+    },
+    "format-uastc_hdr_6x6": {
+      "header": "ktx2 vk=0 64x64x0 layers=0 faces=1 mips=7 scheme=4 dfd=8c1656e8133d KTXmapRange=�?",
+      "data": [
+        "e36c16b4c07ca73fff0c0f36247c775c2dec7ab174690f2f8320e7ecf963e4e4",
+        "1ba91b46cbd67c0251542be7cf26b7ec9dd8162c19077cefa42aa924bc6cbced",
+        "d14ca7b30f1ce1183934703984a8b9aeac38fc3b7ff490c0e6d79462df20e5a7",
+        "6ddcdea09720fb0a67cf93d32638f01c0fcf9a162dfa2ca31839fd368d965723",
+        "81aea8c14b3f2ff3fa0e79e299619172be382abc551271bdffc94a51e199a839",
+        "5a0f955b03941d42112252d550869c2951eeb55c01d8b1f99e0006526683573b",
+        "d0cd5c7b7237b7733c05ee43f8fc3f895d6926ddabbc0c884071a1bacb5c938d",
+        "f33764215510a3bcf5884c8b07911d0b0384c6d74a4dbc42f65e73ee916ad33c"
+      ]
+    },
+    "quality-bc7-fast": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "4eedb850c736f1627bdf4b994718c9ee553eb69eeaeda23a1cd0d2eb0a458077"
+      ]
+    },
+    "quality-bc7-high": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "1ab682a7410fc5abe0c083b8f41607d04a98490df6a766527adb9f4fba981837"
+      ]
+    },
+    "quality-astc_6x6-fast": {
+      "header": "ktx2 vk=166 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=a6aeeb679ed1",
+      "data": [
+        "c0e690f5674a8a1dc0c4d4673c8b4a0d43bf15f53484956c108e3c2c4b61205d",
+        "9aa711dffe4a45ea9766fbcf530b04b153916fde67cad406d9bf95f6bedcc224",
+        "4894d2327759f8c0d05766a7fb0642b18c9ce9511000bc701313746b1a28ad3f",
+        "2721edb42fa239a734eaede556cffcc0ed7e3e53a8c0aaf19f55069185feeeaa",
+        "393d3c004a3d8549de583e64dd6efa90e830e71832955996a8fab8c442e0d3f1",
+        "7196db774e7fa29497ab3adbff72786709d89029bbb183d5dbc12baced8c96ee",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "quality-astc_6x6-high": {
+      "header": "ktx2 vk=166 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=a6aeeb679ed1",
+      "data": [
+        "1fc6467a18b6105138e7f70432a493e69e6e44db1a53e7ecda9efe987a355e9a",
+        "b4fd8984a372552dd09209b2b86367bb531ea7a5f2906b23c5b9591f8cb4468b",
+        "8b2a30a438e2760607479da4db42155cb44ec9740f5296b4ecb43d8c8e93bf85",
+        "2396bda9fd597f70e8784fbee1c27738f6ffaaf26712631dfcb055ff0d1cb643",
+        "75f5097c9cc696d6486dca1a4c58a5d7ad6acc0e55fdde6e61cdfc5dcb882075",
+        "7196db774e7fa29497ab3adbff72786709d89029bbb183d5dbc12baced8c96ee",
+        "d3646ee593f4127e5996e6cf3d760336fbb055cf65a25d3ff081ac0d911a51fa"
+      ]
+    },
+    "quality-bc6h-fast": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=95 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "f569d544c7ebbbfeb8395087dd51c5c6b307161871e2e8e816ad46e60e29906f"
+      ]
+    },
+    "quality-bc6h-high": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=95 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "4cec125e2329ed942f85c09e995a97ac61a6e32969a64ed131c6ac6fdfd6ef3f"
+      ]
+    },
+    "quality-astc_hdr_4x4-fast": {
+      "header": "ktx2 vk=1000066000 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=594c24be095c KTXmapRange=�?",
+      "data": [
+        "d1f3c7b45c80fc9d852b8f541e91b867516fbe2dcd94b89fe05c8d533e55946d",
+        "f7ddbca084555bb871a90764b4e8e96c0fc15e7c6701dc697a98abc1514d0c69",
+        "ae4c8b5328bd5c7b3041a48f0a322318e64781260268581d4015617ecbe4744a",
+        "6722b343692a0f6928c4d54f69d78500e84cb0e8fb1be0478a0008a1bc735a88",
+        "b149dbece79549574e9d9a8eac87ae769b6f60af39672af61a1c08f17785f0dc",
+        "01fe2e8ea39d92b31b00dc425c767e7934c0fa5e64e1202c0a4758a161f19ec0",
+        "6de3d06e477bdcd245758c9e57f15b23fc9f55cdebe73225673a2e6033255fcc"
+      ]
+    },
+    "quality-astc_hdr_4x4-high": {
+      "header": "ktx2 vk=1000066000 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=594c24be095c KTXmapRange=�?",
+      "data": [
+        "e59ed19df7612e045ba6b55bc10f620f9b63089693246cf88bc2fa6928f9be03",
+        "a1ee3285e2ff1f695e7a0de2de34a3efbedcd53489978735d6eb14e8a81cc7f4",
+        "b5da8de82c47e334f5ea44b66a90ef549e2447961a096c5471f5fdfea6b81650",
+        "f69854a718dd81768a246a815efafabde5935809df3440088d5bc6432d442250",
+        "663f8e0d2c2f348498093e84a6fa7fa3aeecf2c379b601d83472fdd121671280",
+        "18e93c576a4555e6f77abe4b690dd02b2a1706d52a31e22d4bade20bac62f3a7",
+        "6de3d06e477bdcd245758c9e57f15b23fc9f55cdebe73225673a2e6033255fcc"
+      ]
+    },
+    "quality-astc_hdr_6x6-fast": {
+      "header": "ktx2 vk=1000066004 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=9a3dcf567a55 KTXmapRange=�?",
+      "data": [
+        "0bb12daf17ed6a8b95e8f77e909fec9f49da48eaa2bca41c5af3758401b156e6",
+        "c2bba658b1f2f6d352de056721b8d4e7e22fb7d9c1690b803144003e44278586",
+        "0fa832cda6b365911a98d09f3846c56a617a27e3ff0440b41c2141390c53c7a7",
+        "3ce82945d48d3b7a1a85b465fad57a18043a9ce4082f2057cb00cac739e11261",
+        "1105b0a3cb9024e7bffa50e9409f03c0a416610b76f31960d78ef7e02c21b276",
+        "8e793736ad25f14809b7874b3e8fd29ff441d03da9ac78d04ee051cfe39f22bf",
+        "6de3d06e477bdcd245758c9e57f15b23fc9f55cdebe73225673a2e6033255fcc"
+      ]
+    },
+    "quality-astc_hdr_6x6-high": {
+      "header": "ktx2 vk=1000066004 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=9a3dcf567a55 KTXmapRange=�?",
+      "data": [
+        "52f027ddc86126f88304a8abc0e8c3fee807138650fcd065d4aeb6484f7041f4",
+        "a51070f2cd038f3fb3c53122f6765cece951069e65292243be85153519d2316d",
+        "33d26e87528ef1ce306edacb957db173785fda356282ede9455e75710688d776",
+        "4bb0a7e0ad0c18e3938ef61b6c65c2a0fb023882ad1bf3ff8824526fc8ae39de",
+        "de9a4887fa8d28cf6e36017096e44f8599cfcbf28f8d5d54874876660687a5fa",
+        "96fe827c464c9874608ad496e0e6683017b9db40a68ece7c8a4918bb0dc316b5",
+        "6de3d06e477bdcd245758c9e57f15b23fc9f55cdebe73225673a2e6033255fcc"
+      ]
+    },
+    "quality-uastc_hdr_6x6-fast": {
+      "header": "ktx2 vk=0 64x64x0 layers=0 faces=1 mips=7 scheme=4 dfd=8c1656e8133d KTXmapRange=�?",
+      "data": [
+        "f338f40564d88c66b47b5d0e844931437209bae54be540b67cd9694263b31f49",
+        "d628ceb39be6078ca858c4e4eff8130befed31ccc535974a6a2dcd6c89aa5949",
+        "74f952f1aa7fb9868e159061c3cafa0b1981ab3cecf971415deffa21fc387f16",
+        "f4ed0ad71f193e91a8b84e3063ebde765e910257142094284853862c45fe6041",
+        "f03fd8386acaf74a60b4bcf2c0d7904a9c5c18c0d24a8b1d59c0aca6e268a800",
+        "b7f111b8bd9f5c6c1e0ce30f8dc9f7fc15a18a486c280da61c658719faecf8d3",
+        "d0cd5c7b7237b7733c05ee43f8fc3f895d6926ddabbc0c884071a1bacb5c938d",
+        "fcccbc9f82ae5f7c7ca6637440e684b191fbad9272f725e4eda289c0a47e652b"
+      ]
+    },
+    "quality-uastc_hdr_6x6-high": {
+      "header": "ktx2 vk=0 64x64x0 layers=0 faces=1 mips=7 scheme=4 dfd=8c1656e8133d KTXmapRange=�?",
+      "data": [
+        "65344e40e3d3c0db9f925238ee32345c802872e0f23c37df8f017cfc4f273dee",
+        "59d7d1cedd6c2e62d157a583663df963cd62f139c4face0364e5d479c85395af",
+        "1db143a620767b2d4593fc3f023016b3136ed52f0369e10ff56789cb620f65e8",
+        "627a9d0408882baa8ad3aab47382843f3269c46951954751fa6af08e08d01e63",
+        "0a75b84f457fa4714df126435f263b330777d95312b98c47601bafb986ad518a",
+        "1e6a8265503d2f58bb48214b90eed9c0bdc9f15ea7aa1904f41c675dd43ef696",
+        "d0cd5c7b7237b7733c05ee43f8fc3f895d6926ddabbc0c884071a1bacb5c938d",
+        "870ce6c44b94a164f4570dbd34942c02be575a3f5367c6df2043cfdec4104a4b"
+      ]
+    },
+    "input-color-jpg": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "10cc475d88e5682791da0dbdfd2801d924f4a1b4184f3e751d59eeadec5c7edf"
+      ]
+    },
+    "input-color-tif": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "28f0b825ec3d69b5995a4c636197d3fd505136ed41501a7cc46808e00c046550"
+      ]
+    },
+    "input-color-bmp": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "e35f23493b9c0854a36ebaffaa626dae91c5830b39f2016931fedee5f578b7cc"
+      ]
+    },
+    "input-color-gif": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "29e3f12b194004feac9df2b6412d1d452c50b3b4f97b688a7c2a20230e8f2e36"
+      ]
+    },
+    "input-color-webp": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "28f0b825ec3d69b5995a4c636197d3fd505136ed41501a7cc46808e00c046550"
+      ]
+    },
+    "input-color-avif": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "e48ad68aad6535c8d316b51090417cb493aea22b2440e73d68d6881c098a9bd2"
+      ]
+    },
+    "input-color-jxl": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "28f0b825ec3d69b5995a4c636197d3fd505136ed41501a7cc46808e00c046550"
+      ]
+    },
+    "input-rgba8-dds": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "28f0b825ec3d69b5995a4c636197d3fd505136ed41501a7cc46808e00c046550"
+      ]
+    },
+    "input-hdr-hdr": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=10 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "784a0e53ad6651b2a3e34e30b992a36ee6aef00461dc2ca1f7c448d12f6c5a82"
+      ]
+    },
+    "input-rgba16f-ktx2": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=10 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "2227300d9e33f709d66ae0b0daff924062be14cf7496fc613422511eec2a6bd5"
+      ]
+    },
+    "usage-normal": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=83 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "c3f477cf1ffaffa1d61023ae21b58081f295d2ecd42f6386a458a3d5931e4ecf"
+      ]
+    },
+    "usage-mask": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=80 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "b50c70cb8647c6e1b7366119404b2203d30f46586de4ccebed719eee78dc3ce5"
+      ]
+    },
+    "mip-ctt-catmull-rom": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "4355a7bca4085396b4163597711ffd29f370d9f7e15e79c57a4a056588d8157f"
+      ]
+    },
+    "mip-basisu-catmull-rom": {
+      "header": "ktx2 vk=1000066000 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=594c24be095c KTXmapRange=�?",
+      "data": [
+        "f23c91693858a131ad209d2de0af011621642d598afdece36d3af19597e2c0ec",
+        "d10705642b2c059ba710cbd566c9190e659469ebfd3722cb0f37b4367dc1bfcc",
+        "327ac5be282dc7095f1c5a45b40c7cfd87f873dd9d636355009c4e7c8acf901b",
+        "7b734cc6e7fdae7ea49e4c24dc89e65ddf5f53f8842b67acffd5d111cde94125",
+        "a337552d38f6d60fc04fd05e25d81c8d168854302bb64c2d169fc3873759e0be",
+        "38096fc93d7472264636b153a0d6e5605a421cc40e532233b28220f46bd0d852",
+        "6de3d06e477bdcd245758c9e57f15b23fc9f55cdebe73225673a2e6033255fcc"
+      ]
+    },
+    "mip-ctt-gaussian": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "f50c706e4732318315efdde5334ddf5e24fdd2f3074408ffc715022852345dad"
+      ]
+    },
+    "mip-basisu-gaussian": {
+      "header": "ktx2 vk=1000066000 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=594c24be095c KTXmapRange=�?",
+      "data": [
+        "f23c91693858a131ad209d2de0af011621642d598afdece36d3af19597e2c0ec",
+        "d10705642b2c059ba710cbd566c9190e659469ebfd3722cb0f37b4367dc1bfcc",
+        "327ac5be282dc7095f1c5a45b40c7cfd87f873dd9d636355009c4e7c8acf901b",
+        "7b734cc6e7fdae7ea49e4c24dc89e65ddf5f53f8842b67acffd5d111cde94125",
+        "a337552d38f6d60fc04fd05e25d81c8d168854302bb64c2d169fc3873759e0be",
+        "38096fc93d7472264636b153a0d6e5605a421cc40e532233b28220f46bd0d852",
+        "6de3d06e477bdcd245758c9e57f15b23fc9f55cdebe73225673a2e6033255fcc"
+      ]
+    },
+    "mip-ctt-lanczos3": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "e1f9cf9bbf30d77206fc0926357f690bf5195abfdd60509f4dde5571e9f29f49"
+      ]
+    },
+    "mip-basisu-lanczos3": {
+      "header": "ktx2 vk=1000066000 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=594c24be095c KTXmapRange=�?",
+      "data": [
+        "f23c91693858a131ad209d2de0af011621642d598afdece36d3af19597e2c0ec",
+        "d10705642b2c059ba710cbd566c9190e659469ebfd3722cb0f37b4367dc1bfcc",
+        "327ac5be282dc7095f1c5a45b40c7cfd87f873dd9d636355009c4e7c8acf901b",
+        "7b734cc6e7fdae7ea49e4c24dc89e65ddf5f53f8842b67acffd5d111cde94125",
+        "a337552d38f6d60fc04fd05e25d81c8d168854302bb64c2d169fc3873759e0be",
+        "38096fc93d7472264636b153a0d6e5605a421cc40e532233b28220f46bd0d852",
+        "6de3d06e477bdcd245758c9e57f15b23fc9f55cdebe73225673a2e6033255fcc"
+      ]
+    },
+    "no-mipmaps": {
+      "header": "dds 64x64 mips=1 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "4fc2905246588e3b738409d32087d90a66b2967e3362c66d8ed171dd7877c8c9"
+      ]
+    },
+    "odd-bc7": {
+      "header": "dds 30x22 mips=5 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "2690b3d936b7aa9d7cc7d2c9ba2a5b1f0bd623e4f3d9838056f4759dc1f910aa"
+      ]
+    },
+    "odd-astc_6x6": {
+      "header": "ktx2 vk=166 30x22x0 layers=0 faces=1 mips=5 scheme=0 dfd=a6aeeb679ed1",
+      "data": [
+        "1ef9d60118ab37e526f837245324cc4961d332441b973acf3d5184118d3318fb",
+        "d7f417ae622e7d31c60b05b9a8f7d006c33826418792bdc32e0ddb1e18bd3cb9",
+        "fba154a55e7f5dd297eaa052de77888554f9128999c76bb97372ce54eaeebd79",
+        "f6a0c7d6d2c514c4295057c9244273a37149654cbe39de435fb465abbb715f02",
+        "860e52d802b86690d157e4a835eaa6733d946cecf47c22305b23a48e06daced2"
+      ]
+    },
+    "linear-source": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=98 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "465f315c90afd113cd261e046d50bad7b5198e5cef3bdd37f4c7605fece6b61a"
+      ]
+    },
+    "premultiplied": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "30c70ec92fedac7f9c7c08c7bbbf9c0f2e73f57c9decd7409bcac27370550f98"
+      ]
+    },
+    "flip-y": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "9af2c2398ecd84cbb3e3cc875fbbc450b8a16fad47584c270f9a9b1e6847a647"
+      ]
+    },
+    "ktx2-zstd": {
+      "header": "ktx2 vk=146 64x64x0 layers=0 faces=1 mips=7 scheme=2 dfd=d7e29b847f42",
+      "data": [
+        "4fc2905246588e3b738409d32087d90a66b2967e3362c66d8ed171dd7877c8c9",
+        "3eafc4e9233aa91db9754b37c5e4589bc9b3d20a29885436f832f2cb0a8ebb46",
+        "917f6f34dfca9d38921f7b7d3295427120e55e56345d5c372db358f47aaa90cc",
+        "24b319563ad6a3a0f780ccac07a59d7743e7e7afc90033749974b581e0485404",
+        "0022445ed8e7f002b24042f4385303f6f51a9768d9bb72bb233b1684d65a152e",
+        "12b03cf5252b334eec558b108501d2486af7ce6e7ebc1463fac13d5b7b117a4d",
+        "2d103de736039f4429d38cf01c4a3cfc567f5dc21b0f8aec63299ae9b492a65f"
+      ]
+    },
+    "ktx2-zlib": {
+      "header": "ktx2 vk=146 64x64x0 layers=0 faces=1 mips=7 scheme=3 dfd=d7e29b847f42",
+      "data": [
+        "4fc2905246588e3b738409d32087d90a66b2967e3362c66d8ed171dd7877c8c9",
+        "3eafc4e9233aa91db9754b37c5e4589bc9b3d20a29885436f832f2cb0a8ebb46",
+        "917f6f34dfca9d38921f7b7d3295427120e55e56345d5c372db358f47aaa90cc",
+        "24b319563ad6a3a0f780ccac07a59d7743e7e7afc90033749974b581e0485404",
+        "0022445ed8e7f002b24042f4385303f6f51a9768d9bb72bb233b1684d65a152e",
+        "12b03cf5252b334eec558b108501d2486af7ce6e7ebc1463fac13d5b7b117a4d",
+        "2d103de736039f4429d38cf01c4a3cfc567f5dc21b0f8aec63299ae9b492a65f"
+      ]
+    },
+    "ktx2-basisu-zstd": {
+      "header": "ktx2 vk=1000066000 64x64x0 layers=0 faces=1 mips=7 scheme=2 dfd=594c24be095c KTXmapRange=�?",
+      "data": [
+        "f23c91693858a131ad209d2de0af011621642d598afdece36d3af19597e2c0ec",
+        "d10705642b2c059ba710cbd566c9190e659469ebfd3722cb0f37b4367dc1bfcc",
+        "327ac5be282dc7095f1c5a45b40c7cfd87f873dd9d636355009c4e7c8acf901b",
+        "7b734cc6e7fdae7ea49e4c24dc89e65ddf5f53f8842b67acffd5d111cde94125",
+        "a337552d38f6d60fc04fd05e25d81c8d168854302bb64c2d169fc3873759e0be",
+        "38096fc93d7472264636b153a0d6e5605a421cc40e532233b28220f46bd0d852",
+        "6de3d06e477bdcd245758c9e57f15b23fc9f55cdebe73225673a2e6033255fcc"
+      ]
+    },
+    "animation-array": {
+      "header": "dds 64x16 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=4 alpha=0",
+      "data": [
+        "b7ad5e82d995d46879d00d5d3f31868f3898ab9b4ca3d260fff00f2139aedb17"
+      ]
+    },
+    "animation-first": {
+      "header": "dds 64x16 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "ce29e66e524b238392d7afbbd778ac5eef23ab73691f1f03c0ad558f68d369dd"
+      ]
+    },
+    "cube-cross": {
+      "header": "dds 16x16 mips=5 caps2=65024 fourcc=DX10 dxgi=29 dim=3 misc=4 array=1 alpha=0",
+      "data": [
+        "bfb7e1bafb790f8da9d16e3268834cb957f4cec8fd02a24add7ab01de1977ec3"
+      ]
+    },
+    "cube-strip": {
+      "header": "dds 16x16 mips=5 caps2=65024 fourcc=DX10 dxgi=29 dim=3 misc=4 array=1 alpha=0",
+      "data": [
+        "bfb7e1bafb790f8da9d16e3268834cb957f4cec8fd02a24add7ab01de1977ec3"
+      ]
+    },
+    "cube-panorama": {
+      "header": "dds 16x16 mips=5 caps2=65024 fourcc=DX10 dxgi=10 dim=3 misc=4 array=1 alpha=0",
+      "data": [
+        "49f05129de05d2bd3507216c23673c8c6723ead6c3e5962da7ea725edf0eac69"
+      ]
+    },
+    "cube-panorama-bc6h": {
+      "header": "dds 16x16 mips=5 caps2=65024 fourcc=DX10 dxgi=95 dim=3 misc=4 array=1 alpha=0",
+      "data": [
+        "4b05c644d1aa423a6ad3b1272726caf9f36a685fc26437e15ebf24603d9b8da0"
+      ]
+    },
+    "cube-panorama-astc_hdr_6x6": {
+      "header": "ktx2 vk=1000066004 16x16x0 layers=0 faces=6 mips=5 scheme=0 dfd=9a3dcf567a55 KTXmapRange=�?",
+      "data": [
+        "8a7d00978ff1bcb4e7e7b6870c695da4eebd2089aacf1f500e872f43ed43c4c7",
+        "b2291dfa754d98c78c937f58fb5ecbddf44cacf19510ed7bda7dfb6a241e9f9e",
+        "e77e58919affaf927aeba2748e649bc65f9bea7dbee2d40465ac6fea8383a148",
+        "f994a7167b3c57de11e5e500d76a6413389243e3a031f488f37cd93ba1199e2c",
+        "dd327d2670cf6097d3a626ef33bd0c7a378ba8766b77cbe02b3147cf4fa1ac59"
+      ]
+    }
+  }
+}

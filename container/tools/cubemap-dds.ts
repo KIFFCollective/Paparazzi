@@ -100,7 +100,10 @@ export function splitCubemapDds(file: Uint8Array): CubemapFaces {
 
 /** Copies the cubemap header and turns it into a plain single-mip 2D texture header. */
 function faceHeader(cubeHeader: Uint8Array): Uint8Array {
-  const header = cubeHeader.slice();
+  // A real copy with its own memory. slice() on a Node Buffer only makes a view, and a
+  // small file sits at an offset inside Node's shared Buffer pool, so writing through
+  // header.buffer would miss the header altogether.
+  const header = new Uint8Array(cubeHeader);
   const view = new DataView(header.buffer);
   const set = (offset: number, value: number) => view.setUint32(offset, value >>> 0, true);
   const get = (offset: number) => view.getUint32(offset, true);

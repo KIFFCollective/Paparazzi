@@ -4,6 +4,7 @@
 # Cloudflare Containers run linux/amd64 only. The FROM lines carry no --platform flag
 # (Docker warns about constant values), so build on an amd64 host, or pass
 # `--platform linux/amd64` to `docker build` elsewhere.
+# After changing any version or build flag, build the image and run `node scripts/golden.ts`.
 
 # ---------------------------------------------------------------------------
 # Stage 1: ctt, the SDR encoder. Needs Rust 1.90+ and a C++ compiler.

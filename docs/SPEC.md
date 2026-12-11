@@ -278,6 +278,8 @@ and JPEG XL after djxl); EXR, Radiance, BMP, DDS and KTX2 are rejected.
   2026-11-06, DECISIONS): color BC7, normal BC5, mask BC4, hdr BC6H (needs
   an HDR source). normal and mask also read the source as linear. Callers
   who want ASTC or ETC name the format.
+- `mipFilter` reaches ctt only in effect: basisu ignores `-mip_filter` for HDR
+  and always uses a 2x2 box (tested 2026-12-10).
 - HDR outputs (BC6H, ASTC HDR, UASTC HDR) from SDR sources are **rejected**
   at submit. basisu could upconvert SDR to HDR, but we do not offer it now.
 - `container`, `format`, `quality` (default `normal`), `mipmaps` (default
@@ -777,11 +779,14 @@ To test in M0
   first request after a deploy took 4.6 s end to end. Cloudflare may keep
   instances warm, so treat sub-second starts as typical, not guaranteed.
 
-For M2's golden corpus (moved from M1 on 2026-11-07, DECISIONS)
+Answered with M2's golden corpus (2026-12-10, `docs/research/quality-probes.md`)
 
-- [?] Cubemap face orientation inside ctt's cross and strip slicing.
-- [?] basisu HDR mipmap filtering (not documented).
-- [?] Edge padding inside ctt's encoder kernels.
+- Cubemap face orientation in ctt's cross and strip slicing: faces +X, -X, +Y,
+  -Y, +Z, -Z from the usual cross cells, unturned; the vertical cross's -Z is
+  turned 180 degrees; strips are horizontal only.
+- basisu HDR mipmap filtering: a 2x2 box in linear light. `mipFilter` has no
+  effect on the basisu formats (`docs/TODO.md`).
+- Edge padding in ctt's encoders: the edge pixel is repeated.
 
 Format and quality
 
@@ -821,9 +826,10 @@ Licenses (compatible with AGPL-3.0 unless noted)
 
 Quality and operations
 
-- [?] Output verification: unit tests for validation, state transitions and
-  routing; smoke scripts for real conversions; a golden corpus and a
-  comparison method are still open.
+- Output verification: unit tests for validation, state transitions and
+  routing; smoke scripts for real conversions; a golden corpus
+  (`node scripts/golden.ts`, 2026-12-10) that fails on any change to texture
+  data or loader-visible headers.
 - [?] Logging: each step's exit code, warnings and trimmed stderr in D1,
   the full log in the outputs bucket under `jobs/<jobId>/log.txt`.
 

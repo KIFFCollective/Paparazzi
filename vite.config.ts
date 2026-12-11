@@ -10,7 +10,7 @@ export default defineConfig({
   plugins: isUnitTest ? [] : [voidPlugin()],
   // Leave legal text and generated files exactly as they are.
   fmt: {
-    ignorePatterns: ["LICENSE.md", "AGENTS.md", "db/migrations/**", "dist/**"],
+    ignorePatterns: ["LICENSE.md", "AGENTS.md", "db/migrations/**", "dist/**", "test/golden/**"],
   },
   // `vp check` type-checks .ts files only when both options are on (Vite+ docs).
   lint: {

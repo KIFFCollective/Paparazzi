@@ -370,3 +370,21 @@ One short entry per non-obvious choice. Newest at the bottom.
   `number()` accepts 0, negatives and fractions); the type does not propagate through
   `defineEnv` so `jobs.ts` casts the read to `number` (safe: the validator rejects other
   shapes at startup).
+- 2026-12-10: Golden corpus compares texture data, not whole files and not decoded
+  pixels. Tolerance is zero: every mip level must be byte-identical after removing zstd or
+  zlib, and the loader-visible header facts must match. Left out: the writer's name and
+  version, DDS reserved words, file layout and the compressed bytes. Why: nothing in the
+  image decodes most of our formats (basisu reads BC1 to BC7 DDS and its own HDR files,
+  not BC6H DDS, ETC or ctt's KTX2), identical blocks guarantee identical pixels, and
+  outputs were identical across repeated runs, one CPU against all, and (M0) the SSE
+  build and Cloudflare. The cost: an upgrade that picks other blocks with the same look
+  also fails. Then look at the outputs in `test/fixtures/work/golden/`, judge the change,
+  and accept it with `--update` in the same commit as the upgrade, saying why. Add a
+  numeric tolerance only if a real upgrade shows one is needed.
+- 2026-12-10: Corpus inputs are committed (about 250 KB, all made by
+  `scripts/golden-inputs.ts`), so a codec upgrade cannot change an input. The AVIF input
+  was written once with a throwaway image that adds libheif's AV1 encoder.
+- 2026-12-10: The corpus runs by hand with Docker, like the smoke scripts, not in CI.
+- 2026-12-10: Fixed a bug the corpus found: the cubemap splitter used `slice()` on a Node
+  Buffer, which is a view, so small cubemaps (cube.dds under 32 KiB) kept cube headers
+  on their faces and basisu rejected them.
