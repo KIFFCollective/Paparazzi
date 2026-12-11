@@ -118,16 +118,22 @@ The MCP spec requires the following of an MCP server and its authorization serve
 
 The flow with Bouncer:
 
-```
-MCP client --POST /api/mcp (no token)--> Paparazzi
-          <-- 401 WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource", scope="..."
-MCP client --GET protected resource metadata--> Paparazzi  { resource, authorization_servers: [auth.kiff.website], scopes_supported }
-MCP client --GET /.well-known/oauth-authorization-server--> Bouncer
-MCP client --register (DCR, section 6)--> Bouncer
-MCP client --authorize?resource=<Paparazzi>&code_challenge=...--> Bouncer login + consent (person)
-MCP client --token--> Bouncer: at+jwt, aud = Paparazzi, 15 minutes, refresh token with offline_access
-MCP client --POST /api/mcp, Bearer <JWT>--> Paparazzi: kit checks signature, iss, aud, exp, typ locally
-MCP client --PUT /api/uploads/:id/parts/:n, same Bearer--> Paparazzi HTTP API
+```mermaid
+sequenceDiagram
+    MCP client->>Paparazzi: POST /api/mcp (no token)
+    Paparazzi->>MCP client: 401 WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource", scope="..."
+    MCP client->>Paparazzi: GET protected resource metadata
+    Note over Paparazzi: { resource, authorization_servers: [auth.kiff.website], scopes_supported }
+    MCP client->>Bouncer: GET /.well-known/oauth-authorization-server
+    MCP client->>Bouncer: register (DCR, section 6)
+    MCP client->>Bouncer: authorize?resource=<Paparazzi>&code_challenge=...
+    Note over Bouncer: login + consent (person)
+    MCP client->>Bouncer: token
+    Note over Bouncer: at+jwt, aud = Paparazzi, 15 minutes, refresh token with offline_access
+    MCP client->>Paparazzi: POST /api/mcp, Bearer <JWT>
+    Note over Paparazzi: kit checks signature, iss, aud, exp, typ locally
+    MCP client->>Paparazzi: PUT /api/uploads/:id/parts/:n, same Bearer
+    Note over Paparazzi: HTTP API
 ```
 
 The last line matters: MCP clients send file parts over HTTP (SPEC 7) [CODE], so the
