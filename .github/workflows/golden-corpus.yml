@@ -9,8 +9,6 @@ on:
     # Mondays at 04:23 UTC.
     - cron: "23 4 * * 1"
   workflow_dispatch:
-  # TEMPORARY: proves the workflow on this branch.
-  pull_request:
 
 permissions:
   contents: read
