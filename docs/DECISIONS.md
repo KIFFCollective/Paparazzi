@@ -561,3 +561,8 @@ One short entry per non-obvious choice. Newest at the bottom.
   The CPU variant here was recorded on GitHub's AMD EPYC 7763; an EPYC 9V45 (AVX-512)
   matched the golden data with no variant. Measurements and the
   rejected options (tolerance, pinning the SIMD level): `docs/research/golden-cpu-dispatch.md`.
+- 2026-12-11: `BOUNCER_APP_URL` must be a bare http(s) origin (one trailing slash is
+  stripped). A path, query, fragment or credentials answers 503 `auth_unavailable` on
+  the gate and the metadata route, naming the setting but not its value: a path or query
+  would build a `resource_metadata` URL that no route serves. This replaces the earlier
+  stripping of any number of trailing slashes.
