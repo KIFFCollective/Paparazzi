@@ -5,6 +5,7 @@ import type { Principal } from "@kiffcollective/bouncer-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { insertJobUnderCap, type NewJob, type Sql } from "../server/services/ownership.ts";
 import { memorySql, seedUpload } from "./memory-sql.ts";
+import * as permissionConstants from "../server/permissions.ts";
 import { TEXTURES_READ, TEXTURES_CONVERT } from "../server/permissions.ts";
 
 // The route wiring of the API gate, end to end (docs/research/auth-with-bouncer.md,
@@ -582,12 +583,32 @@ describe("the MCP route", () => {
 
 // --- The wiring, pinned -------------------------------------------------------------
 
+// Routes name permissions through the constants in server/permissions.ts, so the scan
+// resolves each argument to the string it means. A quoted literal or a name the module
+// does not export resolves to a "?" marker instead: it can never equal an expected
+// permission, so the scan fails rather than passing vacuously.
+function permissionValues(): Map<string, string> {
+  return new Map(Object.entries(permissionConstants));
+}
+
+function resolvePermission(argument: string, values: Map<string, string>): string {
+  const name = argument.trim();
+  return values.get(name) ?? `?${name}`;
+}
+
+function requireCallerPermissions(source: string, values: Map<string, string>): string[] {
+  return [...source.matchAll(/requireCaller\(([^)]*)\)/g)]
+    .map((match) => resolvePermission(match[1], values))
+    .sort();
+}
+
 describe("the route files' permission wiring", () => {
   // The behavioral tests above prove what the gate does; this scan pins the wiring
   // itself, the way test/ownership.test.ts pins the owned getters. A new route that
   // forgets the gate (or a permission) fails here before it can ship unprotected.
   it("every protected route file names its permission; mcp checks per tool", () => {
     const root = join(import.meta.dirname, "..", "routes", "api");
+    const values = permissionValues();
 
     type Expected = { file: string; permissions: string[] };
     const expected: Expected[] = [
@@ -604,8 +625,7 @@ describe("the route files' permission wiring", () => {
     ];
     // One assertion naming every file, so a failure says where the wiring drifted.
     const wiring = expected.map(({ file }) => {
-      const content = readFileSync(file, "utf8");
-      const found = [...content.matchAll(/requireCaller\(([^)]+)\)/g)].map((m) => m[1]).sort();
+      const found = requireCallerPermissions(readFileSync(file, "utf8"), values);
       return `${file}: ${found.join(" ")}`;
     });
     expect(wiring).toEqual(
@@ -622,8 +642,8 @@ describe("the route files' permission wiring", () => {
       join(import.meta.dirname, "..", "server", "services", "mcp.ts"),
       "utf8",
     );
-    const guards = [...toolsFile.matchAll(/requirePermission\(context, ([^)]+)\)/g)].map(
-      (m) => m[1],
+    const guards = [...toolsFile.matchAll(/requirePermission\(context, ([^)]+)\)/g)].map((m) =>
+      resolvePermission(m[1], values),
     );
     expect(guards.sort()).toEqual([
       TEXTURES_CONVERT,
@@ -633,6 +653,25 @@ describe("the route files' permission wiring", () => {
       TEXTURES_READ,
       TEXTURES_READ,
     ]);
+  });
+
+  it("the wiring scan rejects a literal or unknown permission", () => {
+    const values = permissionValues();
+
+    // A constant names its permission, so a route that uses one is accepted.
+    expect(requireCallerPermissions("requireCaller(TEXTURES_READ)", values)).toEqual([
+      TEXTURES_READ,
+    ]);
+
+    // A quoted literal and an unknown name do not resolve to a permission, so a route
+    // that used either could never match the expected wiring above.
+    expect(requireCallerPermissions('requireCaller("textures:read")', values)).toEqual([
+      '?"textures:read"',
+    ]);
+    expect(requireCallerPermissions("requireCaller(TEXTURES_ADMIN)", values)).toEqual([
+      "?TEXTURES_ADMIN",
+    ]);
+    expect(requireCallerPermissions("requireCaller()", values)).toEqual(["?"]);
   });
 
   it("health and formats stay public; the probe route keeps its own gate", () => {
