@@ -9,6 +9,8 @@ on:
     # Mondays at 04:23 UTC.
     - cron: "23 4 * * 1"
   workflow_dispatch:
+  # TEMPORARY: investigation of the first CI failure. Remove before merge.
+  pull_request:
 
 permissions:
   contents: read
@@ -32,4 +34,17 @@ jobs:
       - run: lscpu | grep -E "Model name|^CPU\(s\)"
 
       - run: docker build -t paparazzi-converter:dev container/
-      - run: node scripts/golden.ts
+      # TEMPORARY diagnostics.
+      - run: grep -m1 flags /proc/cpuinfo
+      - run: |
+          for ref in rust:1.90-trixie debian:trixie-slim node:26.12.1-trixie-slim; do
+            docker image inspect --format "$ref {{index .RepoDigests 0}}" "$ref" || true
+          done
+          docker run --rm paparazzi-converter:dev sh -c 'dpkg-query -W libvips42t64 libjxl0.11 libc6 libgcc-s1 libstdc++6; sha256sum /usr/local/bin/ctt /usr/local/bin/basisu'
+      - run: node scripts/golden.ts || true
+      - run: mv test/fixtures/work/golden test/fixtures/work/golden-run1
+      - run: node scripts/golden.ts || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: golden-outputs
+          path: test/fixtures/work/
