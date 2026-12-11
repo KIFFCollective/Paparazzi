@@ -5,6 +5,7 @@
     "vips-8.16.1",
     "djxl v0.11.2 [AVX2,SSE4,SSE2]"
   ],
+  "cpu": "AMD Ryzen 7 9800X3D 8-Core Processor",
   "cases": {
     "format-bc1": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=72 dim=3 misc=0 array=1 alpha=0",
@@ -52,6 +53,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "6ab1792eed7a76e53a6ff34ea6c2ee728ae6584852fbd446c4b3e60c2a9f2577"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "6ba6f3c92752710ab83ea424fee363614456eba4e20f947def6fdd189d1ec790"
+          ]
+        }
       ]
     },
     "format-bc6h": {
@@ -322,12 +331,28 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=56 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "52ec0e6dbbcf6c4c6917f056853c35880458d92a0105ecf856f9897bb8ed2146"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "c267c2686d1b843d8d8aaf6e3258aa6d6adb2900f96953c2ce7c203a115685eb"
+          ]
+        }
       ]
     },
     "format-rgba16unorm": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=11 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "1fafaedb1254322a13580d4453d4025fe535315deb5d5c0d663cd8afac7ebb08"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "3ca5bb802ec850326342de166fe5ff905b8fb7c36e213d6c2c1d77f7a0cd816e"
+          ]
+        }
       ]
     },
     "format-r16float": {
@@ -340,6 +365,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=34 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "7f335553646bbbbe553633bbf08ae12cbf20e3149d325a8c8f901bc82a20e83d"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "3366dd82301994d8bd3ee38583a23b77f30407ee67d9d4650af30612192a464d"
+          ]
+        }
       ]
     },
     "format-rgba16float": {
@@ -352,6 +385,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=2 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "41414eedafa1702798c232a9712efb7d9859d56c6d05137d934fb7284696bbba"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "f548642b9370ef6e4c430d6b6a4bb768af7b25a7648c715e745569658afc2f2c"
+          ]
+        }
       ]
     },
     "format-rg11b10ufloat": {
@@ -407,6 +448,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "4eedb850c736f1627bdf4b994718c9ee553eb69eeaeda23a1cd0d2eb0a458077"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "d2220fbfb2a3b38e97aca65f8a769d9822449f174503a91fb12651eef02b6954"
+          ]
+        }
       ]
     },
     "quality-bc7-high": {
@@ -601,6 +650,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "4355a7bca4085396b4163597711ffd29f370d9f7e15e79c57a4a056588d8157f"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "86ebb46cef8bc11a06e62f78732c32aae7af5250f64bfc6dd92223cc7fdc93fe"
+          ]
+        }
       ]
     },
     "mip-basisu-catmull-rom": {
@@ -619,6 +676,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "f50c706e4732318315efdde5334ddf5e24fdd2f3074408ffc715022852345dad"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "2e0bd98abcba6dff5d2d4584eacaf60e8f746ce9b34c50b18c6adebd7f48d7d8"
+          ]
+        }
       ]
     },
     "mip-basisu-gaussian": {
@@ -637,6 +702,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "e1f9cf9bbf30d77206fc0926357f690bf5195abfdd60509f4dde5571e9f29f49"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "8df5b1d3983a94cdcaf59869fc73eeeba39bde96810fe3f51a1bf362658d7ce5"
+          ]
+        }
       ]
     },
     "mip-basisu-lanczos3": {
@@ -655,12 +728,28 @@
       "header": "dds 64x64 mips=1 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "4fc2905246588e3b738409d32087d90a66b2967e3362c66d8ed171dd7877c8c9"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "26c80d2dd7e52a5f883bbf529833fd25b237dd214712256d08a9c7713a4ba35e"
+          ]
+        }
       ]
     },
     "odd-bc7": {
       "header": "dds 30x22 mips=5 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "2690b3d936b7aa9d7cc7d2c9ba2a5b1f0bd623e4f3d9838056f4759dc1f910aa"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "5f88631e21a78af8e2ba574b32020e306b38bdf63228a313d263ae65b6974087"
+          ]
+        }
       ]
     },
     "odd-astc_6x6": {
@@ -677,12 +766,28 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=98 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "465f315c90afd113cd261e046d50bad7b5198e5cef3bdd37f4c7605fece6b61a"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "9fb3b6c5a43ea0f9ad923190daa1650c91fd1b49da50ebe98a23db1062560328"
+          ]
+        }
       ]
     },
     "premultiplied": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "30c70ec92fedac7f9c7c08c7bbbf9c0f2e73f57c9decd7409bcac27370550f98"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "03c45b4405bdb24d7076ad474b94f4638584cc5818a16051c3b92e31fab535f7"
+          ]
+        }
       ]
     },
     "flip-y": {
@@ -701,6 +806,20 @@
         "0022445ed8e7f002b24042f4385303f6f51a9768d9bb72bb233b1684d65a152e",
         "12b03cf5252b334eec558b108501d2486af7ce6e7ebc1463fac13d5b7b117a4d",
         "2d103de736039f4429d38cf01c4a3cfc567f5dc21b0f8aec63299ae9b492a65f"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "26c80d2dd7e52a5f883bbf529833fd25b237dd214712256d08a9c7713a4ba35e",
+            "beff0d1452206c795d91c815dbdc8545b46e6acaf81f110e09fc09688c436c8f",
+            "917f6f34dfca9d38921f7b7d3295427120e55e56345d5c372db358f47aaa90cc",
+            "24b319563ad6a3a0f780ccac07a59d7743e7e7afc90033749974b581e0485404",
+            "0022445ed8e7f002b24042f4385303f6f51a9768d9bb72bb233b1684d65a152e",
+            "12b03cf5252b334eec558b108501d2486af7ce6e7ebc1463fac13d5b7b117a4d",
+            "2d103de736039f4429d38cf01c4a3cfc567f5dc21b0f8aec63299ae9b492a65f"
+          ]
+        }
       ]
     },
     "ktx2-zlib": {
@@ -713,6 +832,20 @@
         "0022445ed8e7f002b24042f4385303f6f51a9768d9bb72bb233b1684d65a152e",
         "12b03cf5252b334eec558b108501d2486af7ce6e7ebc1463fac13d5b7b117a4d",
         "2d103de736039f4429d38cf01c4a3cfc567f5dc21b0f8aec63299ae9b492a65f"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "26c80d2dd7e52a5f883bbf529833fd25b237dd214712256d08a9c7713a4ba35e",
+            "beff0d1452206c795d91c815dbdc8545b46e6acaf81f110e09fc09688c436c8f",
+            "917f6f34dfca9d38921f7b7d3295427120e55e56345d5c372db358f47aaa90cc",
+            "24b319563ad6a3a0f780ccac07a59d7743e7e7afc90033749974b581e0485404",
+            "0022445ed8e7f002b24042f4385303f6f51a9768d9bb72bb233b1684d65a152e",
+            "12b03cf5252b334eec558b108501d2486af7ce6e7ebc1463fac13d5b7b117a4d",
+            "2d103de736039f4429d38cf01c4a3cfc567f5dc21b0f8aec63299ae9b492a65f"
+          ]
+        }
       ]
     },
     "ktx2-basisu-zstd": {
@@ -737,6 +870,14 @@
       "header": "dds 64x16 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "ce29e66e524b238392d7afbbd778ac5eef23ab73691f1f03c0ad558f68d369dd"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "713d41f5e1440d92c2feac1363102800d99deee274a592f8b6f366441ca5fc6e"
+          ]
+        }
       ]
     },
     "cube-cross": {

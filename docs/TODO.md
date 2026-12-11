@@ -43,13 +43,17 @@ items need a person (accounts, money, legal, decisions).
   these two, or reject at submit. `colorSpace: "linear"` and KTX2 avoid it today.
 - **[Operator] Deploy to ship the cubemap splitter fix** (2026-12-10): until then small
   ASTC HDR cubemaps fail.
-- **[Operator] Run the golden corpus in CI?** It needs a Docker build of the image
-  (several minutes) and has only run on one AMD desktop.
 
 ## Later
 
-- **[Agent] Run `node scripts/golden.ts` on a second CPU** (Intel, or in a Cloudflare
-  sandbox) when one is at hand: the encoders pick code paths by CPU.
+- **[Operator] Pin ctt's SIMD level?** Outputs differ slightly by CPU (AVX2 against
+  AVX-512), also between Cloudflare hosts. Pinning needs a patched fearless_simd and the
+  ISPC kernels built from source for one target, and changes encoder speed. Only worth it
+  if byte-identical repeat conversions matter (`docs/research/golden-cpu-dispatch.md`).
+- **[Agent] When the weekly golden run fails only on ctt texture data** (same tools, same
+  headers), check the CPU it printed. If it is a CPU kind with no recorded variant, run the
+  workflow by hand with `add_variant`, review the uploaded manifest and commit it. Any
+  other failure is a real change.
 
 - **[Operator] Probe route: decide when to retire it.** `POST /api/m0/probe` is kept as a
   regression check on the deployed container (cpuinfo, cold start, 150 MiB round trip).

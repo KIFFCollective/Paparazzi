@@ -538,3 +538,26 @@ One short entry per non-obvious choice. Newest at the bottom.
   OAuth MCP clients, nearly all of them in an organization, from moving files) or a
   membership lookup Bouncer does not have. Changing `LINK_SIGNING_SECRET` ends every
   link at once.
+- 2026-12-11: BC outputs with a side that is not a multiple of 4 get a warning, not
+  padding or resizing, because some engines (Direct3D 11) reject them. The size is only
+  known inside the job (the Worker has no image dimensions at submit), so the submit
+  response cannot carry it. The warning is read from the written file's header, so a
+  cubemap reports its face size. It is stored in the job's `notes` with a `Warning: `
+  prefix and split into `warnings` in the view, which needs no database migration.
+- 2026-12-11: The golden corpus runs weekly and on demand in GitHub Actions
+  (`golden-corpus.yml`), not on every push: it builds the converter image first.
+- 2026-12-11: The golden corpus keeps zero tolerance and records exact per-CPU variants.
+  The first GitHub run (AMD EPYC 7763, AVX2) failed 16 ctt cases (12 BC7, four 16-bit or
+  float) that pass on the maintainer's Zen 5 (AVX-512). Cause: ctt picks SIMD code at run
+  time (fearless_simd levels and the ISPC kernels' sse2/sse4/avx2/avx512skx versions), with
+  no override. Same binaries, packages and tool versions on both, and two runner runs were
+  byte-identical, so it is neither nondeterminism nor image drift. Differences: BC7 at most
+  5 of 255 steps, 16-bit unorm 1 step, half float 1 ULP, float 8 ULP. A pixel tolerance that
+  wide would pass ctt 0.5.0's changes to the same 16-bit and float cases (1 step, 1 ULP), so
+  instead a manifest entry may list `variants`: texture digests another CPU produced from
+  the same tools, accepted only by exact match, never for a changed header.
+  `--add-variant` (also the workflow's `add_variant` input, which uploads the manifest)
+  records them; `--update` drops them, so record them again after accepting an upgrade.
+  The CPU variant here was recorded on GitHub's AMD EPYC 7763; an EPYC 9V45 (AVX-512)
+  matched the golden data with no variant. Measurements and the
+  rejected options (tolerance, pinning the SIMD level): `docs/research/golden-cpu-dispatch.md`.

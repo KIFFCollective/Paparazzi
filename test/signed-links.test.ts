@@ -65,6 +65,7 @@ import * as jobsId from "../routes/api/jobs/[id]/index.ts";
 import * as result from "../routes/api/jobs/[id]/result.ts";
 import * as mcp from "../routes/api/mcp.ts";
 import { claimJob, finishJob } from "../server/services/jobs.ts";
+import { blockSizeWarning } from "../server/services/warnings.ts";
 
 let uploads = memoryBucket();
 let outputs = memoryBucket();
@@ -223,6 +224,37 @@ describe("one conversion through MCP using only the returned URLs", () => {
     }
     const other = done.downloadUrl.replace(submitted.id, created.id);
     expect((await send(other)).status).toBe(401);
+  });
+
+  it("relays a conversion warning from the job status and the result", async () => {
+    const created = await createUpload();
+    await put(urlIn(created.command), PNG);
+    await tool("complete_upload", { uploadId: created.id });
+    const submitted = (
+      await tool("submit_job", { inputs: [created.id], outputs: [{ format: "bc7" }] })
+    ).value;
+
+    const warning = blockSizeWarning("bc7", { width: 63, height: 64 })!;
+    await claimJob(submitted.id);
+    await finishJob(submitted.id, {
+      ok: true,
+      outputKey: "out",
+      outputBytes: 4,
+      steps: [],
+      sandboxSeconds: 1,
+      notes: ["An ordinary note.", warning],
+    });
+
+    const status = (await tool("get_job_status", { jobId: submitted.id })).value;
+    expect(status.warnings).toEqual([warning]);
+    expect(status.notes).toEqual(["An ordinary note."]);
+    const done = (await tool("get_result", { jobId: submitted.id })).value;
+    expect(done.warnings).toEqual([warning]);
+
+    // The HTTP job view is the same view.
+    const headers = { authorization: await bearer("alice") };
+    const view = await send(`${ORIGIN}/api/jobs/${submitted.id}`, { headers });
+    expect(((await view.json()) as { warnings: string[] }).warnings).toEqual([warning]);
   });
 
   it("refuses links that are altered, expired, moved or used for something else", async () => {

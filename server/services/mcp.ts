@@ -68,6 +68,7 @@ const INSTRUCTIONS =
   "command in a POSIX shell (copy the file to the name in the command if it differs). 2) complete_upload. 3) submit_job (list_formats shows the choices). " +
   "4) Call get_job_status every few seconds until status is succeeded or failed. " +
   "5) get_result, then run the returned command. " +
+  "If a job or result has warnings, tell the user each one. " +
   `Links expire after ${MINUTES} minutes: call refresh_upload_links (uploads) or get_result ` +
   "(downloads) for new ones. Without a shell or another way to make HTTP requests you " +
   "cannot upload: say so and give the user the command to run. A download link also works " +
@@ -233,7 +234,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     {
       description:
         "One of your jobs: its status (queued, running, succeeded, failed), its step results, " +
-        "and the error if it failed. To wait for a job, call this every few seconds until " +
+        "and the error if it failed. If it has warnings, tell the user each one. To wait for a job, call this every few seconds until " +
         "status is succeeded or failed.",
       inputSchema: jobIdSchema,
       annotations: { readOnlyHint: true },
@@ -249,12 +250,14 @@ export function buildMcpServer(context: McpContext): McpServer {
     "get_result",
     {
       description: linkSecret
-        ? "Download one of your succeeded jobs: a ready-to-run curl command in `command`, a " +
+        ? "Download one of your succeeded jobs (tell the user any warnings in the answer): a " +
+          "ready-to-run curl command in `command`, a " +
           "signed downloadUrl that needs no token or header (it also opens in a browser), " +
           `the file name and size. The link expires after ${MINUTES} minutes; call this ` +
           "again for a new one. Range requests are supported (curl -C -)."
         : "Where to download one of your succeeded jobs: a URL to GET with the same " +
-          "Authorization header (Range requests supported), its file name and size.",
+          "Authorization header (Range requests supported), its file name and size. " +
+          "Tell the user any warnings in the answer.",
       inputSchema: jobIdSchema,
       annotations: { readOnlyHint: true },
     },
@@ -271,6 +274,7 @@ export function buildMcpServer(context: McpContext): McpServer {
           downloadUrl: `${origin}/api/jobs/${jobId}/result`,
           fileName: resultFileName(job),
           bytes: job.outputBytes,
+          warnings: toJobView(job).warnings,
         };
         if (!linkSecret) return result;
         const link = await signLink(linkSecret, "get-result", jobId, job.owner);

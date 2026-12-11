@@ -40,9 +40,45 @@ export function digestTexture(file: Buffer): TextureDigest {
   return { header: texture.header, data: texture.levels.map(sha256) };
 }
 
+/**
+ * Texture data that another CPU produced from the same image. ctt picks SIMD code paths
+ * at run time (AVX-512 or AVX2), and a few outputs differ by a rounding step between
+ * them. docs/DECISIONS.md 2026-12-11 has the measurements.
+ */
+export type CpuVariant = {
+  /** The CPU model that produced it, from /proc/cpuinfo. Informational. */
+  cpu: string;
+  data: string[];
+};
+
+/** A manifest entry: the golden digest, plus the data other CPUs produced, if any. */
+export type GoldenEntry = TextureDigest & { variants?: CpuVariant[] };
+
+function sameData(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((hash, i) => hash === b[i]);
+}
+
+/**
+ * Compares with the golden digest, and accepts texture data that exactly matches a
+ * recorded CPU variant. Headers never vary by CPU, so they are always compared.
+ */
+export function compareWithVariants(expected: GoldenEntry, actual: TextureDigest): string[] {
+  const differences = compareDigests(expected, actual);
+  const headerMatches = expected.header === actual.header;
+  const variant = expected.variants?.find((known) => sameData(known.data, actual.data));
+  return headerMatches && variant ? [] : differences;
+}
+
+/** True when the data is new: neither the golden data nor any recorded variant. */
+export function isNewData(expected: GoldenEntry, actual: TextureDigest): boolean {
+  const known = [expected.data, ...(expected.variants ?? []).map((variant) => variant.data)];
+  return !known.some((data) => sameData(data, actual.data));
+}
+
 /** What differs between the expected and the actual digest; empty when they match. */
 export function compareDigests(expected: TextureDigest, actual: TextureDigest): string[] {
   const differences: string[] = [];
+  // Exact on purpose: no numeric tolerance (docs/DECISIONS.md 2026-12-10 and 2026-12-11).
   if (expected.header !== actual.header) {
     differences.push(`header: expected "${expected.header}", got "${actual.header}"`);
   }
