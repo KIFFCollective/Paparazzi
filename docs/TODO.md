@@ -11,6 +11,8 @@ items need a person (accounts, money, legal, decisions).
   `BOUNCER_APP_URL`, then connect a real MCP client and run one conversion with a key.
   Until then production keeps running token mode. Numbered steps: section 15 of
   `docs/research/auth-with-bouncer.md`.
+  2026-12-10: steps 1 to 4 (Bouncer) and 6 (domain) are done. Next: step 5 (M4 token
+  check), then step 7 with Docker running. Merge the step 6 config change first.
 - **[Operator] Sync `bouncer.permissions.json` when permissions change** (D49): this
   repo's file is the source of truth; a change lands as a reviewed PR copying it into
   Bouncer's `apps/auth-server/permissions/` and a redeploy there. Bouncer `main`

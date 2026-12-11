@@ -20,7 +20,8 @@ export default defineConfig({
     // must match Cloudflare. Change them here, never in the dashboard.
     workers_dev: true,
     preview_urls: true,
-    routes: [],
+    // The public hostname. BOUNCER_APP_URL and the auth server's token audience must match it.
+    routes: [{ pattern: "paparazzi.kiff.website", custom_domain: true }],
 
     // Two buckets so each has its own lifecycle rules (docs/SPEC.md 6.1).
     // Code wraps them with createStorage(env.UPLOADS) and createStorage(env.OUTPUTS).
