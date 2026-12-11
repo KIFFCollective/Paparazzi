@@ -5,11 +5,19 @@
 //   docker build -t paparazzi-converter:dev container/
 //   node scripts/golden.ts                  compare; exit code 1 on any difference
 //   node scripts/golden.ts --update         accept the current outputs as the new golden
+//   node scripts/golden.ts --add-variant    record this CPU's differing outputs as variants
 //   node scripts/golden.ts --cpus=0         pin the container to CPU 0 (determinism check)
 //
 // Tolerance: none. The texture data and the loader-visible header facts must be
 // identical (scripts/golden-texture.ts says what is left out and why). docs/DECISIONS.md
 // 2026-12-10 explains the choice and what to do when an upgrade fails this.
+//
+// CPU variants: ctt picks SIMD code paths at run time, so a few outputs made on an AVX2
+// CPU differ from those made on an AVX-512 one, always the same way on each. A case
+// passes when its data exactly matches the golden data or one recorded variant.
+// --update starts again from this machine and drops all variants; --add-variant keeps
+// the golden data and adds this CPU's differing data, and only with the same tool
+// versions and the same headers. docs/DECISIONS.md 2026-12-11 has the measurements.
 // Outputs stay in test/fixtures/work/golden/<case>/ for inspection.
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -25,18 +33,31 @@ import {
 import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
 import { GOLDEN_CASES, type GoldenCase } from "./golden-cases.ts";
 import { type Converter, withConverter } from "./golden-container.ts";
-import { type TextureDigest, compareDigests, digestTexture } from "./golden-texture.ts";
+import {
+  type GoldenEntry,
+  type TextureDigest,
+  compareWithVariants,
+  digestTexture,
+  isNewData,
+} from "./golden-texture.ts";
 
 const MANIFEST = resolve("test/golden/manifest.json");
 const INPUTS = resolve("test/golden/inputs");
 
 type Manifest = {
-  /** The tool versions that made the golden outputs. Informational, never compared. */
+  /**
+   * The tool versions that made the golden outputs. Not compared on a normal run;
+   * --add-variant refuses to run when they differ.
+   */
   tools: string[];
-  cases: Record<string, TextureDigest>;
+  /** The CPU model that made the golden outputs. Informational. */
+  cpu?: string;
+  cases: Record<string, GoldenEntry>;
 };
 
 const update = process.argv.includes("--update");
+const addVariant = process.argv.includes("--add-variant");
+if (update && addVariant) throw new Error("Use --update or --add-variant, not both.");
 const cpus = process.argv.find((arg) => arg.startsWith("--cpus="))?.slice("--cpus=".length);
 
 /** The same steps a job runs: sniff, resolve, plan, then each tool in order. */
@@ -71,15 +92,38 @@ function toolVersions(converter: Converter): string[] {
   ];
 }
 
+/** The CPU model as the container sees it, to label the outputs it made. */
+function cpuModel(converter: Converter): string {
+  converter.prepare("cpu", {});
+  const cpuinfo = converter.exec("cpu", "cat", ["/proc/cpuinfo"]);
+  return /^model name\s*:\s*(.+)$/m.exec(cpuinfo)?.[1].trim() ?? "unknown CPU";
+}
+
+/** Adds this CPU's data to each case where it is new. Returns the names it changed. */
+function recordVariants(expected: Manifest, actual: Manifest): string[] {
+  const added: string[] = [];
+  for (const [name, digest] of Object.entries(actual.cases)) {
+    const wanted = expected.cases[name];
+    if (!wanted || !isNewData(wanted, digest)) continue;
+    wanted.variants = [...(wanted.variants ?? []), { cpu: actual.cpu ?? "", data: digest.data }];
+    added.push(name);
+  }
+  return added;
+}
+
 const expected: Manifest = update
   ? { tools: [], cases: {} }
   : (JSON.parse(readFileSync(MANIFEST, "utf8")) as Manifest);
-const actual: Manifest = { tools: [], cases: {} };
+const actual: Manifest = { tools: [], cpu: "", cases: {} };
 const failures: string[] = [];
+/** Cases that passed by matching a recorded CPU variant, not the golden data. */
+const viaVariant: string[] = [];
 
 const work = resolve("test/fixtures/work/golden");
 withConverter(work, cpus ? ["--cpuset-cpus", cpus] : [], (converter) => {
   actual.tools = toolVersions(converter);
+  actual.cpu = cpuModel(converter);
+  console.log(`CPU: ${actual.cpu}`);
   for (const golden of GOLDEN_CASES) {
     try {
       actual.cases[golden.name] = convert(converter, golden);
@@ -90,12 +134,25 @@ withConverter(work, cpus ? ["--cpuset-cpus", cpus] : [], (converter) => {
     }
     if (update) continue;
     const wanted = expected.cases[golden.name];
-    const differences = wanted
-      ? compareDigests(wanted, actual.cases[golden.name])
-      : ["not in the manifest (run with --update)"];
+    if (!wanted) {
+      failures.push(`${golden.name}: not in the manifest (run with --update)`);
+      continue;
+    }
+    const digest = actual.cases[golden.name];
+    // A variant may differ in texture data only; a changed header is never a CPU effect.
+    const differences = addVariant
+      ? compareWithVariants({ ...wanted, data: digest.data }, digest)
+      : compareWithVariants(wanted, digest);
+    if (!addVariant && differences.length === 0 && digest.data.join() !== wanted.data.join()) {
+      viaVariant.push(golden.name);
+    }
     failures.push(...differences.map((difference) => `${golden.name}: ${difference}`));
   }
 });
+
+if (addVariant && expected.tools.join() !== actual.tools.join()) {
+  failures.push("tool versions differ from the golden outputs: a variant needs the same tools");
+}
 
 if (!update) {
   const names = new Set(GOLDEN_CASES.map((golden) => golden.name));
@@ -108,11 +165,19 @@ if (!update) {
   }
 }
 
+if (viaVariant.length > 0) {
+  console.log(`Matched a recorded CPU variant: ${viaVariant.join(", ")}`);
+}
 for (const failure of failures) console.log(`FAIL ${failure}`);
 console.log(`${GOLDEN_CASES.length} cases, ${failures.length} differences or errors.`);
 
 if (update && failures.length === 0) {
   writeFileSync(MANIFEST, `${JSON.stringify(actual, null, 2)}\n`);
-  console.log(`Wrote ${MANIFEST}`);
+  console.log(`Wrote ${MANIFEST}. Any CPU variants were dropped; record them again.`);
+}
+if (addVariant && failures.length === 0) {
+  const added = recordVariants(expected, actual);
+  writeFileSync(MANIFEST, `${JSON.stringify(expected, null, 2)}\n`);
+  console.log(`Added variants from ${actual.cpu} for ${added.length} case(s): ${added.join(", ")}`);
 }
 process.exit(failures.length === 0 ? 0 : 1);

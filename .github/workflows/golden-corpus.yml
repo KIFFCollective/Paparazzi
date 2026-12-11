@@ -1,7 +1,8 @@
 # Runs the full golden corpus (scripts/golden.ts) against a freshly built converter image.
 # Weekly and by hand only: the image build and the corpus are too slow for every push.
-# A failure means the encoders' output changed, or differs on this runner's CPU. Do not
-# loosen the comparison: see docs/DECISIONS.md 2026-12-10.
+# A failure means the encoders' output changed, or this runner's CPU takes a SIMD code
+# path with no recorded variant. Do not loosen the comparison: see docs/DECISIONS.md
+# 2026-12-10 and 2026-12-11.
 name: Golden corpus
 
 on:
@@ -9,6 +10,13 @@ on:
     # Mondays at 04:23 UTC.
     - cron: "23 4 * * 1"
   workflow_dispatch:
+    inputs:
+      add_variant:
+        description: >-
+          Record this runner's differing outputs as CPU variants (same tools and headers
+          only) and upload the manifest as an artifact to review and commit.
+        type: boolean
+        default: false
   # TEMPORARY: investigation of the first CI failure. Remove before merge.
   pull_request:
 
@@ -30,21 +38,23 @@ jobs:
 
       - run: npm ci
 
-      # The encoders pick code paths by CPU, so record which one ran.
-      - run: lscpu | grep -E "Model name|^CPU\(s\)"
+      # ctt picks SIMD code paths by CPU (AVX-512 or AVX2), so record which CPU ran.
+      - run: lscpu | grep -E "Model name|^CPU\(s\)|Flags" | grep -oE "^(Model name|CPU\(s\)).*|avx512(f|vbmi2)|avx2" | sort -u
 
       - run: docker build -t paparazzi-converter:dev container/
-      # TEMPORARY diagnostics.
-      - run: grep -m1 flags /proc/cpuinfo
-      - run: |
-          for ref in rust:1.90-trixie debian:trixie-slim node:26.12.1-trixie-slim; do
-            docker image inspect --format "$ref {{index .RepoDigests 0}}" "$ref" || true
-          done
-          docker run --rm paparazzi-converter:dev sh -c 'dpkg-query -W libvips42t64 libjxl0.11 libc6 libgcc-s1 libstdc++6; sha256sum /usr/local/bin/ctt /usr/local/bin/basisu'
-      - run: node scripts/golden.ts || true
-      - run: mv test/fixtures/work/golden test/fixtures/work/golden-run1
-      - run: node scripts/golden.ts || true
-      - uses: actions/upload-artifact@v4
+      # TEMPORARY: record this runner's variant once, then compare in the next commit.
+      - run: node scripts/golden.ts --add-variant
+
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-manifest
+          path: test/golden/manifest.json
+
+      # The outputs, to inspect a failure without rebuilding the image locally.
+      - if: failure()
+        uses: actions/upload-artifact@v7
         with:
           name: golden-outputs
-          path: test/fixtures/work/
+          path: test/fixtures/work/golden/
+          retention-days: 7

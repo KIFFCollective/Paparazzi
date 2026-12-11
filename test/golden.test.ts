@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vite-plus/test";
 import { GOLDEN_CASES } from "../scripts/golden-cases.ts";
-import { compareDigests, digestTexture } from "../scripts/golden-texture.ts";
+import {
+  type GoldenEntry,
+  compareDigests,
+  compareWithVariants,
+  digestTexture,
+  isNewData,
+} from "../scripts/golden-texture.ts";
 
 // The corpus itself needs Docker (node scripts/golden.ts). These tests cover what can be
 // checked without it: the comparison, and that cases, inputs and manifest agree.
@@ -50,6 +56,33 @@ describe("golden texture comparison", () => {
     const zlib = digestTexture(ktx2(blocks, { scheme: 3 }));
     expect(zlib.data).toEqual(plain.data);
     expect(compareDigests(plain, zlib)[0]).toMatch(/^header:/);
+  });
+});
+
+describe("golden CPU variants", () => {
+  const golden: GoldenEntry = {
+    header: "dds 64x64",
+    data: ["avx512"],
+    variants: [{ cpu: "AMD EPYC 7763 64-Core Processor", data: ["avx2"] }],
+  };
+
+  it("accepts data that exactly matches a recorded variant", () => {
+    expect(compareWithVariants(golden, { header: "dds 64x64", data: ["avx2"] })).toEqual([]);
+    expect(isNewData(golden, { header: "dds 64x64", data: ["avx2"] })).toBe(false);
+  });
+
+  it("fails on data that matches neither the golden data nor a variant", () => {
+    expect(compareWithVariants(golden, { header: "dds 64x64", data: ["other"] })).toEqual([
+      "texture data differs in level(s) 0 of 1",
+    ]);
+    expect(isNewData(golden, { header: "dds 64x64", data: ["other"] })).toBe(true);
+  });
+
+  it("never accepts a changed header, even with variant data", () => {
+    expect(compareWithVariants(golden, { header: "dds 32x32", data: ["avx2"] })).toEqual([
+      'header: expected "dds 64x64", got "dds 32x32"',
+      "texture data differs in level(s) 0 of 1",
+    ]);
   });
 });
 

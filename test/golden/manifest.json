@@ -5,6 +5,7 @@
     "vips-8.16.1",
     "djxl v0.11.2 [AVX2,SSE4,SSE2]"
   ],
+  "cpu": "AMD Ryzen 7 9800X3D 8-Core Processor",
   "cases": {
     "format-bc1": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=72 dim=3 misc=0 array=1 alpha=0",
