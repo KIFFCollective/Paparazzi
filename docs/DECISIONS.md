@@ -681,3 +681,16 @@ One short entry per non-obvious choice. Newest at the bottom.
   it tries PNG, JPEG and EXR; a DDS or KTX2 source with a swizzle fails at ctt for a
   compressed input (ISSUES, ctt draft, pre-existing) and is not tried.
 - 2026-12-12: M4 is complete. The production smoke run passed 23 of 23 cases (13 for slice 1, 10 for slice 2) on version 138993ae.
+
+- 2026-12-12: M5 is built in slices. Slice 1 is LZMA and presets; slice 2 is several outputs.
+- 2026-12-12: `preset` is a field of an output spec, not of the job, so each output of a later
+  multi-output job can name its own. It fills only fields left out and skips what cannot apply
+  (a resize on EXR, zstd on a DDS), so naming a preset never adds a validation error.
+- 2026-12-12: `unity` sets `flipY` for BC7 only, from Unity's importer reference, which says
+  BC7 cannot be flipped on import. Flipping the other BC formats too would be undone by
+  Unity's own flip; that part is our reading of the sentence and is untested (TODO).
+- 2026-12-12: `web-ktx2` limits the longest side to 2048 and uses zstd, not zlib, because
+  three.js reads zstd only. Its formats are the desktop BC ones; Basis is not offered.
+- 2026-12-12: LZMA is costed from an upper bound of the texture's bytes (900 ms per MiB),
+  not from the megapixels, because compression time follows bytes. The estimate ignores
+  KTX2 supercompression, so it errs towards refusing.

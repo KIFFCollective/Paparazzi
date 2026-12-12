@@ -22,6 +22,7 @@ import {
   parseFrameCount,
   parseImageSize,
   planSteps,
+  textureFileName,
 } from "../server/services/routing.ts";
 import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
 import { CASES, type SmokeCase } from "./cases.ts";
@@ -68,7 +69,7 @@ function checkSwizzledTexel(
   };
   const expected = swizzle.split("").map((character) => channels[character]);
 
-  const dds = readFileSync(resolve(work, outputFileName(output)));
+  const dds = readFileSync(resolve(work, textureFileName(output)));
   const width = dds.readUInt32LE(16);
   const offset = DDS_DATA_OFFSET + (TEXEL_Y * width + TEXEL_X) * 4;
   const actual = [...dds.subarray(offset, offset + 4)];
@@ -130,6 +131,13 @@ function runCase(smoke: SmokeCase, quality: Quality): string {
       if (written.width !== wanted.width || written.height !== wanted.height) {
         return `WRONG SIZE ${written.width}x${written.height}, wanted ${wanted.width}x${wanted.height}`;
       }
+    }
+    if (output.compression === "lzma") {
+      const wrapped = outputFileName(output);
+      const texture = readFileSync(resolve(work, textureFileName(output)));
+      exec("cp", [wrapped, "check.lzma"]);
+      exec("xz", ["--format=lzma", "--decompress", "check.lzma"]);
+      if (!texture.equals(readFileSync(resolve(work, "check")))) return "WRONG LZMA round trip";
     }
     const kib = Math.round(statSync(resolve(work, outputFileName(output))).size / 1024);
     return `ok ${kib} KiB | ${timings.join(" ")}`;

@@ -226,7 +226,10 @@ Container rules
   for DDS explicitly, validation rejects it and suggests KTX2.
 - KTX2 supercompression: none, zstd or zlib (ctt); none or zstd (basisu,
   where we pass `-ktx2_no_zstandard` for none).
-- LZMA is a separate last step on the finished file, never inside KTX2.
+- LZMA (`compression: "lzma"`, M5) is a separate last step on the finished
+  file, never inside KTX2: a standard `.lzma` file from `xz --format=lzma` at
+  preset 6, named `<job>.dds.lzma` or `<job>.ktx2.lzma`. It is a compressed
+  binary that must be decompressed before use. No engine is claimed to load it.
 
 ### 3.3 Routing table
 
@@ -243,7 +246,8 @@ Container rules
 | EXR or HDR                   | UASTC HDR 6x6 intermediate | basisu                                |
 | HDR cross, strip or panorama | ASTC HDR                   | ctt (float cubemap), splitter, basisu |
 | Uncompressed DDS or KTX2     | any format ctt writes      | ctt                                   |
-| any output, opt-in           | Crunch, LZMA               | crunch or xz after the main chain     |
+| any output, opt-in           | LZMA                       | xz after the main chain               |
+| any output, later opt-in     | Crunch (deferred)          | not built                             |
 
 HDR cubemaps for basisu: basisu takes six separate 2D faces and rejects a
 cubemap DDS ("Unsupported DDS texture type", tested 2026-11-05). libvips
@@ -357,6 +361,30 @@ flowchart LR
     The cost check uses six faces of this size, not the panorama.
   - Resize options on EXR and Radiance sources stay rejected: ctt has no way
     to start a texture at a lower mip level (DECISIONS 2026-12-11).
+- `compression` (M5): `none` (default) or `lzma` (section 3.2).
+- Presets (M5, `server/services/presets.ts`, `GET /api/presets`): `preset` on
+  an output fills in fields the caller left out. An explicit option always
+  wins, and a value that cannot apply to the source or format is left out, so
+  a preset does not turn a valid request into an error. All three use BC7
+  (colour), BC5 (normal), BC4 (mask) and BC6H (HDR), with mipmaps.
+
+  | Preset     | Container | Also                                                              |
+  | ---------- | --------- | ----------------------------------------------------------------- |
+  | `unity`    | DDS       | `flipY` for BC7 (not cubemaps, and only sources libvips can flip) |
+  | `godot`    | DDS       | nothing                                                           |
+  | `web-ktx2` | KTX2      | zstd supercompression; `maxSize` 2048 (not cubemaps or HDR)       |
+  - `unity`: Unity's importer reference says "BC7 data cannot be flipped on
+    import" and that Unity imports it upside down, and that DDS import covers
+    2D textures and cubemaps but not arrays [UNITY-IHV]. Not tried in Unity.
+  - `godot`: Godot loads the mipmaps of a DDS file as they are. Not tried in
+    Godot.
+  - `web-ktx2`: three.js `KTX2Loader` reads raw BC7 and zstd, not zlib
+    [THREE-KTX2]. BC formats suit desktop GPUs, not most phones. 2048 is the
+    smallest `MAX_TEXTURE_SIZE` WebGL 2 allows.
+  - A `resonite-like` definition exists (BC3, BC3nm normals, BC4, BC6H, DDS)
+    but is refused and unlisted until the Operator has tested DDS import in
+    Resonite. Paparazzi does not make Resonite variant files.
+
 - `quality` mapping (measured locally in M0 and on Cloudflare in M1b; kept
   as is, see below):
 
@@ -417,6 +445,11 @@ flowchart LR
   encoding, that format and level fits up to about 52 megapixels (for example
   7200x7200). `-hdr_6x6_level` barely changes the time, so `high` could go
   higher; revisit with image quality numbers in M2.
+
+  LZMA is costed on top, from the most bytes the written texture can have
+  (bytes per pixel of the format, plus a third for mipmaps) at 900 ms per MiB
+  (`LZMA_MS_PER_MEBIBYTE`). That is 2.5 times the 357 ms per MiB measured on a
+  desktop for a 16 MiB BC7 file (2026-12-12). Not yet timed on `standard-4`.
 
 - Per-encoder knobs are not exposed in v1.
 
@@ -624,7 +657,7 @@ HTTP API (built in M1a; every route but health and formats goes through the gate
 - `POST /api/jobs` `{ inputs: [uploadId], outputs: [spec] }` (202),
   `GET /api/jobs/:id`, `GET /api/jobs/:id/result` (attachment, `nosniff`,
   single byte ranges, 416 past the end)
-- `GET /api/formats` (public)
+- `GET /api/formats`, `GET /api/presets` (public)
 - `GET /.well-known/oauth-protected-resource` (public): the RFC 9728 metadata
   document naming the authorization server and the two scopes — MCP OAuth's
   discovery point (stage P2). 404 in token mode, 503 while the Bouncer env is
@@ -634,7 +667,8 @@ HTTP API (built in M1a; every route but health and formats goes through the gate
 MCP tools
 
 - create_upload, complete_upload, submit_job, get_job_status, get_result,
-  list_formats, and refresh_upload_links when signed links are on (7.2)
+  list_formats, list_presets (read-only), and refresh_upload_links when signed
+  links are on (7.2). `submit_job` takes `preset` and `compression` on its output
 - Parts are sent over HTTP even when the agent uses MCP; `create_upload`
   returns the part URLs and part size.
 - Validation errors must be readable by an agent so it can self-correct.
@@ -661,8 +695,8 @@ MCP tools
   sources, alpha or colorSpace on basisu formats, supercompression outside
   KTX2, flipY on unflippable sources, animated cubemaps. HEIC, TGA and
   compressed textures are rejected at upload completion; too many frames
-  fails the job at its probe step. LZMA, volumes and array inputs are not
-  offered yet.
+  fails the job at its probe step. Volumes and array inputs are not offered
+  yet.
 - `list_formats` returns every output format, its containers, accepted
   inputs and the `usage` presets.
 - Error shape (decided 2026-11-06): `{ error: { code, message, issues:

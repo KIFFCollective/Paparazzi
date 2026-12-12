@@ -1,3 +1,4 @@
+import type { InputKind } from "./sniff.ts";
 import { MAX_SOURCE_PIXELS, MAX_TARGET_DIMENSION, MAX_TARGET_PIXELS } from "./constants.ts";
 import type { Step } from "./routing.ts";
 
@@ -8,6 +9,17 @@ import type { Step } from "./routing.ts";
 // The size of the result is worked out here, from the input's size, before any step
 // runs. The cost check reads it (cost.ts), so an oversized request is refused before the
 // sandbox does any work on it.
+
+/** Sources libvips reads, so they can be resized and flipped (not EXR, Radiance, BMP, DDS, KTX2). */
+export const RESIZABLE_SOURCES: readonly InputKind[] = [
+  "png",
+  "jpeg",
+  "tiff",
+  "gif",
+  "webp",
+  "avif",
+  "jxl",
+];
 
 export const FITS = ["contain", "cover", "fill"] as const;
 export const POWER_OF_TWO_MODES = ["none", "up", "down", "nearest"] as const;

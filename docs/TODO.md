@@ -92,7 +92,13 @@ items need a person (accounts, money, legal, decisions).
   milestone needs them: Resonite's LZMA framing, the meaning of `HDRsRGB`, `LogLUV` and
   `RGBM`, licences of mesh tools (only if meshes are ever planned), basisu 3D ASTC.
   LZMA framing is no longer needed: the decision is a plain `.lzma` with no Resonite promise (`docs/research/lzma-crunch-and-images-binding.md` section 4.1).
-- **[Agent] Measure LZMA speed** (16 MiB BC7, preset 6) on `standard-4` in the M5 smoke run
-  and add it to `cost.ts`. Crunch speed waits until Crunch is revisited.
+- **[Operator] Time LZMA on `standard-4`** after the next deploy: run the two `lzma` smoke
+  cases and one 16 MiB BC7 job, then replace `LZMA_MS_PER_MEBIBYTE` in `cost.ts` (now 900,
+  estimated from a desktop). Crunch speed waits until Crunch is revisited.
+- **[Operator] Check the presets in the engines.** None was tried in Unity, Godot or a web
+  loader. In particular: does a `unity` BC7 DDS import the right way up, and does Unity
+  flip the other BC formats itself, as the preset assumes?
+- **[Operator] Choose the `web-ktx2` default for phones.** It writes BC formats, which most
+  phones cannot read. A phone default (ASTC 4x4 or ETC2) would need a second preset.
 - **[Operator] Watch for the Media Transformations binding leaving beta** (flipbooks wait
   on it).

@@ -24,9 +24,11 @@ import {
   POWER_OF_TWO_MODES,
   type Fit,
   type PowerOfTwoMethod,
+  RESIZABLE_SOURCES,
   preparedSize,
   targetSizeProblem,
 } from "./prepare.ts";
+import { EXPOSED_PRESET_NAMES, applyPreset } from "./presets.ts";
 import type { DynamicRange, InputKind } from "./sniff.ts";
 
 // Request schemas and the rules that decide whether a requested output can be made
@@ -45,6 +47,7 @@ export const SUPERCOMPRESSIONS = ["none", "zstd", "zlib"] as const;
 export const FRAME_MODES = ["array", "first"] as const;
 export const CUBEMAP_LAYOUTS = ["cross", "strip", "panorama"] as const;
 export const NORMAL_LAYOUTS = ["rg", "bc3nm"] as const;
+export const COMPRESSIONS = ["none", "lzma"] as const;
 
 export type Quality = (typeof QUALITIES)[number];
 export type Usage = (typeof USAGES)[number];
@@ -55,6 +58,7 @@ export type Supercompression = (typeof SUPERCOMPRESSIONS)[number];
 export type FrameMode = (typeof FRAME_MODES)[number];
 export type CubemapLayout = (typeof CUBEMAP_LAYOUTS)[number];
 export type NormalLayout = (typeof NORMAL_LAYOUTS)[number];
+export type Compression = (typeof COMPRESSIONS)[number];
 
 /** Animated inputs become a texture array with at most this many layers (SPEC 3.3). */
 export const MAX_FRAMES = 256;
@@ -68,6 +72,8 @@ export const MAX_UPLOAD_BYTES = 1024 * 1024 * 1024;
 // --- Request shapes -------------------------------------------------------------
 
 export const outputSpecSchema = z.strictObject({
+  // Named defaults (presets.ts). Every other field overrides what the preset would fill in.
+  preset: z.enum(EXPOSED_PRESET_NAMES).optional(),
   // A plain string here, checked against the catalog in resolveOutput, so that formats
   // v1 does not write get their specific reason instead of a generic enum error.
   format: z.string().optional(),
@@ -100,6 +106,8 @@ export const outputSpecSchema = z.strictObject({
       `cubemapFaceSize is limited to ${MAX_CUBEMAP_FACE_SIZE} pixels, so the float projection stays within memory limits.`,
     )
     .optional(),
+  // A last step on the finished file: a plain .lzma around the DDS or KTX2 (SPEC 3.2).
+  compression: z.enum(COMPRESSIONS).optional(),
 });
 
 /**
@@ -187,6 +195,10 @@ export type ResolvedOutput = {
   swizzle?: string;
   normalLayout?: NormalLayout;
   cubemapFaceSize?: number;
+  /** Present only when the result is wrapped. */
+  compression?: "lzma";
+  /** The preset the request named, kept for the record. */
+  preset?: OutputSpec["preset"];
 };
 
 /** The format each usage picks when the caller names none (SPEC 3.4). */
@@ -200,17 +212,6 @@ const USAGE_FORMAT: Record<Usage, string> = {
 /** basisu reads EXR and Radiance HDR; it is not given DDS or KTX2 sources (SPEC 3.3). */
 const BASISU_SOURCES: readonly InputKind[] = ["exr", "radiance"];
 
-/** Sources vips can read, which `flipY` needs (EXR, Radiance, BMP, DDS, KTX2 it cannot). */
-const FLIPPABLE_SOURCES: readonly InputKind[] = [
-  "png",
-  "jpeg",
-  "tiff",
-  "gif",
-  "webp",
-  "avif",
-  "jxl",
-];
-
 /** Existing textures may be re-encoded to any format ctt writes (SPEC 3.3). */
 const TEXTURE_SOURCES: readonly InputKind[] = ["dds", "ktx2"];
 
@@ -221,9 +222,11 @@ export type Resolution = { output: ResolvedOutput; notes: string[] };
  * ApiError naming the field for anything that cannot be made. `path` is the field
  * prefix used in errors, for example `outputs.0`.
  */
-export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string): Resolution {
+export function resolveOutput(request: OutputSpec, source: SourceInfo, path: string): Resolution {
   const field = (name: string) => `${path}.${name}`;
-  const notes: string[] = [];
+  const { spec, notes } = request.preset
+    ? applyPreset(request, request.preset, source.kind)
+    : { spec: request, notes: [] as string[] };
 
   // 0. Resize options on an HDR source get their own message, ahead of the format rules.
   rejectHdrResize(spec, source, field);
@@ -316,7 +319,7 @@ export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string
 
   // 7. Orientation and layout.
   const flipY = spec.flipY ?? false;
-  if (flipY && !FLIPPABLE_SOURCES.includes(source.kind)) {
+  if (flipY && !RESIZABLE_SOURCES.includes(source.kind)) {
     throw invalidField(
       field("flipY"),
       `flipY is not available for ${source.kind} sources yet (no tool in the image can flip them).`,
@@ -372,6 +375,13 @@ export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string
   if (normalLayout !== undefined) output.normalLayout = normalLayout;
   if (swizzle !== undefined) output.swizzle = swizzle;
   if (spec.cubemapFaceSize !== undefined) output.cubemapFaceSize = spec.cubemapFaceSize;
+  if (spec.preset !== undefined) output.preset = spec.preset;
+  if (spec.compression === "lzma") {
+    output.compression = "lzma";
+    notes.push(
+      "The result is a standard .lzma file (xz, preset 6), a compressed binary. Decompress it to get the texture.",
+    );
+  }
   return { output, notes };
 }
 
@@ -424,9 +434,6 @@ function resolveSwizzle(
   }
   return spec.swizzle;
 }
-
-/** Sources libvips can resize. The HDR kinds are named in their own message below. */
-const RESIZABLE_SOURCES = FLIPPABLE_SOURCES;
 
 /** True when the request has any resize option set (powerOfTwo "none" is not one). */
 function asksForPrepare(spec: OutputSpec): boolean {

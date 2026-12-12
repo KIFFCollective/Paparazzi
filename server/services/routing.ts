@@ -10,7 +10,15 @@ import type { InputKind } from "./sniff.ts";
 //
 // Every command is an argument array, never a shell string (AGENTS.md).
 
-export type StepTool = "ctt" | "basisu" | "vips" | "vipsheader" | "djxl" | "jxlinfo" | "node";
+export type StepTool =
+  | "ctt"
+  | "basisu"
+  | "vips"
+  | "vipsheader"
+  | "djxl"
+  | "jxlinfo"
+  | "node"
+  | "xz";
 
 export type Step = { tool: StepTool; args: string[] };
 
@@ -45,8 +53,15 @@ export function inputFileName(kind: InputKind): string {
   return `in.${EXTENSION[kind]}`;
 }
 
-export function outputFileName(output: ResolvedOutput): string {
+/** The texture the encoder writes. */
+export function textureFileName(output: ResolvedOutput): string {
   return `out.${output.container}`;
+}
+
+/** The file the job hands back: the texture, or the .lzma around it. */
+export function outputFileName(output: ResolvedOutput): string {
+  const texture = textureFileName(output);
+  return output.compression === "lzma" ? `${texture}.lzma` : texture;
 }
 
 /** The probe to run first, when the plan depends on how many frames the input has. */
@@ -102,7 +117,7 @@ export function measureStep(kind: InputKind): Step {
  * cubemap face is smaller than the layout it was cut from.
  */
 export function measureOutputStep(output: ResolvedOutput): Step {
-  return { tool: "node", args: [IMAGE_SIZE_SCRIPT, output.container, outputFileName(output)] };
+  return { tool: "node", args: [IMAGE_SIZE_SCRIPT, output.container, textureFileName(output)] };
 }
 
 export type MeasuredSize = { width: number; height: number; layers: number };
@@ -135,7 +150,8 @@ export function planSteps(job: PlanJob, info: PlanInfo = {}): Step[] {
     job.output.tool === "basisu"
       ? basisuSteps(flip.files, job.output)
       : [cttStep(flip.files, job.output)];
-  return [...decode.steps, ...prepare.steps, ...flip.steps, ...encode];
+  const wrap = job.output.compression === "lzma" ? [lzmaStep(job.output)] : [];
+  return [...decode.steps, ...prepare.steps, ...flip.steps, ...encode, ...wrap];
 }
 
 // --- Stage 1: get the source into files the encoder reads ------------------------
@@ -220,7 +236,7 @@ const CTT_LAYOUT: Record<CubemapLayout, string> = {
  * per file (animation frames).
  */
 function cttStep(files: string[], output: ResolvedOutput): Step {
-  const args = [...files, "-o", outputFileName(output), "-f", output.format];
+  const args = [...files, "-o", textureFileName(output), "-f", output.format];
   args.push("--quality", CTT_QUALITY[output.quality]);
   if (output.mipmaps) {
     args.push("--mipmap");
@@ -301,9 +317,19 @@ function basisuSteps(files: string[], output: ResolvedOutput): Step[] {
   if (output.supercompression === "none" && output.format !== "uastc_hdr_6x6") {
     args.push("-ktx2_no_zstandard");
   }
-  args.push(...inputs, "-output_file", outputFileName(output));
+  args.push(...inputs, "-output_file", textureFileName(output));
   steps.push({ tool: "basisu", args });
   return steps;
+}
+
+// --- Stage 5: optional LZMA wrapper -----------------------------------------------
+
+/**
+ * A plain .lzma next to the texture. `--keep` leaves the texture in place, which the
+ * size warning reads afterwards.
+ */
+function lzmaStep(output: ResolvedOutput): Step {
+  return { tool: "xz", args: ["--format=lzma", "-6", "--keep", textureFileName(output)] };
 }
 
 function vips(args: string[]): Step {

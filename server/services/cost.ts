@@ -1,4 +1,5 @@
 import { CUBEMAP_FACES } from "./constants.ts";
+import { bytesPerPixel } from "./formats.ts";
 import type { Quality, ResolvedOutput } from "./options.ts";
 import { QUALITIES } from "./options.ts";
 import {
@@ -110,6 +111,27 @@ export const DECODE_RESIZE_MS_PER_MEGAPIXEL = 800;
  */
 export const CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL = MS_PER_MEGAPIXEL.ctt_uncompressed.normal;
 
+/**
+ * Milliseconds per MiB of texture for the .lzma wrapper (`xz --format=lzma -6`, one
+ * thread). Measured 2026-12-12 in the converter image on a Ryzen 7 9800X3D: 4096x4096
+ * BC7 DDS files (16 MiB) took 4.9 to 5.7 s, so at most 357 ms per MiB. Production CPUs
+ * run these tools about 2.5 times slower than this machine (SPEC 3.4), rounded up. Not
+ * yet timed on `standard-4` (docs/TODO.md).
+ */
+export const LZMA_MS_PER_MEBIBYTE = 900;
+
+/** A full mip chain adds at most a third to the base level. */
+const MIP_CHAIN_FACTOR = 4 / 3;
+
+/** How long compressing the written texture takes, from the most bytes it can have. */
+function lzmaMs(
+  output: Pick<ResolvedOutput, "format"> & Partial<Pick<ResolvedOutput, "mipmaps">>,
+  size: InputSize,
+): number {
+  const pixels = size.width * size.height * size.layers * (output.mipmaps ? MIP_CHAIN_FACTOR : 1);
+  return ((pixels * bytesPerPixel(output.format)) / (1024 * 1024)) * LZMA_MS_PER_MEBIBYTE;
+}
+
 export type InputSize = { width: number; height: number; layers: number };
 
 /**
@@ -132,9 +154,12 @@ export function encodedSize(
   return { ...preparedSize(measured, output), layers };
 }
 
+/** The fields of an output that decide how long a job takes. */
+export type CostedOutput = Pick<ResolvedOutput, "tool" | "format" | "quality"> &
+  Partial<Pick<ResolvedOutput, "cubemapFaceSize" | "compression" | "mipmaps">>;
+
 export function estimateEncodeMs(
-  output: Pick<ResolvedOutput, "tool" | "format" | "quality"> &
-    Partial<Pick<ResolvedOutput, "cubemapFaceSize">>,
+  output: CostedOutput,
   size: InputSize,
   decoded?: InputSize,
 ): number {
@@ -147,18 +172,16 @@ export function estimateEncodeMs(
   // A face size makes ctt project six float faces of that size before encoding.
   const projectionMs =
     output.cubemapFaceSize === undefined ? 0 : megapixels * CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL;
-  return Math.round(encodeMs + projectionMs + sourceMegapixels * DECODE_RESIZE_MS_PER_MEGAPIXEL);
+  const wrapMs = output.compression === "lzma" ? lzmaMs(output, size) : 0;
+  return Math.round(
+    encodeMs + projectionMs + wrapMs + sourceMegapixels * DECODE_RESIZE_MS_PER_MEGAPIXEL,
+  );
 }
 
 export type CostCheck = { ok: true; estimateMs: number } | { ok: false; message: string };
 
 /** Fails the job early when the encoder clearly cannot finish inside the limit. */
-export function checkCost(
-  output: Pick<ResolvedOutput, "tool" | "format" | "quality"> &
-    Partial<Pick<ResolvedOutput, "cubemapFaceSize">>,
-  size: InputSize,
-  decoded?: InputSize,
-): CostCheck {
+export function checkCost(output: CostedOutput, size: InputSize, decoded?: InputSize): CostCheck {
   const estimateMs = estimateEncodeMs(output, size, decoded);
   if (estimateMs <= ENCODE_TIME_LIMIT_MS) return { ok: true, estimateMs };
 
@@ -170,6 +193,7 @@ export function checkCost(
   const resizing = decoded
     ? ` (including decoding and resizing the ${decoded.width}x${decoded.height} source)`
     : "";
+  const wrapping = output.compression === "lzma" ? " with LZMA compression" : "";
   const advice =
     fitting.length > 0
       ? `quality ${fitting.map((quality) => `"${quality}"`).join(" or ")} would fit`
@@ -178,7 +202,7 @@ export function checkCost(
     ok: false,
     message:
       `Too large to convert in time: ${size.width}x${size.height}${layers} to ` +
-      `${output.format} at quality "${output.quality}" needs about ` +
+      `${output.format} at quality "${output.quality}"${wrapping} needs about ` +
       `${minutes(estimateMs)} of work${resizing}, and the limit is ` +
       `${minutes(ENCODE_TIME_LIMIT_MS)}; ${advice}.`,
   };

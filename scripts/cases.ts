@@ -229,4 +229,35 @@ export const CASES: SmokeCase[] = [
   // Existing textures re-encoded by ctt.
   { name: "dds-rgba8-to-bc1-dds", fixture: "brick_512_rgba8.dds", output: { format: "bc1" } },
   { name: "ktx2-rgba16f-to-bc6h", fixture: "sky_1k_rgba16f.ktx2", output: { format: "bc6h" } },
+  // LZMA (M5): the texture, then xz around it. scripts/smoke-image.ts decompresses the
+  // result and compares it with the texture byte for byte.
+  {
+    name: "png-bc7-lzma-dds",
+    fixture: "brick_2k.png",
+    output: { format: "bc7", compression: "lzma" },
+  },
+  {
+    name: "png-astc6x6-lzma-ktx2",
+    fixture: "brick_512.png",
+    output: { format: "astc_6x6", compression: "lzma" },
+  },
+  // Presets (M5).
+  {
+    name: "preset-unity-bc7-dds",
+    fixture: "brick_2k.png",
+    output: { preset: "unity" },
+    expectSize: { width: 2048, height: 2048 },
+  },
+  {
+    name: "preset-godot-normal-bc5-dds",
+    fixture: "brick_normal_2k.png",
+    output: { preset: "godot", usage: "normal" },
+    expectSize: { width: 2048, height: 2048 },
+  },
+  {
+    name: "preset-web-ktx2-bc7-zstd-ktx2",
+    fixture: "brick_4k.png",
+    output: { preset: "web-ktx2" },
+    expectSize: { width: 2048, height: 2048 },
+  },
 ];
