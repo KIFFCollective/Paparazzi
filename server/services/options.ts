@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   BC3NM_SWIZZLE,
   MAX_CUBEMAP_FACE_SIZE,
+  MAX_OUTPUTS,
   MAX_TARGET_DIMENSION,
   SWIZZLE_CHARACTERS,
   SWIZZLE_LENGTH,
@@ -28,7 +29,7 @@ import {
   preparedSize,
   targetSizeProblem,
 } from "./prepare.ts";
-import { EXPOSED_PRESET_NAMES, applyPreset } from "./presets.ts";
+import { EXPOSED_PRESET_NAMES, applyPreset, phoneSpec } from "./presets.ts";
 import type { DynamicRange, InputKind } from "./sniff.ts";
 
 // Request schemas and the rules that decide whether a requested output can be made
@@ -136,11 +137,12 @@ export type OutputSpec = z.infer<typeof outputSpecSchema>;
 
 export const submitJobSchema = z.strictObject({
   // Lists from the start so batches and multi-file inputs can be added later without
-  // breaking clients. v1 takes exactly one of each (DECISIONS 2026-11-06).
+  // breaking clients. One input for now (DECISIONS 2026-11-06).
   inputs: z.array(z.uuid()).length(1, "v1 takes exactly one input per job."),
   outputs: z
     .array(outputSpecSchema)
-    .length(1, "v1 writes exactly one output per job; submit one job per output."),
+    .min(1, "A job needs at least one output.")
+    .max(MAX_OUTPUTS, `A job writes at most ${MAX_OUTPUTS} outputs.`),
 });
 
 export type SubmitJobRequest = z.infer<typeof submitJobSchema>;
@@ -383,6 +385,39 @@ export function resolveOutput(request: OutputSpec, source: SourceInfo, path: str
     );
   }
   return { output, notes };
+}
+
+export type JobResolution = { outputs: ResolvedOutput[]; notes: string[] };
+
+/**
+ * Every file a job will write, in request order. A preset with a phone format adds its
+ * phone file straight after the output that asked for it, so a request's first output is
+ * always the job's first result.
+ */
+export function resolveOutputs(specs: OutputSpec[], source: SourceInfo): JobResolution {
+  const outputs: ResolvedOutput[] = [];
+  const notes: string[] = [];
+  specs.forEach((spec, i) => {
+    const path = `outputs.${i}`;
+    const main = resolveOutput(spec, source, path);
+    const phone = phoneSpec(spec, source);
+    const added = phone.spec ? resolveOutput(phone.spec, source, path) : undefined;
+    // With one request, the notes need no label.
+    const label = specs.length > 1 ? `${path}: ` : "";
+    for (const resolution of added ? [main, added] : [main]) {
+      outputs.push(resolution.output);
+      notes.push(...resolution.notes.map((note) => label + note));
+    }
+    if (phone.note) notes.push(label + phone.note);
+  });
+  if (outputs.length > MAX_OUTPUTS) {
+    throw invalidField(
+      "outputs",
+      `This asks for ${outputs.length} files and a job writes at most ${MAX_OUTPUTS}. A preset ` +
+        "with a phone format writes two files unless you name a format.",
+    );
+  }
+  return { outputs, notes: [...new Set(notes)] };
 }
 
 /** normalLayout belongs to usage "normal". "rg" is BC5 as before; "bc3nm" is built by swizzle. */

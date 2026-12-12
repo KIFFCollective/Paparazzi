@@ -700,3 +700,17 @@ One short entry per non-obvious choice. Newest at the bottom.
   check and needed about 24 GiB. Panoramas 9460 pixels wide or more are now refused without
   `cubemapFaceSize` or a smaller `maxSize`; EXR and Radiance ones cannot be resized.
 - 2026-12-12: A preset with no `usage` named takes `hdr` for an HDR source.
+- 2026-12-12: A job writes at most 4 files (`MAX_OUTPUTS`), from one input, in one sandbox,
+  one after another, and fails as a whole. The estimates of all outputs are added up.
+- 2026-12-12: The `web-ktx2` preset writes a second file, ASTC 4x4, for phones when the
+  caller names no format (Operator agreed a phone format belongs in the preset). Two files
+  rather than a changed default keeps the desktop result as it was. ASTC over ETC2 for
+  quality; three.js reads both. Name a format to get one file.
+- 2026-12-12: `jobs.results` holds every file's key and size; `output_key` and
+  `output_bytes` still hold the first, so older rows need no change. Outputs after the
+  first are numbered in their R2 key and file name. A signed download link covers the
+  output number as well as the job.
+- 2026-12-12: Several outputs do not raise the size limit: all of a job's files share the
+  5 GiB that one file had, and their copy-out time (120 ms per MiB) is added to the cost
+  estimate. One-output jobs are costed as before.
+- 2026-12-12: The `web-ktx2` phone file never takes `compression: "lzma"`.

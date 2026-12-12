@@ -38,7 +38,7 @@ describe("compression lzma", () => {
     const steps = planSteps({ source: source("png"), output });
     expect(steps.at(-1)).toEqual({
       tool: "xz",
-      args: ["--format=lzma", "-6", "--keep", "out.dds"],
+      args: ["--format=lzma", "-6", "--keep", "--force", "out.dds"],
     });
     expect(steps.at(-2)?.tool).toBe("ctt");
     expect(textureFileName(output)).toBe("out.dds");

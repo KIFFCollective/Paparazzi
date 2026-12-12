@@ -75,12 +75,17 @@ export const jobs = sqliteTable(
     /** JSON: the source facts routing needs (kind, dynamic range, animation). */
     source: text("source").notNull(),
     inputKey: text("input_key").notNull(),
-    /** JSON array of resolved outputs, every default filled in. Exactly one in v1. */
+    /** JSON array of resolved outputs, every default filled in, one per file written. */
     outputs: text("outputs").notNull(),
     /** JSON array of notes for the caller, for example "the output is KTX2". */
     notes: text("notes").notNull(),
     outputKey: text("output_key"),
     outputBytes: integer("output_bytes"),
+    /**
+     * JSON array of `{ key, bytes }`, one per output. `output_key` and `output_bytes`
+     * repeat the first. Null on rows finished before jobs could write several.
+     */
+    results: text("results"),
     // JSON array of step results: tool, exit code, milliseconds, trimmed stderr.
     steps: text("steps"),
     error: text("error"),

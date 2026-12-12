@@ -1,8 +1,10 @@
 import { UsageLimit } from "void/limits";
 import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
-import { checkJobSize } from "./cost.ts";
-import type { StepResult } from "./jobs.ts";
+import { checkJobOutputs, resultSizeProblem } from "./cost.ts";
+import type { StepResult, StoredResult } from "./jobs.ts";
+import type { ResolvedOutput, SourceInfo } from "./options.ts";
+import { resultKey } from "./retention.ts";
 import {
   type PlanJob,
   type Step,
@@ -15,10 +17,10 @@ import {
   parseImageSize,
   planSteps,
 } from "./routing.ts";
-import { blockSizeWarning, isBcFormat } from "./warnings.ts";
+import { WARNING_PREFIX, blockSizeWarning, isBcFormat } from "./warnings.ts";
 
-// Runs one conversion in its own sandbox: copy the input in from R2, run the steps,
-// copy the output back to R2, destroy the sandbox. See docs/SPEC.md section 5.
+// Runs one job in its own sandbox: copy the input in from R2, then for each output run
+// its steps and copy the file back to R2, then destroy the sandbox. See docs/SPEC.md 5.
 
 type Storage = ReturnType<typeof createStorage>;
 
@@ -27,7 +29,7 @@ const STDERR_LIMIT = 2000; // characters of stderr kept per step in D1
 
 export type ConvertRequest = {
   jobId: string;
-  plan: PlanJob;
+  plan: { source: SourceInfo; outputs: ResolvedOutput[] };
   inputKey: string;
   uploads: Storage;
   outputs: Storage;
@@ -38,8 +40,8 @@ export type ConvertRequest = {
 export type ConvertResult =
   | {
       ok: true;
-      outputKey: string;
-      outputBytes: number;
+      /** One per output, in the job's order. */
+      results: StoredResult[];
       steps: StepResult[];
       /** Notes the caller should act on (services/warnings.ts). */
       warnings: string[];
@@ -72,9 +74,6 @@ export class StepFailedError extends Error {
 export function sandboxIdFor(jobId: string): string {
   return `job-${jobId}`;
 }
-
-/** R2's single `put` limit is 5 GiB minus 5 MiB. Outputs above it would need multipart. */
-const MAX_OUTPUT_BYTES = 5 * 1024 * 1024 * 1024 - 5 * 1024 * 1024;
 
 export async function convert(request: ConvertRequest): Promise<ConvertOutcome> {
   const { jobId } = request;
@@ -157,65 +156,65 @@ async function runSteps(
     // The encoder sees the prepared image, so the limits and the cost use its size. A job
     // that resizes also decodes the whole source, so that is limited and costed too, before
     // any decoding starts: a small file can hold a huge image.
-    const layers = layersToEncode(plan, measured.layers, frameCount);
-    const cost = checkJobSize(plan.output, measured, layers);
+    const jobs: PlanJob[] = plan.outputs.map((output) => ({ source: plan.source, output }));
+    const cost = checkJobOutputs(
+      jobs.map((job) => ({
+        output: job.output,
+        layers: layersToEncode(job, measured.layers, frameCount),
+      })),
+      measured,
+    );
     if (!cost.ok) {
       return { result: { ok: false, error: cost.message, steps }, sandboxStartedAt };
     }
 
-    // 3. The conversion steps, in order. Any non-zero exit stops the job.
-    for (const step of planSteps(plan, { frameCount, size: measured })) {
-      stage = `running ${step.tool}`;
-      await runStep(sandbox, step, steps, signal);
-    }
-
-    // Block compressed outputs of an odd size are legal but not usable everywhere.
+    // 3. One output at a time: its steps in order, then its file out to R2 before the next
+    // output can reuse the same names. Any non-zero exit stops the job.
+    const results: StoredResult[] = [];
     const warnings: string[] = [];
-    if (isBcFormat(plan.output.format)) {
-      stage = "reading the result's size";
-      const written = parseImageSize(
-        await runStep(sandbox, measureOutputStep(plan.output), steps, signal),
-      );
-      const warning = blockSizeWarning(plan.output.format, written);
-      if (warning) warnings.push(warning);
-    }
+    let outMs = 0;
+    let totalBytes = 0;
+    for (const [index, job] of jobs.entries()) {
+      for (const step of planSteps(job, { frameCount, size: measured })) {
+        stage = `running ${step.tool}`;
+        await runStep(sandbox, step, steps, signal);
+      }
 
-    // 4. Output: stream the file from the sandbox into R2. R2 needs to know the length
-    // of a stream up front, so read the size first and pass the bytes through a
-    // FixedLengthStream, which also fails the copy if the byte count comes out different.
-    stage = "copying the result out of the sandbox";
-    const outStarted = Date.now();
-    const outputName = outputFileName(plan.output);
-    const outputBytes = Number(
-      (await sandbox.files.stat(outputName, { cwd: WORKDIR, signal })).size,
-    );
-    if (outputBytes > MAX_OUTPUT_BYTES) {
-      return {
-        result: {
-          ok: false,
-          error: `The result is ${outputBytes} bytes, over the 5 GiB limit.`,
-          steps,
-        },
-        sandboxStartedAt,
-      };
+      // Block compressed outputs of an odd size are legal but not usable everywhere.
+      if (isBcFormat(job.output.format)) {
+        stage = "reading the result's size";
+        const written = parseImageSize(
+          await runStep(sandbox, measureOutputStep(job.output), steps, signal),
+        );
+        const warning = blockSizeWarning(job.output.format, written);
+        if (warning) warnings.push(jobs.length > 1 ? labelWarning(warning, index) : warning);
+      }
+
+      // Stream the file from the sandbox into R2. R2 needs to know the length of a
+      // stream up front, so read the size first and pass the bytes through a
+      // FixedLengthStream, which also fails the copy if the byte count comes out different.
+      stage = "copying the result out of the sandbox";
+      const outStarted = Date.now();
+      const outputName = outputFileName(job.output);
+      const bytes = Number((await sandbox.files.stat(outputName, { cwd: WORKDIR, signal })).size);
+      // The real sizes, checked before each copy: the estimate above is only an estimate.
+      totalBytes += bytes;
+      const sizeProblem = resultSizeProblem(totalBytes);
+      if (sizeProblem) {
+        return { result: { ok: false, error: sizeProblem, steps }, sandboxStartedAt };
+      }
+      const file = await sandbox.files.readFile(outputName, { cwd: WORKDIR, signal });
+      if (!file.body) throw new Error("The sandbox returned the result without a body.");
+      const key = resultKey(jobId, index, outputName);
+      await outputs.put(key, file.body.pipeThrough(new FixedLengthStream(bytes)), {
+        httpMetadata: { contentType: "application/octet-stream" },
+      });
+      outMs += Date.now() - outStarted;
+      results.push({ key, bytes });
     }
-    const file = await sandbox.files.readFile(outputName, { cwd: WORKDIR, signal });
-    if (!file.body) throw new Error("The sandbox returned the result without a body.");
-    const outputKey = `jobs/${jobId}/${outputName}`;
-    await outputs.put(outputKey, file.body.pipeThrough(new FixedLengthStream(outputBytes)), {
-      httpMetadata: { contentType: "application/octet-stream" },
-    });
-    const outMs = Date.now() - outStarted;
 
     return {
-      result: {
-        ok: true,
-        outputKey,
-        outputBytes,
-        steps,
-        warnings,
-        transferMs: { in: inMs, out: outMs },
-      },
+      result: { ok: true, results, steps, warnings, transferMs: { in: inMs, out: outMs } },
       sandboxStartedAt,
     };
   } catch (error) {
@@ -238,6 +237,11 @@ async function runSteps(
       sandboxStartedAt,
     };
   }
+}
+
+/** Says which output a warning is about, keeping the prefix the job view looks for. */
+function labelWarning(warning: string, index: number): string {
+  return `${WARNING_PREFIX}output ${index}: ${warning.slice(WARNING_PREFIX.length)}`;
 }
 
 /**

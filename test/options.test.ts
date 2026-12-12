@@ -158,14 +158,17 @@ describe("resolveOutput: rules", () => {
 describe("request schemas", () => {
   const upload = "0195f3a0-7c2e-7a8b-9c4d-123456789abc";
 
-  it("takes exactly one input and one output in v1", () => {
+  it("takes exactly one input and one to four outputs", () => {
     expect(submitJobSchema.safeParse({ inputs: [upload], outputs: [{}] }).success).toBe(true);
-    const two = submitJobSchema.safeParse({ inputs: [upload], outputs: [{}, {}] });
-    expect(two.success).toBe(false);
-    if (!two.success) {
-      expect(fromZodError(two.error).issues[0]).toMatchObject({
+    const four = submitJobSchema.safeParse({ inputs: [upload], outputs: [{}, {}, {}, {}] });
+    expect(four.success).toBe(true);
+    expect(submitJobSchema.safeParse({ inputs: [upload], outputs: [] }).success).toBe(false);
+    const five = submitJobSchema.safeParse({ inputs: [upload], outputs: [{}, {}, {}, {}, {}] });
+    expect(five.success).toBe(false);
+    if (!five.success) {
+      expect(fromZodError(five.error).issues[0]).toMatchObject({
         path: "outputs",
-        message: "v1 writes exactly one output per job; submit one job per output.",
+        message: "A job writes at most 4 outputs.",
       });
     }
   });

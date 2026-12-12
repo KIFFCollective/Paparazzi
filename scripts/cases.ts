@@ -8,6 +8,8 @@ export type SmokeCase = {
   name: string;
   fixture: string;
   output: OutputSpec;
+  /** Further outputs of the same job. */
+  moreOutputs?: OutputSpec[];
   /** Size the written texture must have, checked by both smoke scripts when present. */
   expectSize?: { width: number; height: number };
   /**
@@ -259,5 +261,20 @@ export const CASES: SmokeCase[] = [
     fixture: "brick_4k.png",
     output: { preset: "web-ktx2" },
     expectSize: { width: 2048, height: 2048 },
+  },
+  // Several outputs in one job (M5 slice 2). Two of them share the name out.dds.lzma in the
+  // sandbox, so this also checks that a later output replaces the earlier file.
+  {
+    name: "three-outputs",
+    fixture: "brick_512.png",
+    output: { format: "bc7", compression: "lzma" },
+    moreOutputs: [{ format: "bc1" }, { format: "bc7", compression: "lzma", maxSize: 256 }],
+  },
+  // Two basisu outputs, which both write out.ktx2 in the sandbox.
+  {
+    name: "two-basisu-outputs",
+    fixture: "sky_1k.exr",
+    output: { format: "astc_hdr_4x4" },
+    moreOutputs: [{ format: "astc_hdr_6x6" }],
   },
 ];

@@ -1,6 +1,7 @@
 import {
   BC3NM_SWIZZLE,
   MAX_CUBEMAP_FACE_SIZE,
+  MAX_OUTPUTS,
   MAX_SOURCE_PIXELS,
   MAX_TARGET_DIMENSION,
   MAX_TARGET_PIXELS,
@@ -99,6 +100,7 @@ export function listFormats() {
         "Default: a quarter of the panorama's width; if that is over the limit the job fails, so set this or use maxSize.",
     },
     rules: [
+      "A job takes one input and writes 1 to limits.maxOutputs files, one per output (web-ktx2 with no format writes two). Their estimated times are added together.",
       "swizzle needs exactly four characters from rgba01, and cannot be combined with alpha or normalLayout bc3nm.",
       'normalLayout works with usage "normal" only; cubemapFaceSize works with cubemap "panorama" only.',
       "Resizing EXR and Radiance HDR sources is not available: ctt cannot pick a mip level as the starting size, and libvips cannot read them.",
@@ -119,6 +121,7 @@ export function listFormats() {
       maxSourcePixels: MAX_SOURCE_PIXELS,
       maxCubemapFaceSize: MAX_CUBEMAP_FACE_SIZE,
       maxFrames: MAX_FRAMES,
+      maxOutputs: MAX_OUTPUTS,
       maxUploadBytes: MAX_UPLOAD_BYTES,
       partSize: PART_SIZE,
     },

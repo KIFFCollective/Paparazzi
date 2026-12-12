@@ -65,7 +65,7 @@ export function outputFileName(output: ResolvedOutput): string {
 }
 
 /** The probe to run first, when the plan depends on how many frames the input has. */
-export function frameProbeStep(job: PlanJob): Step | undefined {
+export function frameProbeStep(job: Pick<PlanJob, "source">): Step | undefined {
   if (!job.source.mayBeAnimated) return undefined;
   return { tool: "vipsheader", args: ["-f", "n-pages", inputFileName(job.source.kind)] };
 }
@@ -326,10 +326,14 @@ function basisuSteps(files: string[], output: ResolvedOutput): Step[] {
 
 /**
  * A plain .lzma next to the texture. `--keep` leaves the texture in place, which the
- * size warning reads afterwards.
+ * size warning reads afterwards. `--force` replaces the file an earlier output of the same
+ * job left under this name.
  */
 function lzmaStep(output: ResolvedOutput): Step {
-  return { tool: "xz", args: ["--format=lzma", "-6", "--keep", textureFileName(output)] };
+  return {
+    tool: "xz",
+    args: ["--format=lzma", "-6", "--keep", "--force", textureFileName(output)],
+  };
 }
 
 function vips(args: string[]): Step {

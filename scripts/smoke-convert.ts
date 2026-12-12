@@ -62,6 +62,21 @@ async function checkDownload(job: JobView, smoke: SmokeCase): Promise<string> {
   return problems.length === 0 ? "download ok" : `DOWNLOAD ${problems.join(", ")}`;
 }
 
+/** Downloads every result after the first and checks its size. */
+async function checkOtherResults(job: JobView): Promise<string> {
+  const notes: string[] = [];
+  for (const result of (job.results ?? []).slice(1)) {
+    const response = await fetch(`${baseUrl}${result.resultUrl}`, { headers: { authorization } });
+    const bytes = (await response.arrayBuffer()).byteLength;
+    notes.push(
+      response.status === 200 && bytes === result.bytes
+        ? `${result.format} ${Math.round(bytes / 1024)} KiB`
+        : `DOWNLOAD result ${result.index} ${response.status}/${bytes}`,
+    );
+  }
+  return notes.length === 0 ? "" : ` + ${notes.join(" + ")}`;
+}
+
 for (const smoke of CASES) {
   if (only.size > 0 && !only.has(smoke.name)) continue;
   const started = Date.now();
@@ -70,7 +85,7 @@ for (const smoke of CASES) {
     const source = await upload(smoke.fixture, bytes);
     const submitted = await api<JobView>("POST", "/api/jobs", {
       inputs: [source.id],
-      outputs: [smoke.output],
+      outputs: [smoke.output, ...(smoke.moreOutputs ?? [])],
     });
     const job = await waitForJob(submitted.id);
     const tools = (job.steps ?? []).map((step) => `${step.tool}:${step.ms}`).join(" ");
@@ -81,8 +96,9 @@ for (const smoke of CASES) {
     }
     const kib = Math.round((job.outputBytes ?? 0) / 1024);
     const download = await checkDownload(job, smoke);
+    const others = await checkOtherResults(job);
     console.log(
-      `${smoke.name} | ${source.kind} | ok ${kib} KiB | ${download} | ${tools} | ${wall}`,
+      `${smoke.name} | ${source.kind} | ok ${kib} KiB${others} | ${download} | ${tools} | ${wall}`,
     );
   } catch (error) {
     console.log(`${smoke.name} | ERROR ${error instanceof Error ? error.message : String(error)}`);

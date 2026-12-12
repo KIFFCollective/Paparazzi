@@ -1,6 +1,6 @@
 import type { Job } from "../../db/schema.ts";
 import { ApiError } from "./errors.ts";
-import { resultFileName } from "./jobs.ts";
+import { resultFileName, storedResults } from "./jobs.ts";
 import { parseRange } from "./ranges.ts";
 import { RETENTION_DAYS } from "./retention.ts";
 
@@ -17,27 +17,38 @@ export function resultExpiredError(jobId: string): ApiError {
   );
 }
 
-/** Builds the download response for a succeeded job. */
+/** The output number in a results URL: a plain whole number, or a 404. */
+export function resultIndex(jobId: string, value: string): number {
+  if (!/^\d{1,3}$/.test(value)) {
+    throw new ApiError("not_found", `Job ${jobId} has no result "${value}".`);
+  }
+  return Number(value);
+}
+
+/** Builds the download response for one output of a succeeded job. */
 export async function resultResponse(
   job: Job,
   rangeHeader: string | undefined,
   outputs: R2Bucket,
+  index = 0,
 ): Promise<Response> {
   if (job.status === "expired") throw resultExpiredError(job.id);
-  if (job.status !== "succeeded" || !job.outputKey) {
+  if (job.status !== "succeeded") {
     throw new ApiError(
       "conflict",
       `Job ${job.id} is ${job.status}; there is no result to download.`,
     );
   }
-  const head = await outputs.head(job.outputKey);
+  const result = storedResults(job)[index];
+  if (!result) throw new ApiError("not_found", `Job ${job.id} has no result ${index}.`);
+  const head = await outputs.head(result.key);
   if (!head) {
     throw new ApiError("not_found", `The result of job ${job.id} has expired or is missing.`);
   }
 
   const headers = new Headers({
     "Content-Type": "application/octet-stream",
-    "Content-Disposition": `attachment; filename="${resultFileName(job)}"`,
+    "Content-Disposition": `attachment; filename="${resultFileName(job, index)}"`,
     "X-Content-Type-Options": "nosniff",
     // A result belongs to one owner, and its URL may carry a signature.
     "Cache-Control": "private, no-store",
@@ -51,7 +62,7 @@ export async function resultResponse(
     return new Response(null, { status: 416, headers });
   }
 
-  const object = await outputs.get(job.outputKey, range ? { range } : undefined);
+  const object = await outputs.get(result.key, range ? { range } : undefined);
   if (!object) {
     throw new ApiError("not_found", `The result of job ${job.id} has expired or is missing.`);
   }

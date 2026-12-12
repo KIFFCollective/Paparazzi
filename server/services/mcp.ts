@@ -6,10 +6,11 @@ import { listFormats } from "./catalog.ts";
 import { downloadCommand, localFileName, uploadCommand } from "./commands.ts";
 import { resultExpiredError } from "./download.ts";
 import { ApiError } from "./errors.ts";
-import { type JobView, getOwnedJob, resultFileName, submitJob, toJobView } from "./jobs.ts";
-import { LINK_TTL_SECONDS, signLink } from "./links.ts";
+import { type JobView, getOwnedJob, resultViews, submitJob, toJobView } from "./jobs.ts";
+import { LINK_TTL_SECONDS, resultLinkId, signLink } from "./links.ts";
 import { createUploadSchema, jobIdSchema, submitJobSchema, uploadIdSchema } from "./options.ts";
 import type { Caller } from "./ownership.ts";
+import { MAX_OUTPUTS } from "./constants.ts";
 import { listPresets } from "./presets.ts";
 import { readPartsFromPrimary } from "./primary.ts";
 import {
@@ -233,9 +234,10 @@ export function buildMcpServer(context: McpContext): McpServer {
     "submit_job",
     {
       description:
-        "Convert a complete upload into a GPU texture. inputs is [uploadId]; outputs is one output " +
-        "spec (format or usage, plus options from list_formats, or a preset from list_presets). Returns the job; poll " +
-        "get_job_status until status is succeeded or failed.",
+        `Convert a complete upload into GPU textures. inputs is [uploadId]; outputs is 1 to ${MAX_OUTPUTS} ` +
+        "output specs (format or usage, plus options from list_formats, or a preset from " +
+        "list_presets), each giving one file; web-ktx2 with no format gives two. Returns the " +
+        "job; poll get_job_status until status is succeeded or failed.",
       inputSchema: submitJobSchema,
     },
     (request) =>
@@ -266,14 +268,15 @@ export function buildMcpServer(context: McpContext): McpServer {
     "get_result",
     {
       description: linkSecret
-        ? "Download one of your succeeded jobs (tell the user any warnings in the answer): a " +
-          "ready-to-run curl command in `command`, a " +
+        ? "Download the files of one of your succeeded jobs (tell the user any warnings in the " +
+          "answer). `results` lists every output, each with a ready-to-run curl command, a " +
           "signed downloadUrl that needs no token or header (it also opens in a browser), " +
-          `the file name and size. The link expires after ${MINUTES} minutes; call this ` +
-          "again for a new one. Range requests are supported (curl -C -)."
-        : "Where to download one of your succeeded jobs: a URL to GET with the same " +
-          "Authorization header (Range requests supported), its file name and size. " +
-          "Tell the user any warnings in the answer.",
+          "the file name and size. The top-level fields repeat the first output. Links expire " +
+          `after ${MINUTES} minutes; call this again for new ones. Range requests are supported ` +
+          "(curl -C -)."
+        : "Where to download the files of one of your succeeded jobs: `results` lists every " +
+          "output with a URL to GET with the same Authorization header (Range requests " +
+          "supported), its file name and size. Tell the user any warnings in the answer.",
       inputSchema: jobIdSchema,
       annotations: { readOnlyHint: true },
     },
@@ -285,24 +288,36 @@ export function buildMcpServer(context: McpContext): McpServer {
         if (job.status !== "succeeded") {
           throw new ApiError("conflict", `Job ${jobId} is ${job.status}; it has no result.`);
         }
-        const result = {
-          jobId,
-          downloadUrl: `${origin}/api/jobs/${jobId}/result`,
-          fileName: resultFileName(job),
-          bytes: job.outputBytes,
-          warnings: toJobView(job).warnings,
-        };
-        if (!linkSecret) return result;
-        const link = await signLink(linkSecret, "get-result", jobId, job.owner);
-        const downloadUrl = `${result.downloadUrl}?${link.query}`;
+        const files = resultViews(job);
+        if (files.length === 0) {
+          throw new ApiError("not_found", `The result of job ${jobId} is missing.`);
+        }
+        const results = await Promise.all(
+          files.map(async ({ resultUrl, ...file }) => {
+            // The first output keeps the /result URL.
+            const path = file.index === 0 ? `/api/jobs/${jobId}/result` : resultUrl;
+            const downloadUrl = `${origin}${path}`;
+            if (!linkSecret) return { ...file, downloadUrl };
+            const signedId = resultLinkId(jobId, file.index === 0 ? undefined : file.index);
+            const link = await signLink(linkSecret, "get-result", signedId, job.owner);
+            const signedUrl = `${downloadUrl}?${link.query}`;
+            return {
+              ...file,
+              downloadUrl: signedUrl,
+              command: downloadCommand(file.fileName, signedUrl),
+              linksExpireAt: link.expiresAt,
+            };
+          }),
+        );
+        const { index: _first, ...first } = results[0];
+        const answered = { jobId, ...first, results, warnings: toJobView(job).warnings };
+        if (!linkSecret) return answered;
+        const which = results.length > 1 ? "each command in results" : "command";
         return {
-          ...result,
-          downloadUrl,
-          command: downloadCommand(result.fileName, downloadUrl),
-          linksExpireAt: link.expiresAt,
+          ...answered,
           nextStep:
-            "Run command to save the file. Without a shell, give the user downloadUrl to open " +
-            "in a browser. If the link has expired, call get_result again.",
+            `Run ${which} to save the file. Without a shell, give the user the downloadUrl to ` +
+            "open in a browser. If a link has expired, call get_result again.",
         };
       }),
   );
@@ -341,9 +356,11 @@ export function buildMcpServer(context: McpContext): McpServer {
    */
   function presentJob(view: JobView) {
     if (!linkSecret) {
-      return view.resultUrl ? { ...view, resultUrl: `${origin}${view.resultUrl}` } : view;
+      if (!view.resultUrl) return view;
+      const results = view.results?.map((r) => ({ ...r, resultUrl: `${origin}${r.resultUrl}` }));
+      return { ...view, resultUrl: `${origin}${view.resultUrl}`, results };
     }
-    const { resultUrl: _needsHeader, ...job } = view;
+    const { resultUrl: _needsHeader, results: _alsoNeedHeader, ...job } = view;
     const nextStep =
       job.status === "succeeded"
         ? "Call get_result to get the download command."

@@ -13,7 +13,12 @@ import { env } from "void/env";
 import { ALL_PERMISSIONS } from "./permissions.ts";
 import { ApiError } from "./services/errors.ts";
 import { errorResponse } from "./http.ts";
-import { type LinkOperation, usableLinkSecret, verifyLink } from "./services/links.ts";
+import {
+  type LinkOperation,
+  usableLinkSecret,
+  resultLinkId,
+  verifyLink,
+} from "./services/links.ts";
 import { type Caller, ownerOfRow } from "./services/ownership.ts";
 import { primarySql } from "./services/primary.ts";
 
@@ -118,7 +123,15 @@ export function requireCallerOrLink(permission: Permission, operation: LinkOpera
     const owner = await ownerOfRow(primarySql(), table, id);
     const valid =
       owner !== undefined &&
-      (await verifyLink(secret, operation, id, owner.id, c.req.query("expires"), signature));
+      (await verifyLink(
+        secret,
+        operation,
+        // A download link names one output, so it opens no other.
+        operation === "get-result" ? resultLinkId(id, c.req.param("n")) : id,
+        owner.id,
+        c.req.query("expires"),
+        signature,
+      ));
     // One answer for a bad, expired or unknown link, so it says nothing about the row.
     if (!valid) {
       return errorResponse(

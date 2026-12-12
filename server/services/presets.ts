@@ -20,6 +20,8 @@ export type Preset = {
   maxSize?: number;
   /** The normal map layout for usage "normal". */
   normalLayout?: "bc3nm";
+  /** A second file for phones, by usage, when the caller names no format. */
+  phoneFormats?: Partial<Record<Usage, string>>;
   /** Formats the engine shows upside down, so the source is flipped for them. */
   flipFormats?: readonly string[];
 };
@@ -53,14 +55,15 @@ export const PRESETS = {
   "web-ktx2": {
     description:
       "KTX2 with mipmaps and zstd supercompression, at most 2048 pixels on the longest side, " +
-      "for web loaders such as three.js KTX2Loader. The default formats are BC formats, which " +
-      "desktop GPUs read and most phones do not: name an ASTC or ETC2 format for mobile. " +
-      "Basis Universal is not offered.",
+      "for web loaders such as three.js KTX2Loader. With no format named it writes two files: " +
+      "a BC format for desktop GPUs first, then ASTC 4x4 for phones (not for HDR). Name a " +
+      "format to get that one file only. Basis Universal is not offered.",
     exposed: true,
     formats: DESKTOP_FORMATS,
     container: "ktx2",
     mipmaps: true,
     supercompression: "zstd",
+    phoneFormats: { color: "astc_4x4", normal: "astc_4x4", mask: "astc_4x4" },
     // The smallest MAX_TEXTURE_SIZE a WebGL 2 device may have.
     maxSize: 2048,
   },
@@ -86,6 +89,37 @@ export const EXPOSED_PRESET_NAMES = (Object.keys(PRESETS) as PresetName[]).filte
 
 export type Applied = { spec: OutputSpec; notes: string[] };
 
+/** The usage a request means: an HDR source with none named gets the HDR one. */
+function presetUsage(spec: OutputSpec, dynamicRange: DynamicRange): Usage {
+  return spec.usage ?? (dynamicRange === "hdr" ? "hdr" : "color");
+}
+
+/**
+ * The request for the preset's phone file, or a note on why there is none. Nothing for a
+ * preset without phone formats, or a request that names its own format or layout.
+ */
+export function phoneSpec(
+  request: OutputSpec,
+  source: { dynamicRange: DynamicRange },
+): { spec?: OutputSpec; note?: string } {
+  const preset: Preset | undefined = request.preset ? PRESETS[request.preset] : undefined;
+  if (!preset?.phoneFormats || request.format || request.normalLayout) return {};
+  if (request.container === "dds") return {};
+  const format = preset.phoneFormats[presetUsage(request, source.dynamicRange)];
+  if (!format) {
+    const note = `Preset ${request.preset}: there is no phone format for HDR, so none is written.`;
+    return { note };
+  }
+  // No web loader reads a .lzma wrapper, so the phone file is never wrapped.
+  const { compression, ...unwrapped } = request;
+  const bare =
+    compression === "lzma" ? " It is not LZMA compressed, so web loaders can read it." : "";
+  return {
+    spec: { ...unwrapped, format },
+    note: `Preset ${request.preset}: ${format} is also written, for phones.${bare}`,
+  };
+}
+
 /** The request with the preset's defaults filled in, and notes on what was left out. */
 export function applyPreset(
   request: OutputSpec,
@@ -97,8 +131,8 @@ export function applyPreset(
   const spec: OutputSpec = { ...request };
   const notes: string[] = [];
   // An HDR source with no usage named gets the HDR format: colour formats would be refused.
-  if (spec.usage === undefined && source.dynamicRange === "hdr") spec.usage = "hdr";
-  const usage = spec.usage ?? "color";
+  const usage = presetUsage(spec, source.dynamicRange);
+  if (usage === "hdr") spec.usage = usage;
   const resizable = RESIZABLE_SOURCES.includes(sourceKind);
 
   // A swizzle is the caller's own layout, so the preset does not add one of its own.

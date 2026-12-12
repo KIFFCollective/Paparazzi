@@ -63,6 +63,7 @@ import * as parts from "../routes/api/uploads/[id]/parts/[n].ts";
 import * as uploadsId from "../routes/api/uploads/[id]/index.ts";
 import * as jobsId from "../routes/api/jobs/[id]/index.ts";
 import * as result from "../routes/api/jobs/[id]/result.ts";
+import * as numbered from "../routes/api/jobs/[id]/results/[n].ts";
 import * as mcp from "../routes/api/mcp.ts";
 import * as presets from "../routes/api/presets.ts";
 import { claimJob, finishJob } from "../server/services/jobs.ts";
@@ -98,6 +99,7 @@ function mount(): Hono {
   add("PUT", "/api/uploads/:id/parts/:n", parts.PUT);
   add("GET", "/api/jobs/:id", jobsId.GET);
   add("GET", "/api/jobs/:id/result", result.GET);
+  add("GET", "/api/jobs/:id/results/:n", numbered.GET);
   add("POST", "/api/mcp", mcp.POST);
   // An ungated Void handler returns a plain object, which Void's router turns into JSON.
   const listed = presets.GET as unknown as () => object;
@@ -195,8 +197,7 @@ describe("an LZMA result", () => {
     await claimJob(submitted.id);
     await finishJob(submitted.id, {
       ok: true,
-      outputKey: "out",
-      outputBytes: 1,
+      results: [{ key: "out", bytes: 1 }],
       steps: [],
       sandboxSeconds: 1,
     });
@@ -207,6 +208,110 @@ describe("an LZMA result", () => {
     expect(download.headers.get("content-disposition")).toBe(
       `attachment; filename="${submitted.id}.dds.lzma"`,
     );
+  });
+});
+
+describe("a job with several outputs", () => {
+  async function threeFiles() {
+    const created = await createUpload();
+    await put(urlIn(created.command), PNG);
+    await tool("complete_upload", { uploadId: created.id });
+    const submitted = (
+      await tool("submit_job", {
+        inputs: [created.id],
+        outputs: [{ preset: "web-ktx2" }, { format: "bc7", compression: "lzma" }],
+      })
+    ).value;
+    const results = ["desktop", "phone", "wrapped"].map((name) => {
+      const bytes = new TextEncoder().encode(name);
+      outputs.objects.set(name, bytes);
+      return { key: name, bytes: bytes.length };
+    });
+    await claimJob(submitted.id);
+    await finishJob(submitted.id, { ok: true, results, steps: [], sandboxSeconds: 1 });
+    return submitted;
+  }
+
+  it("answers get_result with a signed link for every file", async () => {
+    const job = await threeFiles();
+    expect(job.outputs.map((output: { format: string }) => output.format)).toEqual([
+      "bc7",
+      "astc_4x4",
+      "bc7",
+    ]);
+
+    const done = (await tool("get_result", { jobId: job.id })).value;
+    const names = done.results.map((file: { fileName: string }) => file.fileName);
+    expect(names).toEqual([`${job.id}.ktx2`, `${job.id}-1.ktx2`, `${job.id}-2.dds.lzma`]);
+    expect(done.downloadUrl).toBe(done.results[0].downloadUrl);
+    expect(done.downloadUrl).toContain(`/api/jobs/${job.id}/result?`);
+    const bodies = [];
+    for (const file of done.results) {
+      const download = await send(file.downloadUrl);
+      expect(download.headers.get("content-disposition")).toContain(file.fileName);
+      bodies.push(await download.text());
+    }
+    expect(bodies).toEqual(["desktop", "phone", "wrapped"]);
+
+    const status = (await tool("get_job_status", { jobId: job.id })).value;
+    expect(status.results).toBeUndefined();
+  });
+
+  it("signs a link for one file only", async () => {
+    const job = await threeFiles();
+    const done = (await tool("get_result", { jobId: job.id })).value;
+    const [first, second, third] = done.results.map(
+      (file: { downloadUrl: string }) => new URL(file.downloadUrl),
+    );
+    for (const url of [
+      `${ORIGIN}${second.pathname}${first.search}`,
+      `${ORIGIN}${first.pathname}${second.search}`,
+      `${ORIGIN}${third.pathname}${second.search}`,
+    ]) {
+      expect((await send(url)).status).toBe(401);
+    }
+  });
+
+  it("serves /results/:n with the header, and 404 past the end or once expired", async () => {
+    const job = await threeFiles();
+    const get = async (path: string) =>
+      send(`${ORIGIN}/api/jobs/${job.id}${path}`, {
+        headers: { authorization: await bearer("alice") },
+      });
+    expect(await (await get("/results/0")).text()).toBe("desktop");
+    expect(await (await get("/result")).text()).toBe("desktop");
+    expect(await (await get("/results/2")).text()).toBe("wrapped");
+    for (const path of ["/results/3", "/results/-1", "/results/x"]) {
+      expect((await get(path)).status).toBe(404);
+    }
+    await state.sql.prepare("UPDATE jobs SET status = 'expired' WHERE id = ?").bind(job.id).run();
+    for (const path of ["/result", "/results/0", "/results/2"]) {
+      expect((await get(path)).status).toBe(404);
+    }
+  });
+
+  it("ignores a stored file that no output describes", async () => {
+    const job = await threeFiles();
+    const extra = JSON.stringify(Array.from({ length: 4 }, () => ({ key: "desktop", bytes: 7 })));
+    await state.sql.prepare("UPDATE jobs SET results = ? WHERE id = ?").bind(extra, job.id).run();
+    expect((await tool("get_result", { jobId: job.id })).value.results).toHaveLength(3);
+    const past = await send(`${ORIGIN}/api/jobs/${job.id}/results/3`, {
+      headers: { authorization: await bearer("alice") },
+    });
+    expect(past.status).toBe(404);
+
+    await state.sql.prepare("UPDATE jobs SET results = '[]' WHERE id = ?").bind(job.id).run();
+    const none = await tool("get_result", { jobId: job.id });
+    expect(none.isError).toBe(true);
+    expect(none.value.error.code).toBe("not_found");
+  });
+
+  it("still serves a job stored before there were several results", async () => {
+    const job = await threeFiles();
+    await state.sql.prepare("UPDATE jobs SET results = NULL WHERE id = ?").bind(job.id).run();
+    const done = (await tool("get_result", { jobId: job.id })).value;
+    expect(done.results).toHaveLength(1);
+    expect(await (await send(done.downloadUrl)).text()).toBe("desktop");
   });
 });
 
@@ -234,8 +339,7 @@ describe("one conversion through MCP using only the returned URLs", () => {
     await claimJob(submitted.id);
     await finishJob(submitted.id, {
       ok: true,
-      outputKey: "out",
-      outputBytes: texture.length,
+      results: [{ key: "out", bytes: texture.length }],
       steps: [],
       sandboxSeconds: 1,
     });
@@ -282,8 +386,7 @@ describe("one conversion through MCP using only the returned URLs", () => {
     await claimJob(submitted.id);
     await finishJob(submitted.id, {
       ok: true,
-      outputKey: "out",
-      outputBytes: 4,
+      results: [{ key: "out", bytes: 4 }],
       steps: [],
       sandboxSeconds: 1,
       notes: ["An ordinary note.", warning],

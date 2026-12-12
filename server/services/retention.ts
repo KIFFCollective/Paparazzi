@@ -24,6 +24,14 @@ export function retentionSeconds(kind: keyof typeof RETENTION_DAYS): number {
   return RETENTION_DAYS[kind] * SECONDS_PER_DAY;
 }
 
+/**
+ * Where an output is stored. Everything is under `jobs/`, so the R2 lifecycle rule
+ * deletes every output of a job together (retention.ts).
+ */
+export function resultKey(jobId: string, index: number, fileName: string): string {
+  return index === 0 ? `jobs/${jobId}/${fileName}` : `jobs/${jobId}/${index}/${fileName}`;
+}
+
 // --- R2 lifecycle rules ------------------------------------------------------------
 
 /** The body of Cloudflare's put-lifecycle API, as `wrangler r2 bucket lifecycle set` takes. */

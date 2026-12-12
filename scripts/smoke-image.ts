@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { type Quality, type ResolvedOutput, resolveOutput } from "../server/services/options.ts";
+import { type Quality, type ResolvedOutput, resolveOutputs } from "../server/services/options.ts";
 import {
   frameProbeStep,
   inputFileName,
@@ -20,6 +20,8 @@ import {
   measureStep,
   outputFileName,
   parseFrameCount,
+  type PlanInfo,
+  type PlanJob,
   parseImageSize,
   planSteps,
   textureFileName,
@@ -79,12 +81,29 @@ function checkSwizzledTexel(
     : `WRONG TEXEL swizzle ${swizzle}: got ${actual.join(",")}, wanted ${expected.join(",")}`;
 }
 
+/** The file one output makes in a container and folder of its own. */
+function makeAlone(job: PlanJob, work: string, fixture: string, info: PlanInfo): Buffer {
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  copyFileSync(fixture, resolve(work, inputFileName(job.source.kind)));
+  const container = docker(["run", "-d", "--rm", "-v", `${work}:/workspace`, IMAGE]).trim();
+  try {
+    for (const step of planSteps(job, info)) {
+      docker(["exec", "-w", "/workspace", container, step.tool, ...step.args]);
+    }
+    return readFileSync(resolve(work, outputFileName(job.output)));
+  } finally {
+    docker(["rm", "-f", container]);
+  }
+}
+
 function runCase(smoke: SmokeCase, quality: Quality): string {
   const fixture = resolve("test/fixtures", smoke.fixture);
   const bytes = readFileSync(fixture);
   const sniffed = sniffInput(bytes.subarray(0, SNIFF_BYTES), smoke.fixture, bytes.length);
   if (!sniffed.ok) return `REJECTED | ${sniffed.reason}`;
-  const { output } = resolveOutput({ ...smoke.output, quality }, sniffed, "outputs.0");
+  const specs = [smoke.output, ...(smoke.moreOutputs ?? [])].map((spec) => ({ ...spec, quality }));
+  const [output, ...more] = resolveOutputs(specs, sniffed).outputs;
   const job = { source: sniffed, output };
 
   const work = resolve("test/fixtures/work", `${smoke.name}-${quality}`);
@@ -139,7 +158,29 @@ function runCase(smoke: SmokeCase, quality: Quality): string {
       exec("xz", ["--format=lzma", "--decompress", "check.lzma"]);
       if (!texture.equals(readFileSync(resolve(work, "check")))) return "WRONG LZMA round trip";
     }
-    const kib = Math.round(statSync(resolve(work, outputFileName(output))).size / 1024);
+    // The further outputs run after the first in the same container, as in a sandbox. Each
+    // file is set aside as soon as it is written, which is when the Worker stores it.
+    const outputs = [output, ...more];
+    const stored = outputs.map((_, i) => resolve(work, `stored_${i}`));
+    copyFileSync(resolve(work, outputFileName(output)), stored[0]);
+    for (const [i, extra] of more.entries()) {
+      for (const step of planSteps({ source: sniffed, output: extra }, { frameCount, size })) {
+        exec(step.tool, step.args);
+      }
+      copyFileSync(resolve(work, outputFileName(extra)), stored[i + 1]);
+    }
+    // Outputs can share a name (out.dds, out.ktx2), so each stored file must be exactly
+    // what that output makes on its own: not the one before it, and not a mix of both.
+    if (more.length > 0) {
+      for (const [i, each] of outputs.entries()) {
+        const job = { source: sniffed, output: each };
+        const alone = makeAlone(job, `${work}-alone-${i}`, fixture, { frameCount, size });
+        if (!readFileSync(stored[i]).equals(alone)) {
+          return `WRONG FILE for output ${i} (${each.format}): differs from the same output made alone`;
+        }
+      }
+    }
+    const kib = stored.map((file) => Math.round(statSync(file).size / 1024)).join(" + ");
     return `ok ${kib} KiB | ${timings.join(" ")}`;
   } catch (error) {
     const stderr = (error as { stderr?: string }).stderr ?? String(error);
