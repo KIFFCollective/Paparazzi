@@ -2,7 +2,8 @@
 
 Research for roadmap M5 (LZMA, Crunch) and M6 (previews, `inspect_upload`). It answers the
 three open items in SPEC 11 and `docs/TODO.md`. Docs only: nothing was built, no code
-changed, nothing was posted upstream.
+changed, nothing was posted upstream. The Operator has since decided all three (section 4),
+and a scratch test of the images binding was run and deleted (section 3.4).
 
 How to read the claims: each one has a link and the date it was read (all 2026-12-11
 unless stated). "Not confirmed" means I could not check it from a primary source or a test.
@@ -11,11 +12,11 @@ container (Debian trixie ships xz-utils 5.8.1, [Debian source index](https://sou
 
 ## Summary
 
-| Question | Short answer                                                                                                                                                                                                                     |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LZMA     | No texture loader I could find documents a "LZMA-wrapped texture" input. Resonite's own LZMA framing is documented only for other file types. `xz --format=lzma` can make the standard `.lzma` file, but not Resonite's framing. |
-| Crunch   | Zlib licence, but the code is abandoned (original repo archived, Unity fork untouched since 2021), it builds with an old Makefile, and no named consumer asked for it.                                                           |
-| Images   | Void 1.14.0 documents no `images` binding. The compiled code does list one. Whether it works is untested.                                                                                                                        |
+| Question | Short answer                                                                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| LZMA     | Decided: a plain `.lzma` from `xz` at preset 6, described only as a compressed binary. No Resonite promise.                                                                                                  |
+| Crunch   | Decided: deferred, but still wanted later as an opt-in for Unity users. Code is Zlib-licensed and unmaintained; build unproven.                                                                              |
+| Images   | Decided: use the binding. A scratch test showed Void 1.14.0 accepts `cloudflare: { images: { binding: "IMAGES" } }`, types it, runs it under `vp dev` and deploys it. `.info()` worked locally and deployed. |
 
 ## 1. LZMA
 
@@ -44,7 +45,8 @@ no end marker. The xz.1 page says to use LZMA Utils or the LZMA SDK for that.
 | Resonite other files | The Data Tree page says Resonite uses the 7-Zip LZMA SDK and writes "raw" or "alone" data that other tools may not read. It is a 5-byte properties blob (always `5D 00 00 20 00`, 2 MiB dictionary, lc 3, lp 0, pb 2, no end marker), then two 64-bit sizes, 21 bytes in all. AnimX says the same stream "must not write an EOF marker". | [DataTree](https://wiki.resonite.com/index.php?title=DataTree&action=raw), [AnimX](https://wiki.resonite.com/index.php?title=AnimX&action=raw)                                                       |
 | Unity                | LZMA is an AssetBundle option: it compresses the whole content section as one stream and must be fully unpacked into RAM to read an asset. Unity recompresses to LZ4 when it caches. LZMA is not supported on the Web platform. Texture import takes source images, not LZMA-wrapped texture files.                                      | [AssetBundle compression](https://docs.unity3d.com/6000.0/Documentation/Manual/AssetBundles-Cache.html)                                                                                              |
 | Godot                | Its `Compression` modes are FastLZ, Deflate, Zstd, Gzip and Brotli. LZMA is not among them. I found no LZMA texture path.                                                                                                                                                                                                                | [compression.h](https://raw.githubusercontent.com/godotengine/godot/master/core/io/compression.h) (master)                                                                                           |
-| Anything else        | I did not find another engine that documents LZMA-wrapped textures as an input. Not confirmed for engines I did not check (Unreal, Bevy, three.js, Babylon.js).                                                                                                                                                                          | n/a                                                                                                                                                                                                  |
+| Babylon.js           | Operator-supplied page (a v3.0-era page): it picks a compressed format per device from an ordered suffix list (ASTC, DXT, PVRTC, ETC2, ATC, ETC1), using `.ktx` container files or runtime-transcoded `.basis`. It mentions no `.dds`, `.ktx2`, LZMA or Crunch.                                                                          | [Multi-platform textures](https://doc.babylonjs.com/features/featuresDeepDive/materials/advanced/mutliPlatTextures), read 2026-12-11 (by the Operator)                                               |
+| Anything else        | I did not find another engine that documents LZMA-wrapped textures as an input. Not confirmed for engines I did not check (Unreal, Bevy, three.js).                                                                                                                                                                                      | n/a                                                                                                                                                                                                  |
 
 What this means: the only named consumer, Resonite, uses LZMA on its own server-made
 variants and on its own data files. The texture framing is not public in the places I
@@ -96,7 +98,7 @@ tested**.
 
 Licence: liblzma is 0BSD (SPEC 11 already records this).
 
-### 1.5 Recommendation (LZMA)
+### 1.5 Recommendation (LZMA, accepted)
 
 Build LZMA in M5 only as the plain `.lzma` file from `xz --format=lzma`, at preset 6, and
 call the option by that name: `compression: "lzma"` writes a standard `.lzma` file, and
@@ -136,13 +138,13 @@ Zlib. The [license.txt](https://raw.githubusercontent.com/Unity-Technologies/cru
 - Speed: the README says "the majority of compression steps are multithreaded" and gives no encode times. **Not measured.** `docs/TODO.md` already holds the task to measure it on `standard-4`.
 - Resonite lists `_Crunched` variants (Asset variant page) but says they are server made. Whether any consumer reads a `.crn` file that we would write is **not confirmed**. Resonite's wiki does not say which Crunch fork or file layout it reads.
 
-### 2.5 Recommendation (Crunch)
+### 2.5 Recommendation (Crunch, accepted)
 
 **Defer, and drop the ETC2 part.**
 
 - Do not add Crunch to the Dockerfile in M5. No named consumer is known to read our output, the build is unproven, and the source is unmaintained.
 - Drop "Crunch for ETC2" for now. It exists only in the abandoned Unity fork, and I did not confirm it works.
-- Keep "Crunch, DXT family" as a candidate. Revisit if the Operator names a consumer, or if the hand test in Resonite (TODO) shows a Crunch file is useful there.
+- Keep "Crunch, DXT family" as a candidate. Revisit as an opt-in for Unity users (section 4.2), or if the hand test in Resonite (TODO) shows a Crunch file is useful there.
 - If revisited: the first step is a throwaway build of the Unity fork in a scratch container with Docker started by the Operator, then a bench on `standard-4`.
 
 ## 3. The Void images binding
@@ -170,10 +172,10 @@ I also found something the docs do not say. The package's compiled code knows ab
   generated Cloudflare config and typed on `c.env`. The example given is a rate limiter,
   which is also not in the table of built in bindings.
 
-So an `images: { binding: 'IMAGES' }` entry in `cloudflare` probably works. **That is an
-inference from compiled code, not from the docs, and I did not run `void prepare`,
-`void dev` or `void deploy` to see.** AGENTS.md says that where docs and behaviour differ,
-trust the docs and report it, so this is reported, not relied on.
+So an `images: { binding: 'IMAGES' }` entry in `cloudflare` probably works. That was an
+inference from compiled code when this was first written; section 3.4 records the test that
+confirmed it. The docs still do not list it, which is a docs and behaviour difference to
+report under AGENTS.md.
 
 ### 3.2 What it means for M6
 
@@ -193,7 +195,7 @@ trust the docs and report it, so this is reported, not relied on.
 - Media Transformations (`media`) is the same situation, and flipbooks already wait for it
   to leave beta (DECISIONS 2026-12-09).
 
-### 3.3 Options (no choice made)
+### 3.3 Options (as considered before the test)
 
 ```mermaid
 flowchart TD
@@ -213,40 +215,71 @@ flowchart TD
 
 Options 1 and 3 are not exclusive: option 3 is the fallback if option 1 fails its test.
 
-## 4. Recommendations and decisions for the Operator
+### 3.4 Scratch test result (Operator, 2026-12-11)
 
-### 4.1 Recommendation per question
+Option 1 was tested in a scratch project, which was deleted afterwards:
 
-| Question       | Recommendation                                                                                                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LZMA           | Build in M5 as a plain `.lzma` file from `xz --format=lzma`, preset 6 (8 MiB dictionary). Name it honestly, make no Resonite promise. Measure time on `standard-4` in the M5 smoke run. |
-| Crunch         | Defer. Do not add it to the image in M5. Drop the ETC2 Crunch idea unless a named consumer appears.                                                                                     |
-| Images binding | Run one short test of option 1 before M6 starts, with option 3 as the planned fallback, and report the result. No change to M6 until then.                                              |
+- Void 1.14.0 accepts `cloudflare: { images: { binding: "IMAGES" } }` in `void.config.ts`
+  and types it as `ImagesBinding`.
+- It runs locally under `vp dev`, and deploys with `void deploy --platform cloudflare`.
+- `IMAGES.info()` on a 1x1 PNG returned 200 with `fileSize`, `width`, `height` and `format`,
+  both locally and deployed.
+- Billing was not tested. The Images pricing page says `.info()` is not billed (read
+  2026-12-11), so that is the documentation's claim, not a measurement.
+- Not tested: other formats, files near 20 MB, `.transform()` and `.output()` for previews.
+- The key is still undocumented by Void, so a Void upgrade could change it. Re-run the
+  `.info()` check when Void is upgraded.
 
-### 4.2 Decisions the Operator must make
+Option 3 (sandbox only) stays as the fallback if a later Void version drops the key.
 
-1. **LZMA framing.** Accept "standard `.lzma` only" for M5, or ask someone who knows Resonite's texture loader for the exact framing first? If a Resonite-style frame is wanted, approve a new dependency (the LZMA SDK or a small writer) per AGENTS.md.
-2. **LZMA preset.** Accept preset 6 (8 MiB dictionary) as the default, with no user-facing level, or expose a level?
-3. **Crunch.** Confirm "defer", or ask for a throwaway build trial (needs the Operator to start Docker; I will not).
-4. **Images binding.** Allow a test of the undocumented `cloudflare.images` key in a scratch deployment, or skip straight to the sandbox-only route, or wait for Void? The test needs a Cloudflare account action by the Operator, since this research created none.
-5. **Billing.** If the binding is used, accept it as a new product on the bill (Images Free covers 5,000 unique transformations a month, then $0.50 per 1,000 on Paid) and record it in SPEC 12.
-6. **Hand test in Resonite** (already in TODO) also decides whether `lzma` and `crunch` matter to the `resonite-like` preset at all.
+## 4. Decisions taken and what is left
 
-### 4.3 Not confirmed (summary)
+### 4.1 LZMA (decided)
 
-- Resonite's texture LZMA framing, and which Crunch fork and file layout it reads.
-- Any engine other than Unity, Godot and Resonite taking LZMA-wrapped textures.
+- The output is a plain `.lzma` file written by `xz --format=lzma` at preset 6 (8 MiB
+  dictionary). There is no user-facing level.
+- It is described only as a compressed binary. Paparazzi makes no Resonite promise, now or
+  later, and never calls it "Resonite LZMA". The API response says it is a standard `.lzma`.
+- The file extension `.lzma` is recorded in SPEC. No new dependency, so no LZMA SDK.
+- Still to do in M5: measure time on `standard-4` with a 16 MiB BC7 smoke case (section 1.3).
+
+### 4.2 Crunch (decided)
+
+- Deferred. It is not added to the Dockerfile in M5, and the ETC2 Crunch idea is dropped.
+- It is still wanted later as an **opt-in for Unity users**. The Unity 2020.1 manual
+  (Texture format by platform, read by the Operator) says Crunch works on DXT or ETC only,
+  saves disk and download size only, is decompressed on the CPU at load, is slow to
+  compress, and is lossy and adjustable. Any future option must say all of that in its
+  description.
+- Revisit by first doing the throwaway build trial in section 2.5, with Docker started by
+  the Operator. Nothing is built until then.
+
+### 4.3 Images binding (decided)
+
+- Use the binding, declared in `void.config.ts` (section 3.4), with the sandbox route as
+  the fallback. M6's first checklist item is satisfied for Void 1.14.0.
+- Billing is accepted as documented (`.info()` unbilled; transformations free to 5,000 unique
+  a month on Images Free, then $0.50 per 1,000 on Paid). Record it in SPEC 12 when M6 starts.
+
+### 4.4 Not confirmed
+
+- Resonite's texture LZMA framing, and which Crunch fork and file layout it reads. Neither
+  matters now: LZMA makes no Resonite promise and Crunch is deferred.
+- Any engine other than Unity, Godot, Babylon.js and Resonite taking LZMA-wrapped textures. Babylon.js is documented as not doing so, from a v3.0-era page that may be out of date.
 - LZMA and Crunch timing on `standard-4`; whether `lp`/`pb` tuning helps block data.
-- That the Unity fork builds on Debian trixie, and that its ETC2 Crunch output works.
-- That Void 1.14.0 accepts and deploys the `images` binding, locally and in production.
-- Whether `.info()` reads the formats the roadmap expects (carried over from the 2026-12-09 report, not rechecked).
+- That the Unity fork builds on Debian trixie.
+- Whether `.info()` reads the formats the roadmap expects beyond a 1x1 PNG, and its billing
+  in practice.
+- The Resonite hand test of DDS import (TODO) is separate from these decisions.
 
-### 4.4 Sources read (all 2026-12-11)
+### 4.5 Sources read (all 2026-12-11)
 
 - Resonite wiki: Asset variant, Texture compression formats, DataTree, AnimX (raw wikitext through `wiki.resonite.com`).
 - xz: `src/xz/xz.1` and `doc/lzma-file-format.txt` from the tukaani-project/xz repository; Debian xz-utils version list.
 - Unity manual: AssetBundle compression and caching page, Texture format by platform page.
+- Babylon.js: multi-platform textures page (supplied and read by the Operator).
 - Godot: `core/io/compression.h` and `core/io/file_access_compressed.h` on `master`.
 - Crunch: README, `license.txt`, `CHANGELOG.md`, `inc/crnlib.h` and `crnlib/Makefile` on the Unity fork's `unity` branch; GitHub metadata for both repositories.
 - Void 1.14.0 npm package: `docs/integrations/cloudflare.md`, `docs/reference/config.md`, `docs/guide/type-safety.md`, `dist/wrangler-CrbVr71-.mjs`, `dist/route-types-DlzMqWRS.mjs`.
 - Cloudflare Images: binding page and pricing page.
+- Operator's scratch test of the images binding (section 3.4) and the Unity 2020.1 manual's Crunch notes (section 4.2), reported by the Operator, not re-read by me.

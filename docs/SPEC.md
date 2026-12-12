@@ -888,12 +888,18 @@ Format and quality
 
 Tooling
 
-- [?] Crunch: ETC support in the Unity fork, build, license, maintenance. Researched
-  2026-12-11, see `docs/research/lzma-crunch-and-images-binding.md` section 2.
-- [?] LZMA: level, and which loaders expect it. Researched 2026-12-11, see
-  `docs/research/lzma-crunch-and-images-binding.md` section 1.
-- [?] Void images binding (M6): the Void 1.14.0 docs list none. See
-  `docs/research/lzma-crunch-and-images-binding.md` section 3.
+- [x] Crunch: decided 2026-12-11 to defer. Zlib licence; the Unity fork is unmaintained and
+      its build is unproven. Still wanted later as an opt-in for Unity users, described as
+      DXT or ETC only, saving disk and download size only, decompressed on the CPU at load,
+      slow to compress, lossy and adjustable (Unity 2020.1 manual). Not in the image until
+      then. See `docs/research/lzma-crunch-and-images-binding.md` sections 2 and 4.2.
+- [x] LZMA: decided 2026-12-11. A plain `.lzma` file from `xz --format=lzma` at preset 6,
+      described only as a compressed binary, with no Resonite promise. See
+      `docs/research/lzma-crunch-and-images-binding.md` sections 1 and 4.1.
+- [x] Void images binding (M6): tested 2026-12-11 in a scratch project. Void 1.14.0 accepts
+      `cloudflare: { images: { binding: "IMAGES" } }` (undocumented), types it, runs it under
+      `vp dev` and deploys it; `.info()` worked locally and deployed. Billing not tested. See
+      `docs/research/lzma-crunch-and-images-binding.md` sections 3.4 and 4.3.
 - [?] Maturity: ctt is young (one main author), and Intel's ISPC Texture
   Compressor is archived. Pin versions and keep a golden test corpus.
 
