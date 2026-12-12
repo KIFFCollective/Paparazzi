@@ -26,8 +26,10 @@ import { resolveOutput } from "../server/services/options.ts";
 import {
   frameProbeStep,
   inputFileName,
+  measureStep,
   outputFileName,
   parseFrameCount,
+  parseImageSize,
   planSteps,
 } from "../server/services/routing.ts";
 import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
@@ -74,7 +76,10 @@ function convert(converter: Converter, golden: GoldenCase): TextureDigest {
   const frameCount = probe
     ? parseFrameCount(converter.exec(golden.name, probe.tool, probe.args))
     : undefined;
-  for (const step of planSteps(job, { frameCount })) {
+  const size = parseImageSize(
+    converter.exec(golden.name, measureStep(sniffed.kind).tool, measureStep(sniffed.kind).args),
+  );
+  for (const step of planSteps(job, { frameCount, size })) {
     converter.exec(golden.name, step.tool, step.args);
   }
   return digestTexture(readFileSync(resolve(folder, outputFileName(output))));

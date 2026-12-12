@@ -573,3 +573,62 @@ One short entry per non-obvious choice. Newest at the bottom.
   load, slow and lossy). The images binding is used: Void 1.14.0 accepted
   `cloudflare.images` in a scratch test, locally and deployed, though its docs omit it.
   Details: `docs/research/lzma-crunch-and-images-binding.md`.
+- 2026-12-11: M4 slice 1, resize and power of two. Done by `vips thumbnail` (with
+  `--size force` and a size we compute, so the result is exact; `--crop centre` for
+  `cover`), `--no-rotate` so EXIF is handled as it is without a resize, and `--linear`
+  unless the output is read as linear. Sources are the `flipY` set; EXR and Radiance get
+  the message from 2026-12-09, and BMP, DDS and KTX2 are refused as for `flipY`.
+- 2026-12-11: Field names are flat: `maxSize`, `width`, `height`, `fit`, `powerOfTwo`
+  and `powerOfTwoMethod` (`stretch` default, `pad`). Defaults are filled in only when a
+  field is asked for, so a job without them stores the same output as before and the
+  golden corpus is untouched. `maxSize` never enlarges; `width` and `height` may, and
+  `contain` keeps the shape, so one side can end up smaller than the box. Power of two
+  rounds after the resize, ties go up, and `pad` fills with transparent black (black
+  without alpha) and shrinks only what does not fit.
+- 2026-12-11: Limits in `server/services/constants.ts`: 16384 per side and 8192 x 8192
+  pixels per image. A box over the pixel limit is refused at submit. Anything that
+  depends on the input (`maxSize`, power of two) is checked in the job, right after the
+  measuring step and before the first resize, together with the cost check, which now
+  reads the prepared size. A one-pixel input can therefore be enlarged to at most 64
+  megapixels, and its cost is checked at that size. No separate limit on the enlarging
+  ratio; the pixel limit and the cost check cover it.
+- 2026-12-11: A cubemap source may use `maxSize` only. A box or power of two would
+  change the panorama's 2:1 shape or add padding that the projection would read as sky.
+  Tradeoff: simple rule over a cleverer one; relax it with `cubemapFaceSize` in slice 2
+  if needed.
+- 2026-12-11: Tradeoff, flagged: `cover` or a box followed by `powerOfTwo` resamples the
+  image twice (two thumbnails), which softens it slightly. One pass would need the
+  combined geometry in one command; kept two simple steps. Unverified: the new vips steps
+  were not run in the converter image in this slice (no Docker was started); see TODO.
+- 2026-12-11: M4 slice 1 review fixes. (1) A job that resizes also has a source limit,
+  `MAX_SOURCE_PIXELS` (4 x the target limit, over all frames), checked right after
+  measuring and before any decode, and the cost check adds decode and resize time from the
+  source's pixels. That rate (60 ms per megapixel) is a guess, not a measurement, set high
+  on purpose; measure it in the first M4 smoke run. Jobs without resize options are
+  unchanged. (2) Cross and strip cubemaps refuse `maxSize`; only a panorama may use it.
+  Rounding to a layout-specific multiple was not chosen: simpler, and a caller can resize
+  the source first. (3) The submit-time size check for `fill` and `cover` now applies the
+  power-of-two rounding; `contain` depends on the input and stays a job-time check.
+  (4) Sides under 1 fail with a clear message in `parseImageSize`, `preparedSize` and
+  `roundToPowerOfTwo`. (5) A resize option on an EXR or Radiance source gets the HDR
+  message before any format rule. (6) The golden script and smoke-image pass the measured
+  size to `planSteps`. (7) The cover and fill smoke cases use a generated 512x256 ramp, and
+  smoke-image checks an edge pixel to tell a crop from a stretch.
+- 2026-12-11: M4 slice 1 local checks, converter image, Ryzen 7 9800X3D. All 14 prepare
+  smoke cases pass with the expected sizes; `png-box-cover` first failed only because the
+  test range was wrong (the centre crop of a 512x256 ramp starts at source x 64, grey 32,
+  not 64; range now 24 to 45; fill reads near 0). The golden corpus matched: 90 cases, 0
+  differences, on the same CPU kind as the recorded goldens (no variant needed). Behaviour
+  checked by hand: `--linear` shrinks a 1-pixel black and white checker to grey 188, without
+  it 128; `--no-rotate` keeps a 512x256 JPEG with EXIF orientation 6 at 100x50 where the
+  default turns it to 50x100; `--size force` gives exactly the size asked, enlarging too;
+  `embed --extend black` gives 0 0 0 0 outside an RGBA image and 0 0 0 outside an RGB one.
+- 2026-12-11: Measured decode plus resize time, same machine, to 1024x1024: PNG 4 MP 86 to
+  90 ms per megapixel, PNG 17 MP 71, PNG 67 MP 48, WebP 17 MP 18, AVIF 1 MP (fox) 310 to
+  390 (including two process start-ups), enlarging 512 to 8192 about 58 per output
+  megapixel, embed onto 8192x8192 about 1 s. `DECODE_RESIZE_MS_PER_MEGAPIXEL` is now 800:
+  the highest figure (310) times 2.5 for slower production CPUs, rounded up. The source
+  limit then adds at most about 215 s to a job. The time to enlarge a tiny source is not
+  counted (about 4 s at the pixel limit here, about 10 s in production); the pixel limit
+  bounds it. No large AVIF could be made here (the image has no AV1 encoder), so the AVIF
+  figure rests on one 1 MP file. Production figures are still to be measured.

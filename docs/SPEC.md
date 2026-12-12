@@ -276,6 +276,25 @@ the start of the chain. Default: no flip, top-left origin. Only for
 sources libvips can read in the image (PNG, JPEG, TIFF, GIF, WebP, AVIF,
 and JPEG XL after djxl); EXR, Radiance, BMP, DDS and KTX2 are rejected.
 
+Prepare step (M4): when the request has `maxSize`, `width` and `height`, or
+`powerOfTwo`, libvips resizes each decoded file after decoding and before the
+flip, and ctt or basisu encodes the resized files. The sources are the same
+as for `flipY`. HDR sources are rejected (DECISIONS 2026-12-09). The flow
+for one file:
+
+```mermaid
+flowchart LR
+  A[decoded file] --> B{maxSize or box?}
+  B -- yes --> C[vips thumbnail]
+  B -- no --> D
+  C --> D{powerOfTwo?}
+  D -- stretch --> E[vips thumbnail to the rounded size]
+  D -- pad --> F[vips thumbnail if too big, then vips embed]
+  D -- none --> G[flip, then encode]
+  E --> G
+  F --> G
+```
+
 ### 3.4 Conversion options we expose
 
 - `usage: "color" | "normal" | "mask" | "hdr"` (default `color`) picks the
@@ -292,8 +311,32 @@ and JPEG XL after djxl); EXR, Radiance, BMP, DDS and KTX2 are rejected.
   `lanczos3`; mapped to basisu's tent, catmullrom, gaussian, lanczos3),
   `colorSpace` (how ctt reads the source), `alpha` (ctt's output alpha
   mode), `supercompression` (default `none` for every tool), `frames`,
-  `cubemap` (`cross`, `strip` or `panorama`, explicit, never guessed), and
-  `flipY`. The live list is `GET /api/formats`.
+  `cubemap` (`cross`, `strip` or `panorama`, explicit, never guessed),
+  `flipY`, and the prepare options below. The live list is `GET /api/formats`.
+- Prepare options (M4, decided 2026-12-11). Sizes are whole numbers from 1 to
+  16384 (`MAX_TARGET_DIMENSION`), and the prepared image may have at most
+  8192 x 8192 pixels (`MAX_TARGET_PIXELS`), both in `server/services/constants.ts`.
+  - `maxSize`: the longest side. It only shrinks. Not with `width` or `height`.
+  - `width` and `height`, always together, with `fit`: `contain` (default,
+    keeps the shape, so a side may come out smaller), `cover` (keeps the
+    shape, fills the box, crops the centre) or `fill` (stretches). May enlarge.
+  - `powerOfTwo`: `none` (default), `up`, `down` or `nearest` (a tie goes up),
+    applied to each side after any resize, with `powerOfTwoMethod` `stretch`
+    (default) or `pad`. `pad` keeps the shape, centres the image on a
+    transparent canvas (black when there is no alpha) and shrinks it only if
+    it does not fit.
+  - Colour is resized in linear light (`vips thumbnail --linear`). When the
+    output is read as linear (`colorSpace: "linear"`, which `normal` and
+    `mask` set), the resize works on the stored values instead.
+  - A panorama cubemap may use `maxSize`, but not a box or `powerOfTwo`, which
+    would change the picture's shape. Cross and strip cubemaps may use none of
+    them: a resize might leave a size that does not divide into six faces.
+  - When the job resizes, the measured source may have at most 4 x 8192 x 8192
+    pixels (`MAX_SOURCE_PIXELS`, all animation frames together), checked before
+    any decoding, because a small file can decode to a huge image. The cost
+    check also adds decoding and resizing time for the source.
+  - The BC odd-size warning still applies to the result; nothing is padded
+    to a multiple of 4.
 - `quality` mapping (measured locally in M0 and on Cloudflare in M1b; kept
   as is, see below):
 
@@ -712,7 +755,10 @@ Job time limit
   layers inside the sandbox (`vipsheader` for PNG, JPEG, TIFF, GIF, WebP and
   AVIF; `jxlinfo` for JPEG XL; our `image-size.ts` header reader for BMP,
   EXR, Radiance, DDS and KTX2), and `server/services/cost.ts` multiplies the
-  pixel count by the measured cost of the format and quality (3.4). Over 10
+  pixel count by the measured cost of the format and quality (3.4). The pixel
+  count is that of the prepared image (3.4, prepare options), so a shrunk
+  input is cheap and an enlarged one is checked at its new size; a prepared
+  size over the dimension or pixel limit fails the same way. Over 10
   minutes of encoding fails the job with a message naming the qualities that
   would fit. The Worker cannot do this at submit: it does not know an image's
   dimensions. Others fail with a clear timeout error that names the stage.

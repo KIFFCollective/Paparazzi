@@ -2,6 +2,7 @@ import { UsageLimit } from "void/limits";
 import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
 import { checkCost } from "./cost.ts";
+import { preparedSize, sourceSizeProblem, targetSizeProblem, wantsPrepare } from "./prepare.ts";
 import type { StepResult } from "./jobs.ts";
 import {
   type PlanJob,
@@ -154,14 +155,26 @@ async function runSteps(
     const measured = parseImageSize(
       await runStep(sandbox, measureStep(plan.source.kind), steps, signal),
     );
-    const size = { ...measured, layers: layersToEncode(plan, measured.layers, frameCount) };
-    const cost = checkCost(plan.output, size);
+    // The encoder sees the prepared image, so the limits and the cost use its size. A job
+    // that resizes also decodes the whole source, so that is limited and costed too, before
+    // any decoding starts: a small file can hold a huge image.
+    const layers = layersToEncode(plan, measured.layers, frameCount);
+    const resizing = wantsPrepare(plan.output);
+    const decoded = { width: measured.width, height: measured.height, layers };
+    if (resizing) {
+      const problem =
+        sourceSizeProblem(measured, layers) ??
+        targetSizeProblem(preparedSize(measured, plan.output));
+      if (problem) return { result: { ok: false, error: problem, steps }, sandboxStartedAt };
+    }
+    const size = { ...preparedSize(measured, plan.output), layers };
+    const cost = checkCost(plan.output, size, resizing ? decoded : undefined);
     if (!cost.ok) {
       return { result: { ok: false, error: cost.message, steps }, sandboxStartedAt };
     }
 
     // 3. The conversion steps, in order. Any non-zero exit stops the job.
-    for (const step of planSteps(plan, { frameCount })) {
+    for (const step of planSteps(plan, { frameCount, size: measured })) {
       stage = `running ${step.tool}`;
       await runStep(sandbox, step, steps, signal);
     }

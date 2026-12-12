@@ -16,8 +16,11 @@ import { type Quality, resolveOutput } from "../server/services/options.ts";
 import {
   frameProbeStep,
   inputFileName,
+  measureOutputStep,
+  measureStep,
   outputFileName,
   parseFrameCount,
+  parseImageSize,
   planSteps,
 } from "../server/services/routing.ts";
 import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
@@ -29,6 +32,10 @@ const qualities = (process.argv.length > 2 ? process.argv.slice(2) : ["normal"])
 
 function docker(args: string[]): string {
   return execFileSync("docker", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+
+function stepArguments(step: { tool: string; args: string[] }): [string, string[]] {
+  return [step.tool, step.args];
 }
 
 function runCase(smoke: SmokeCase, quality: Quality): string {
@@ -58,8 +65,27 @@ function runCase(smoke: SmokeCase, quality: Quality): string {
 
     const probe = frameProbeStep(job);
     const frameCount = probe ? parseFrameCount(exec(probe.tool, probe.args)) : undefined;
-    for (const step of planSteps(job, { frameCount })) {
+    const size = parseImageSize(exec(...stepArguments(measureStep(sniffed.kind))));
+    for (const step of planSteps(job, { frameCount, size })) {
       exec(step.tool, step.args);
+    }
+    if (smoke.expectPixel) {
+      const { x, y, min, max } = smoke.expectPixel;
+      const value = Number(
+        exec("vips", ["getpoint", "resized_0.png", `${x}`, `${y}`])
+          .trim()
+          .split(/\s+/)[0],
+      );
+      if (!(value >= min && value <= max)) {
+        return `WRONG PIXEL at ${x},${y}: ${value}, wanted ${min} to ${max}`;
+      }
+    }
+    if (smoke.expectSize) {
+      const written = parseImageSize(exec(...stepArguments(measureOutputStep(output))));
+      const wanted = smoke.expectSize;
+      if (written.width !== wanted.width || written.height !== wanted.height) {
+        return `WRONG SIZE ${written.width}x${written.height}, wanted ${wanted.width}x${wanted.height}`;
+      }
     }
     const kib = Math.round(statSync(resolve(work, outputFileName(output))).size / 1024);
     return `ok ${kib} KiB | ${timings.join(" ")}`;

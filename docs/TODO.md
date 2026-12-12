@@ -76,6 +76,10 @@ items need a person (accounts, money, legal, decisions).
 - **[Operator] Test DDS import in Resonite by hand** before the `resonite-like` preset
   ships (M5): does Resonite keep the BCn data and custom mipmaps of an imported DDS, or
   re-encode it? Do not post anything to Resonite or its wiki for this.
+- **[Operator] Run the M4 slice 1 smoke cases on production** (`scripts/smoke-convert.ts`)
+  after merge and deploy. They passed locally on 2026-12-11 (`scripts/smoke-image.ts`, the
+  golden corpus too). Then replace `DECODE_RESIZE_MS_PER_MEGAPIXEL` in `cost.ts` (800, from
+  local timings times 2.5) with a production figure, using a large AVIF if one can be made.
 - **[Agent] Crunch: deferred** (decided 2026-12-11). Licence and fork check is done
   (`docs/research/lzma-crunch-and-images-binding.md`). Later, as an opt-in for Unity
   users: ask the Operator to start Docker for a throwaway build trial of the Unity fork.
