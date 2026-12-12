@@ -81,14 +81,28 @@ export const MS_PER_MEGAPIXEL: Record<CostGroup, Record<Quality, number>> = {
   basisu_uastc_hdr_6x6: { fast: 1900, normal: 1900, high: 2200 },
 };
 
+/**
+ * Milliseconds per megapixel of source for decoding it and resizing it with libvips
+ * (prepare step). NOT MEASURED: a deliberately high guess (several times what vips
+ * needs for a PNG on a fast machine) so that the check errs towards refusing. Measure it
+ * with the first production smoke run of the M4 cases and replace it (docs/TODO.md).
+ */
+export const DECODE_RESIZE_MS_PER_MEGAPIXEL = 60;
+
 export type InputSize = { width: number; height: number; layers: number };
 
 export function estimateEncodeMs(
   output: Pick<ResolvedOutput, "tool" | "format" | "quality">,
   size: InputSize,
+  decoded?: InputSize,
 ): number {
   const megapixels = (size.width * size.height * size.layers) / 1_000_000;
-  return Math.round(megapixels * MS_PER_MEGAPIXEL[costGroup(output)][output.quality]);
+  const encodeMs = megapixels * MS_PER_MEGAPIXEL[costGroup(output)][output.quality];
+  // A job that resizes also decodes and resamples the source, whatever size it ends at.
+  const sourceMegapixels = decoded
+    ? (decoded.width * decoded.height * decoded.layers) / 1_000_000
+    : 0;
+  return Math.round(encodeMs + sourceMegapixels * DECODE_RESIZE_MS_PER_MEGAPIXEL);
 }
 
 export type CostCheck = { ok: true; estimateMs: number } | { ok: false; message: string };
@@ -97,15 +111,19 @@ export type CostCheck = { ok: true; estimateMs: number } | { ok: false; message:
 export function checkCost(
   output: Pick<ResolvedOutput, "tool" | "format" | "quality">,
   size: InputSize,
+  decoded?: InputSize,
 ): CostCheck {
-  const estimateMs = estimateEncodeMs(output, size);
+  const estimateMs = estimateEncodeMs(output, size, decoded);
   if (estimateMs <= ENCODE_TIME_LIMIT_MS) return { ok: true, estimateMs };
 
   // Tell the caller what would fit, so an agent can correct the request itself.
   const fitting = QUALITIES.filter(
-    (quality) => estimateEncodeMs({ ...output, quality }, size) <= ENCODE_TIME_LIMIT_MS,
+    (quality) => estimateEncodeMs({ ...output, quality }, size, decoded) <= ENCODE_TIME_LIMIT_MS,
   );
   const layers = size.layers > 1 ? ` x ${size.layers} layers` : "";
+  const resizing = decoded
+    ? ` (including decoding and resizing the ${decoded.width}x${decoded.height} source)`
+    : "";
   const advice =
     fitting.length > 0
       ? `quality ${fitting.map((quality) => `"${quality}"`).join(" or ")} would fit`
@@ -115,7 +133,7 @@ export function checkCost(
     message:
       `Too large to convert in time: ${size.width}x${size.height}${layers} to ` +
       `${output.format} at quality "${output.quality}" needs about ` +
-      `${minutes(estimateMs)} of encoding, and the limit is ` +
+      `${minutes(estimateMs)} of work${resizing}, and the limit is ` +
       `${minutes(ENCODE_TIME_LIMIT_MS)}; ${advice}.`,
   };
 }

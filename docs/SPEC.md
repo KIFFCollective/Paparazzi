@@ -328,8 +328,13 @@ flowchart LR
   - Colour is resized in linear light (`vips thumbnail --linear`). When the
     output is read as linear (`colorSpace: "linear"`, which `normal` and
     `mask` set), the resize works on the stored values instead.
-  - A cubemap may use `maxSize`, but not a box or `powerOfTwo`, which would
-    change the picture's shape before ctt cuts the faces.
+  - A panorama cubemap may use `maxSize`, but not a box or `powerOfTwo`, which
+    would change the picture's shape. Cross and strip cubemaps may use none of
+    them: a resize might leave a size that does not divide into six faces.
+  - When the job resizes, the measured source may have at most 4 x 8192 x 8192
+    pixels (`MAX_SOURCE_PIXELS`, all animation frames together), checked before
+    any decoding, because a small file can decode to a huge image. The cost
+    check also adds decoding and resizing time for the source.
   - The BC odd-size warning still applies to the result; nothing is padded
     to a multiple of 4.
 - `quality` mapping (measured locally in M0 and on Cloudflare in M1b; kept

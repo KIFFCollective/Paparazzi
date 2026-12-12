@@ -256,7 +256,7 @@ describe("resolveOutput: resize and power of two", () => {
   });
 
   it("rejects a box over the pixel limit even when each side is allowed", () => {
-    const error = rejection({ width: 16384, height: 16384 });
+    const error = rejection({ width: 16384, height: 16384, fit: "fill" });
     expect(error.issues[0].path).toBe("outputs.0.width");
     expect(error.issues[0].message).toContain("pixels");
   });
@@ -314,5 +314,47 @@ describe("submitJobSchema: size fields", () => {
     expect(parse({ powerOfTwo: "round" }).success).toBe(false);
     expect(parse({ powerOfTwoMethod: "crop" }).success).toBe(false);
     expect(parse({ scale: 2 }).success).toBe(false);
+  });
+});
+
+describe("resolveOutput: review fixes", () => {
+  it("names the HDR resize problem even when no format or usage is given", () => {
+    for (const spec of [{ maxSize: 64 }, { width: 8, height: 8 }, { fit: "cover" as const }]) {
+      expect(rejection(spec, EXR).issues[0].message).toContain(
+        "Resizing HDR sources is not available",
+      );
+    }
+    // Without a resize option the format rule still speaks.
+    expect(rejection({}, EXR).issues[0].path).toBe("outputs.0.format");
+  });
+
+  it("allows maxSize on a panorama cubemap only", () => {
+    expect(resolve({ cubemap: "panorama", maxSize: 999 }).output.maxSize).toBe(999);
+    for (const cubemap of ["cross", "strip"] as const) {
+      const error = rejection({ cubemap, maxSize: 999 });
+      expect(error.issues[0].path).toBe("outputs.0.maxSize");
+      expect(error.issues[0].message).toContain(cubemap);
+    }
+  });
+
+  it("applies the power-of-two rounding to the submit-time size check of fill and cover", () => {
+    // 8000 x 8000 is under the pixel limit, but rounds up to 8192 x 8192... which is the limit.
+    expect(resolve({ width: 8000, height: 8000, fit: "fill", powerOfTwo: "up" }).output.width).toBe(
+      8000,
+    );
+    // 8200 x 4000 is allowed alone, and rounds up to 16384 x 4096, which is allowed too.
+    expect(
+      resolve({ width: 8200, height: 4000, fit: "cover", powerOfTwo: "up" }).output.width,
+    ).toBe(8200);
+    // 8200 x 8000 is 65.6 MP, but rounds up to 16384 x 8192 = 134 MP.
+    for (const fit of ["fill", "cover"] as const) {
+      const error = rejection({ width: 8200, height: 8000, fit, powerOfTwo: "up" });
+      expect(error.issues[0].path).toBe("outputs.0.width");
+      expect(error.issues[0].message).toContain("pixels");
+    }
+  });
+
+  it("leaves a contain box to the job, where the input's shape is known", () => {
+    expect(resolve({ width: 8200, height: 8000, powerOfTwo: "up" }).output.fit).toBe("contain");
   });
 });

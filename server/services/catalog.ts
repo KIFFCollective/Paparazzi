@@ -1,4 +1,4 @@
-import { MAX_TARGET_DIMENSION, MAX_TARGET_PIXELS } from "./constants.ts";
+import { MAX_SOURCE_PIXELS, MAX_TARGET_DIMENSION, MAX_TARGET_PIXELS } from "./constants.ts";
 import { FORMATS, UNAVAILABLE_FORMATS, supercompressionChoices } from "./formats.ts";
 import {
   ALPHA_MODES,
@@ -72,13 +72,14 @@ export function listFormats() {
       'An animated input becomes a cubemap only with frames "first".',
       "maxSize, width, height, fit and powerOfTwo work for PNG, JPEG, TIFF, GIF, WebP, AVIF and JPEG XL sources. EXR, Radiance and existing textures are refused.",
       "Colour is resized in linear light, unless colorSpace is linear (normal maps and masks are).",
-      "A cubemap source may use maxSize but not width, height, fit or powerOfTwo.",
-      "The resized texture may not pass maxTargetDimension on a side or maxTargetPixels in all. Checked before the job encodes.",
+      "A panorama cubemap source may use maxSize but not width, height, fit or powerOfTwo; cross and strip sources may use none of them.",
+      "The resized texture may not pass maxTargetDimension on a side or maxTargetPixels in all, and when you resize, the source may not pass maxSourcePixels (all animation frames together). Checked before the job decodes.",
       "A resized or rounded BC texture whose sides are not multiples of 4 gets a warning, not padding.",
     ],
     limits: {
       maxTargetDimension: MAX_TARGET_DIMENSION,
       maxTargetPixels: MAX_TARGET_PIXELS,
+      maxSourcePixels: MAX_SOURCE_PIXELS,
       maxFrames: MAX_FRAMES,
       maxUploadBytes: MAX_UPLOAD_BYTES,
       partSize: PART_SIZE,

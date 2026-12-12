@@ -1,4 +1,4 @@
-import { MAX_TARGET_DIMENSION, MAX_TARGET_PIXELS } from "./constants.ts";
+import { MAX_SOURCE_PIXELS, MAX_TARGET_DIMENSION, MAX_TARGET_PIXELS } from "./constants.ts";
 import type { Step } from "./routing.ts";
 
 // The prepare step (docs/SPEC.md 3.3 and 3.4): resize, then round up or down to a power
@@ -77,6 +77,9 @@ function atLeastOne(value: number): number {
 
 /** The power of two for one side. A tie between two powers goes up. */
 export function roundToPowerOfTwo(side: number, mode: Exclude<PowerOfTwoMode, "none">): number {
+  if (!Number.isInteger(side) || side < 1) {
+    throw new Error(`A side of ${side} pixels cannot be rounded to a power of two.`);
+  }
   let above = 1;
   while (above < side) above *= 2;
   if (above === side) return side;
@@ -88,6 +91,9 @@ export function roundToPowerOfTwo(side: number, mode: Exclude<PowerOfTwoMode, "n
 
 /** The size of the image after the prepare step. Equals the input when nothing is asked. */
 export function preparedSize(input: Size, options: PrepareOptions): Size {
+  if (input.width < 1 || input.height < 1) {
+    throw new Error(`The input is ${input.width}x${input.height}; both sides must be at least 1.`);
+  }
   const resized = resizePlan(input, options)?.size ?? input;
   if (options.powerOfTwo === undefined) return resized;
   return {
@@ -109,6 +115,21 @@ export function targetSizeProblem(size: Size): string | undefined {
     return `The prepared texture would be ${shape}, which is over the limit of ${MAX_TARGET_PIXELS} pixels.`;
   }
   return undefined;
+}
+
+/**
+ * A message when the decoded source is too large to prepare, or undefined. A small file
+ * can decode to a huge image (a solid-colour PNG compresses to almost nothing), so the
+ * limit is on the measured size, checked before any decoding. `layers` counts animation
+ * frames, each decoded and resized on its own.
+ */
+export function sourceSizeProblem(size: Size, layers: number): string | undefined {
+  if (size.width * size.height * layers <= MAX_SOURCE_PIXELS) return undefined;
+  const frames = layers > 1 ? ` x ${layers} frames` : "";
+  return (
+    `The source is ${size.width}x${size.height}${frames}, over the limit of ${MAX_SOURCE_PIXELS} ` +
+    "pixels for a job that resizes. Shrink the source first, or leave out the resize options."
+  );
 }
 
 // --- Steps -------------------------------------------------------------------------

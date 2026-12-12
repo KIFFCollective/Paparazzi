@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_TARGET_DIMENSION, MAX_TARGET_PIXELS } from "./constants.ts";
+import { MAX_TARGET_DIMENSION } from "./constants.ts";
 import { invalidField } from "./errors.ts";
 import {
   type Container,
@@ -17,6 +17,8 @@ import {
   POWER_OF_TWO_MODES,
   type Fit,
   type PowerOfTwoMethod,
+  preparedSize,
+  targetSizeProblem,
 } from "./prepare.ts";
 import type { DynamicRange, InputKind } from "./sniff.ts";
 
@@ -184,6 +186,9 @@ export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string
   const field = (name: string) => `${path}.${name}`;
   const notes: string[] = [];
 
+  // 0. Resize options on an HDR source get their own message, ahead of the format rules.
+  rejectHdrResize(spec, source, field);
+
   // 1. The format, from the request or from the usage preset.
   const usage = spec.usage ?? "color";
   const formatId = spec.format ?? USAGE_FORMAT[usage];
@@ -307,6 +312,35 @@ export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string
 /** Sources libvips can resize. The HDR kinds are named in their own message below. */
 const RESIZABLE_SOURCES = FLIPPABLE_SOURCES;
 
+/** True when the request has any resize option set (powerOfTwo "none" is not one). */
+function asksForPrepare(spec: OutputSpec): boolean {
+  const { maxSize, width, height, fit, powerOfTwo } = spec;
+  return (
+    [maxSize, width, height, fit].some((value) => value !== undefined) ||
+    (powerOfTwo !== undefined && powerOfTwo !== "none")
+  );
+}
+
+/** EXR and Radiance cannot be resized (DECISIONS 2026-12-09); say so before anything else. */
+function rejectHdrResize(spec: OutputSpec, source: SourceInfo, field: (name: string) => string) {
+  if ((source.kind !== "exr" && source.kind !== "radiance") || !asksForPrepare(spec)) return;
+  const name =
+    spec.maxSize !== undefined
+      ? "maxSize"
+      : spec.width !== undefined
+        ? "width"
+        : spec.height !== undefined
+          ? "height"
+          : spec.fit !== undefined
+            ? "fit"
+            : "powerOfTwo";
+  throw invalidField(
+    field(name),
+    `Resizing HDR sources is not available: libvips cannot read ${source.kind} files. ` +
+      "Leave out maxSize, width, height, fit and powerOfTwo.",
+  );
+}
+
 /** The prepare fields to store, after checking them against each other and the source. */
 function resolvePrepare(
   spec: OutputSpec,
@@ -315,7 +349,7 @@ function resolvePrepare(
 ): Partial<ResolvedOutput> {
   const { maxSize, width, height, fit, powerOfTwo, powerOfTwoMethod } = spec;
   const powerOfTwoOn = powerOfTwo !== undefined && powerOfTwo !== "none";
-  const asked = [maxSize, width, height, fit].some((value) => value !== undefined) || powerOfTwoOn;
+  const asked = asksForPrepare(spec);
 
   // Fields that only make sense together.
   if (maxSize !== undefined && (width !== undefined || height !== undefined)) {
@@ -334,11 +368,16 @@ function resolvePrepare(
       'powerOfTwoMethod needs powerOfTwo set to "up", "down" or "nearest".',
     );
   }
-  if (width !== undefined && height !== undefined && width * height > MAX_TARGET_PIXELS) {
-    throw invalidField(
-      field("width"),
-      `${width}x${height} is over the limit of ${MAX_TARGET_PIXELS} pixels.`,
+  if (width !== undefined && height !== undefined && (fit ?? "contain") !== "contain") {
+    // fill and cover make exactly this box, so its final size is known now, after the
+    // power-of-two rounding. A contain result depends on the input and is checked in the job.
+    const problem = targetSizeProblem(
+      preparedSize(
+        { width, height },
+        { width, height, fit, powerOfTwo: powerOfTwoOn ? powerOfTwo : undefined },
+      ),
     );
+    if (problem) throw invalidField(field("width"), problem);
   }
   if (!asked) return {};
 
@@ -346,13 +385,6 @@ function resolvePrepare(
   const firstField = field(
     maxSize !== undefined ? "maxSize" : width !== undefined ? "width" : "powerOfTwo",
   );
-  if (source.kind === "exr" || source.kind === "radiance") {
-    throw invalidField(
-      firstField,
-      `Resizing HDR sources is not available: libvips cannot read ${source.kind} files. ` +
-        "Leave out maxSize, width, height, fit and powerOfTwo.",
-    );
-  }
   if (!RESIZABLE_SOURCES.includes(source.kind)) {
     throw invalidField(
       firstField,
@@ -363,7 +395,14 @@ function resolvePrepare(
   if (spec.cubemap !== undefined && (width !== undefined || powerOfTwoOn)) {
     throw invalidField(
       field(width !== undefined ? "width" : "powerOfTwo"),
-      "A cubemap source keeps its shape: use maxSize to shrink it, and leave out width, height, fit and powerOfTwo.",
+      "A cubemap source keeps its shape: use maxSize on a panorama to shrink it, and leave out width, height, fit and powerOfTwo.",
+    );
+  }
+  // A cross or strip must divide into six equal squares, which a resize cannot promise.
+  if (spec.cubemap !== undefined && spec.cubemap !== "panorama" && maxSize !== undefined) {
+    throw invalidField(
+      field("maxSize"),
+      `maxSize cannot be used with a ${spec.cubemap} cubemap: the resized image might not divide into six faces. Resize the source first, or use a panorama.`,
     );
   }
   const prepare: Partial<ResolvedOutput> = {};

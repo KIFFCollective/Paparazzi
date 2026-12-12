@@ -600,3 +600,17 @@ One short entry per non-obvious choice. Newest at the bottom.
   image twice (two thumbnails), which softens it slightly. One pass would need the
   combined geometry in one command; kept two simple steps. Unverified: the new vips steps
   were not run in the converter image in this slice (no Docker was started); see TODO.
+- 2026-12-11: M4 slice 1 review fixes. (1) A job that resizes also has a source limit,
+  `MAX_SOURCE_PIXELS` (4 x the target limit, over all frames), checked right after
+  measuring and before any decode, and the cost check adds decode and resize time from the
+  source's pixels. That rate (60 ms per megapixel) is a guess, not a measurement, set high
+  on purpose; measure it in the first M4 smoke run. Jobs without resize options are
+  unchanged. (2) Cross and strip cubemaps refuse `maxSize`; only a panorama may use it.
+  Rounding to a layout-specific multiple was not chosen: simpler, and a caller can resize
+  the source first. (3) The submit-time size check for `fill` and `cover` now applies the
+  power-of-two rounding; `contain` depends on the input and stays a job-time check.
+  (4) Sides under 1 fail with a clear message in `parseImageSize`, `preparedSize` and
+  `roundToPowerOfTwo`. (5) A resize option on an EXR or Radiance source gets the HDR
+  message before any format rule. (6) The golden script and smoke-image pass the measured
+  size to `planSteps`. (7) The cover and fill smoke cases use a generated 512x256 ramp, and
+  smoke-image checks an edge pixel to tell a crop from a stretch.

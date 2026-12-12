@@ -420,3 +420,10 @@ describe("resize and power of two before the encoder", () => {
     ]);
   });
 });
+
+describe("parseImageSize", () => {
+  it("rejects a zero side", () => {
+    expect(() => parseImageSize("0x100")).toThrow(/at least 1/);
+    expect(() => parseImageSize("100x0 layers=1")).toThrow(/at least 1/);
+  });
+});

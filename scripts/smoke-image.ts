@@ -69,6 +69,17 @@ function runCase(smoke: SmokeCase, quality: Quality): string {
     for (const step of planSteps(job, { frameCount, size })) {
       exec(step.tool, step.args);
     }
+    if (smoke.expectPixel) {
+      const { x, y, min, max } = smoke.expectPixel;
+      const value = Number(
+        exec("vips", ["getpoint", "resized_0.png", `${x}`, `${y}`])
+          .trim()
+          .split(/\s+/)[0],
+      );
+      if (!(value >= min && value <= max)) {
+        return `WRONG PIXEL at ${x},${y}: ${value}, wanted ${min} to ${max}`;
+      }
+    }
     if (smoke.expectSize) {
       const written = parseImageSize(exec(...stepArguments(measureOutputStep(output))));
       const wanted = smoke.expectSize;

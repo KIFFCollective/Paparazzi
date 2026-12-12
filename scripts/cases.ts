@@ -10,6 +10,13 @@ export type SmokeCase = {
   output: OutputSpec;
   /** Size the written texture must have, checked by both smoke scripts when present. */
   expectSize?: { width: number; height: number };
+  /**
+   * A pixel of the resized image (the file `resized_0.png`) that must have a grey value
+   * in a range, checked by scripts/smoke-image.ts only. With the left-to-right ramp
+   * fixture, the left edge is near 0 for a stretch and near a quarter of the way up the
+   * ramp for a centre crop, so it tells fill from cover.
+   */
+  expectPixel?: { x: number; y: number; min: number; max: number };
 };
 
 export const CASES: SmokeCase[] = [
@@ -82,21 +89,23 @@ export const CASES: SmokeCase[] = [
   },
   {
     name: "png-box-contain-bc7-dds",
-    fixture: "brick_512.png",
+    fixture: "ramp_512x256.png",
     output: { format: "bc7", width: 300, height: 200, fit: "contain" },
-    expectSize: { width: 200, height: 200 },
+    expectSize: { width: 300, height: 150 },
   },
   {
     name: "png-box-cover-bc7-dds",
-    fixture: "brick_512.png",
+    fixture: "ramp_512x256.png",
     output: { format: "bc7", width: 300, height: 200, fit: "cover" },
     expectSize: { width: 300, height: 200 },
+    expectPixel: { x: 0, y: 100, min: 40, max: 90 },
   },
   {
     name: "png-box-fill-bc7-dds",
-    fixture: "brick_512.png",
+    fixture: "ramp_512x256.png",
     output: { format: "bc7", width: 300, height: 200, fit: "fill" },
     expectSize: { width: 300, height: 200 },
+    expectPixel: { x: 0, y: 100, min: 0, max: 12 },
   },
   {
     name: "png-box-enlarge-rgba8-dds",

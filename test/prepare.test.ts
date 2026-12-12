@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { checkCost } from "../server/services/cost.ts";
+import { ENCODE_TIME_LIMIT_MS, checkCost, estimateEncodeMs } from "../server/services/cost.ts";
 import {
   type PrepareOptions,
   preparedSize,
   prepareFileSteps,
   roundToPowerOfTwo,
+  sourceSizeProblem,
   targetSizeProblem,
 } from "../server/services/prepare.ts";
 import { MAX_TARGET_DIMENSION, MAX_TARGET_PIXELS } from "../server/services/constants.ts";
@@ -24,6 +25,19 @@ describe("roundToPowerOfTwo", () => {
     [3, "up", 4],
   ] as const)("%i %s gives %i", (side, mode, expected) => {
     expect(roundToPowerOfTwo(side, mode)).toBe(expected);
+  });
+});
+
+describe("zero sizes", () => {
+  it("refuses to round a side under 1", () => {
+    expect(() => roundToPowerOfTwo(0, "down")).toThrow(/cannot be rounded/);
+    expect(() => roundToPowerOfTwo(0, "nearest")).toThrow(/cannot be rounded/);
+  });
+
+  it("refuses an input with a zero side, with a clear message", () => {
+    expect(() => preparedSize({ width: 0, height: 10 }, { powerOfTwo: "down" })).toThrow(
+      /at least 1/,
+    );
   });
 });
 
@@ -101,11 +115,35 @@ describe("targetSizeProblem", () => {
 describe("the cost check sees the prepared size, not the input size", () => {
   const bc7 = { tool: "ctt" as const, format: "bc7", quality: "high" as const };
 
-  it("accepts a huge input that is shrunk first", () => {
+  it("refuses a huge source even when it is shrunk first", () => {
+    // A solid 60000 x 60000 PNG is a few megabytes but decodes to 3.6 billion pixels.
     const input = { width: 60000, height: 60000 };
-    expect(checkCost(bc7, { ...input, layers: 1 }).ok).toBe(false);
+    expect(sourceSizeProblem(input, 1)).toContain("over the limit");
+    // The shrunk size alone would pass; only the source rule stops it.
     const shrunk = preparedSize(input, { maxSize: 4096 });
+    expect(targetSizeProblem(shrunk)).toBeUndefined();
     expect(checkCost(bc7, { ...shrunk, layers: 1 }).ok).toBe(true);
+  });
+
+  it("accepts a large source inside the limit, and counts animation frames", () => {
+    expect(sourceSizeProblem({ width: 16384, height: 16384 }, 1)).toBeUndefined();
+    expect(sourceSizeProblem({ width: 8192, height: 8192 }, 4)).toBeUndefined();
+    expect(sourceSizeProblem({ width: 8192, height: 8192 }, 5)).toContain("5 frames");
+  });
+
+  it("adds decode and resize time for the source to the estimate", () => {
+    const decoded = { width: 16384, height: 16384, layers: 1 };
+    const decodeMs = estimateEncodeMs(bc7, { width: 1, height: 1, layers: 1 }, decoded);
+    expect(decodeMs).toBeGreaterThan(10_000);
+
+    // A job whose encoding alone fits, but fits no more once the source is decoded.
+    const perLayerMs = estimateEncodeMs(bc7, { width: 1000, height: 1000, layers: 1 });
+    const layers = Math.floor((ENCODE_TIME_LIMIT_MS - 1000) / perLayerMs);
+    const shrunk = { width: 1000, height: 1000, layers };
+    expect(checkCost(bc7, shrunk).ok).toBe(true);
+    const result = checkCost(bc7, shrunk, decoded);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toContain("16384x16384 source");
   });
 
   it("refuses a tiny input that is enlarged into too much work", () => {

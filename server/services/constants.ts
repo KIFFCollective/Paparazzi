@@ -13,3 +13,10 @@ export const MAX_TARGET_DIMENSION = 16384;
  * encoder; with this cap a one-pixel input cannot be upscaled into that.
  */
 export const MAX_TARGET_PIXELS = 8192 * 8192;
+
+/**
+ * Most pixels a source may have, summed over animation frames, when the job resizes it:
+ * four times the target limit. A valid 60000 x 60000 solid PNG is a few megabytes but
+ * decodes to 3.6 billion pixels, so the limit is on the measured size, not the file size.
+ */
+export const MAX_SOURCE_PIXELS = 4 * MAX_TARGET_PIXELS;

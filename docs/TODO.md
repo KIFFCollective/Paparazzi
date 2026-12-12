@@ -77,7 +77,9 @@ items need a person (accounts, money, legal, decisions).
   ships (M5): does Resonite keep the BCn data and custom mipmaps of an imported DDS, or
   re-encode it? Do not post anything to Resonite or its wiki for this.
 - **[Operator] Run the M4 slice 1 smoke cases** (`png-maxsize-*`, `*-box-*`, `*-pot-*`,
-  `*-maxsize-*` in `scripts/cases.ts`) locally with Docker and on production. Not run in
+  `*-maxsize-*` in `scripts/cases.ts`) locally with Docker and on production. Also measure
+  decoding and resizing time per megapixel and replace `DECODE_RESIZE_MS_PER_MEGAPIXEL` in
+  `cost.ts` (a guess). Run `node scripts/fetch-fixtures.ts` first for `ramp_512x256.png`. Not run in
   slice 1 because they need the converter image. Check that `vips thumbnail --linear`,
   `--no-rotate`, `--size force` and `vips embed --extend black` behave as the unit tests
   assume, and that the golden corpus still matches (`scripts/golden.ts`, needs Docker).

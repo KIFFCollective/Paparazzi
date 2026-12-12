@@ -93,6 +93,14 @@ function generate(): void {
       console.log(`generate  ${name}`);
     }
   }
+  if (!existsSync(resolve(FIXTURES, "ramp_512x256.png"))) {
+    // A 512x256 left-to-right ramp from black to white. Not square and not symmetric, so
+    // the M4 smoke cases can tell a crop (cover) from a stretch (fill) by the edge pixel.
+    inImage(["vips", "grey", "ramp_grey.png", "512", "256", "--uchar"]);
+    inImage(["vips", "colourspace", "ramp_grey.png", "ramp_512x256.png", "srgb"]);
+    inImage(["rm", "ramp_grey.png"]);
+    console.log("generate  ramp_512x256.png");
+  }
   if (!existsSync(resolve(FIXTURES, "gradient_256.bmp"))) {
     // libvips cannot write BMP without ImageMagick, so write a plain 24-bit BMP here.
     writeFileSync(resolve(FIXTURES, "gradient_256.bmp"), gradientBmp(256));

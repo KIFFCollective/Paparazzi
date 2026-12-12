@@ -112,10 +112,15 @@ export function parseImageSize(stdout: string): MeasuredSize {
   if (!size) {
     throw new Error(`Could not read the image size from "${stdout.trim().slice(0, 200)}".`);
   }
+  const width = Number(size[1]);
+  const height = Number(size[2]);
+  if (width < 1 || height < 1) {
+    throw new Error(`The image size is ${width}x${height}; both sides must be at least 1.`);
+  }
   const layers = stdout.match(/layers=(\d+)/);
   return {
-    width: Number(size[1]),
-    height: Number(size[2]),
+    width,
+    height,
     layers: layers ? Number(layers[1]) : 1,
   };
 }
