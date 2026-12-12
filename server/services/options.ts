@@ -15,6 +15,7 @@ import {
   type Tool,
   UNAVAILABLE_FORMATS,
   findFormat,
+  storedChannels,
   supercompressionChoices,
 } from "./formats.ts";
 import {
@@ -96,7 +97,7 @@ export const outputSpecSchema = z.strictObject({
     .min(1, "cubemapFaceSize must be at least 1.")
     .max(
       MAX_CUBEMAP_FACE_SIZE,
-      `cubemapFaceSize is limited to ${MAX_CUBEMAP_FACE_SIZE} pixels, so the six faces stay within the size limit.`,
+      `cubemapFaceSize is limited to ${MAX_CUBEMAP_FACE_SIZE} pixels, so the float projection stays within memory limits.`,
     )
     .optional(),
 });
@@ -412,6 +413,13 @@ function resolveSwizzle(
     throw invalidField(
       field("swizzle"),
       `${format.id} is encoded by basisu, which has no channel swizzle here; use a ctt format or leave swizzle out.`,
+    );
+  }
+  const channels = storedChannels(format);
+  if (channels < SWIZZLE_LENGTH) {
+    throw invalidField(
+      field("swizzle"),
+      `${format.id} stores ${channels} channel${channels === 1 ? "" : "s"}, so a four-channel swizzle would drop the rest. Choose a four-channel format (for example bc7, bc3 or rgba8unorm) or leave swizzle out.`,
     );
   }
   return spec.swizzle;

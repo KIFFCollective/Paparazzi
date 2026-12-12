@@ -3,10 +3,19 @@ import { listFormats } from "../server/services/catalog.ts";
 import {
   BC3NM_SWIZZLE,
   CUBEMAP_FACES,
+  FLOAT_BYTES_PER_PIXEL,
   MAX_CUBEMAP_FACE_SIZE,
+  MAX_PROJECTION_BYTES,
   MAX_TARGET_PIXELS,
 } from "../server/services/constants.ts";
-import { checkCost, encodedSize } from "../server/services/cost.ts";
+import {
+  CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL,
+  MS_PER_MEGAPIXEL,
+  checkCost,
+  checkJobSize,
+  encodedSize,
+  estimateEncodeMs,
+} from "../server/services/cost.ts";
 import { ApiError, fromZodError } from "../server/services/errors.ts";
 import {
   type OutputSpec,
@@ -75,7 +84,6 @@ describe("swizzle: schema", () => {
 
   it("keeps six faces of the largest face size within the pixel limit", () => {
     expect(CUBEMAP_FACES * MAX_CUBEMAP_FACE_SIZE ** 2).toBeLessThanOrEqual(MAX_TARGET_PIXELS);
-    expect(CUBEMAP_FACES * (MAX_CUBEMAP_FACE_SIZE + 1) ** 2).toBeGreaterThan(MAX_TARGET_PIXELS);
   });
 });
 
@@ -85,7 +93,9 @@ describe("swizzle: rules", () => {
     expect(resolve({}).output.swizzle).toBeUndefined();
   });
 
-  it("works with every ctt source, HDR sources included", () => {
+  // DDS and KTX2 sources are not tried: ctt cannot swizzle a compressed input
+  // (docs/ISSUES.md, ctt draft), and an uncompressed one is not told apart at submit.
+  it("works with PNG, JPEG and EXR sources", () => {
     expect(resolve({ swizzle: "rgb1", format: "rgba16float" }, "exr").output.swizzle).toBe("rgb1");
     expect(resolve({ swizzle: "bgra" }, "jpeg").output.swizzle).toBe("bgra");
   });
@@ -94,6 +104,24 @@ describe("swizzle: rules", () => {
     expect(rejection({ swizzle: "rgba", format: "astc_hdr_4x4" }, "exr").issues[0].path).toBe(
       "outputs.0.swizzle",
     );
+  });
+
+  it("is refused for formats that store fewer than four channels", () => {
+    for (const format of ["bc5", "bc4", "bc6h", "etc2_rgb", "rg8unorm", "r8unorm", "eac_rg"]) {
+      const source = format === "bc6h" ? "exr" : "png";
+      expect(rejection({ swizzle: "rgb1", format }, source).issues[0].path).toBe(
+        "outputs.0.swizzle",
+      );
+    }
+    const normal = rejection({ usage: "normal", normalLayout: "rg", swizzle: "rgb1" });
+    expect(normal.issues[0].path).toBe("outputs.0.swizzle");
+    expect(normal.issues[0].message).toContain("stores 2 channels");
+  });
+
+  it("is accepted for four-channel formats", () => {
+    for (const format of ["bc1", "bc3", "bc7", "etc2_rgba", "astc_4x4", "rgba8unorm"]) {
+      expect(resolve({ swizzle: "bgra", format }).output.swizzle).toBe("bgra");
+    }
   });
 
   it("is refused together with alpha, which would change the channels again", () => {
@@ -148,9 +176,10 @@ describe("normalLayout", () => {
   });
 
   it("allows an explicit swizzle with layout rg", () => {
-    expect(resolve({ usage: "normal", normalLayout: "rg", swizzle: "rg01" }).output.swizzle).toBe(
-      "rg01",
-    );
+    expect(
+      resolve({ usage: "normal", normalLayout: "rg", swizzle: "rg01", format: "bc7" }).output
+        .swizzle,
+    ).toBe("rg01");
   });
 });
 
@@ -271,7 +300,7 @@ describe("cost: the cubemap face size is the output size", () => {
     expect(encodedSize(measured, output, 1)).toEqual({ width: 4096, height: 2048, layers: 1 });
   });
 
-  it("with a face size, it is six faces of that size, not the panorama", () => {
+  it("with a face size, the encoder sees six faces of that size", () => {
     const output = resolve(
       { cubemap: "panorama", format: "bc6h", cubemapFaceSize: 512 },
       "exr",
@@ -279,26 +308,78 @@ describe("cost: the cubemap face size is the output size", () => {
     expect(encodedSize(measured, output, 1)).toEqual({ width: 512, height: 512, layers: 6 });
   });
 
-  it("a large face size from a small panorama can still be refused as too large", () => {
-    const output = resolve(
-      {
-        cubemap: "panorama",
-        format: "astc_hdr_4x4",
-        quality: "high",
-        cubemapFaceSize: MAX_CUBEMAP_FACE_SIZE,
-      },
-      "exr",
-    ).output;
-    const result = checkCost(output, encodedSize({ width: 64, height: 32 }, output, 1));
-    expect(result.ok).toBe(false);
+  it("adds the projection to the faces' cost, which the encode alone would miss", () => {
+    const size = { width: 1024, height: 1024, layers: 6 };
+    const base = { tool: "ctt", format: "bc7", quality: "normal" } as const;
+    expect(estimateEncodeMs({ ...base, cubemapFaceSize: 1024 }, size)).toBeGreaterThan(
+      estimateEncodeMs(base, size),
+    );
   });
 
-  it("keeps the source-size limit and resize cost for a resizing job", () => {
-    const output = resolve({ cubemap: "panorama", maxSize: 1024, cubemapFaceSize: 256 }).output;
-    const size = encodedSize({ width: 8000, height: 4000 }, output, 1);
-    const withDecode = checkCost(output, size, { width: 8000, height: 4000, layers: 1 });
-    const without = checkCost(output, size);
-    expect(withDecode.ok && without.ok && withDecode.estimateMs > without.estimateMs).toBe(true);
+  it("counts the float projection of the largest face size in the estimate", () => {
+    const output = resolve({
+      cubemap: "panorama",
+      format: "bc7",
+      cubemapFaceSize: MAX_CUBEMAP_FACE_SIZE,
+    }).output;
+    const check = checkJobSize(output, { width: 64, height: 32 }, 1);
+    const faces = (CUBEMAP_FACES * MAX_CUBEMAP_FACE_SIZE ** 2) / 1_000_000;
+    expect(check.ok && check.estimateMs).toBeGreaterThanOrEqual(
+      faces * (MS_PER_MEGAPIXEL.ctt_bc7.normal + CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL) - 1,
+    );
+  });
+
+  it("keeps the float faces of the largest face size within the memory budget", () => {
+    const bytes = CUBEMAP_FACES * MAX_CUBEMAP_FACE_SIZE ** 2 * FLOAT_BYTES_PER_PIXEL;
+    expect(bytes).toBeLessThanOrEqual(MAX_PROJECTION_BYTES);
+    expect(MAX_CUBEMAP_FACE_SIZE).toBe(2364);
+  });
+});
+
+describe("checkJobSize: a panorama is decoded whole", () => {
+  const huge = { width: 20000, height: 20000 }; // 400 MP, over MAX_SOURCE_PIXELS
+
+  it("refuses an oversized panorama even with only a face size", () => {
+    const output = resolve({ cubemap: "panorama", cubemapFaceSize: 64, format: "bc7" }).output;
+    const check = checkJobSize(output, huge, 1);
+    expect(check.ok).toBe(false);
+    if (!check.ok) expect(check.message).toContain("over the limit");
+  });
+
+  it("refuses it with no face size and with a basisu HDR format", () => {
+    const plain = resolve({ cubemap: "panorama", format: "bc7" }).output;
+    expect(checkJobSize(plain, huge, 1).ok).toBe(false);
+    const hdr = resolve(
+      { cubemap: "panorama", format: "astc_hdr_6x6", cubemapFaceSize: 64 },
+      "exr",
+    ).output;
+    expect(checkJobSize(hdr, huge, 1).ok).toBe(false);
+  });
+
+  it("refuses it with maxSize too, as before", () => {
+    const output = resolve({ cubemap: "panorama", maxSize: 1024, format: "bc7" }).output;
+    expect(checkJobSize(output, huge, 1).ok).toBe(false);
+  });
+
+  it("adds decode time for a panorama that is not resized", () => {
+    const measured = { width: 8000, height: 4000 };
+    const panorama = resolve({ cubemap: "panorama", format: "bc7", cubemapFaceSize: 256 }).output;
+    const withDecode = checkJobSize(panorama, measured, 1);
+    const encodeOnly = checkCost(panorama, encodedSize(measured, panorama, 1));
+    expect(withDecode.ok && encodeOnly.ok && withDecode.estimateMs > encodeOnly.estimateMs).toBe(
+      true,
+    );
+  });
+
+  it("leaves an ordinary job's size alone: no decode cost, no source limit", () => {
+    const output = resolve({ format: "bc7" }).output;
+    const check = checkJobSize(output, { width: 4096, height: 4096 }, 1);
+    expect(check).toEqual(checkCost(output, { width: 4096, height: 4096, layers: 1 }));
+  });
+
+  it("does not apply the target-size limit to an unresized panorama", () => {
+    const output = resolve({ cubemap: "panorama", format: "bc6h" }, "exr").output;
+    expect(checkJobSize(output, { width: 12000, height: 6000 }, 1).ok).toBe(true);
   });
 });
 

@@ -663,3 +663,20 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-11: M4 slice 2 local checks (Ryzen 7 9800X3D): all 48 smoke cases pass, including
   10 new ones; the golden corpus gives 90 cases, 0 differences with no variant. Not run on
   production.
+- 2026-12-11: M4 slice 2 review fixes. (1) A panorama cubemap is decoded and projected
+  whole, so it now has the source limit (`MAX_SOURCE_PIXELS`) and the decode cost whether
+  or not it resizes. A 20000x20000 PNG with only `cubemapFaceSize` was costed at about 3 ms
+  and accepted; it is refused. The checks moved into one function, `checkJobSize` in
+  `cost.ts`, which convert.ts calls and the tests call directly. The target-size limit still
+  applies only when a prepare option was given, so a large unresized panorama is not newly
+  refused for its size. Panorama jobs now also pay the decode cost, so a few more large
+  panoramas may be refused by the cost check than before. (2) The two tests that asserted
+  the undercount were replaced with tests of `checkJobSize`. (3) ctt projects to six
+  rgba32float faces before encoding, which the estimate missed. Both fixes were made: the
+  projection is costed (230 ms per megapixel, the rgba32float figure) and the face cap is
+  lowered so those faces stay within 512 MiB (16 bytes a pixel): `MAX_CUBEMAP_FACE_SIZE` is
+  2364, not 3344. (4) `swizzle` is refused for formats that store fewer than four channels
+  (BC4, BC5, BC6H, EAC, ETC1, ETC2 RGB, and the one to three channel uncompressed formats),
+  because B and A would be dropped without a word. (5) The "every ctt source" test now says
+  it tries PNG, JPEG and EXR; a DDS or KTX2 source with a swizzle fails at ctt for a
+  compressed input (ISSUES, ctt draft, pre-existing) and is not tried.

@@ -24,12 +24,25 @@ export const MAX_SOURCE_PIXELS = 4 * MAX_TARGET_PIXELS;
 /** A cubemap has six faces. Also the layer count of a cubemap made by ctt. */
 export const CUBEMAP_FACES = 6;
 
+/** Bytes of one pixel in the float cubemap ctt makes first: four 32-bit channels. */
+export const FLOAT_BYTES_PER_PIXEL = 16;
+
 /**
- * Largest cubemap face edge. Six faces together may not pass `MAX_TARGET_PIXELS`, the
- * same limit as any other prepared texture, so the face is the square root of a sixth of
- * it (3344).
+ * Most memory the float faces of a panorama projection may take (512 MiB). ctt holds six
+ * rgba32float faces before it encodes, so this bounds `cubemapFaceSize` (2364).
  */
-export const MAX_CUBEMAP_FACE_SIZE = Math.floor(Math.sqrt(MAX_TARGET_PIXELS / CUBEMAP_FACES));
+export const MAX_PROJECTION_BYTES = 512 * 1024 * 1024;
+
+/**
+ * Largest cubemap face edge: the smaller of two limits. Six faces may not pass
+ * `MAX_TARGET_PIXELS` (3344 a side), and the six float faces of the projection may not pass
+ * `MAX_PROJECTION_BYTES` (2364 a side), which is the one that applies.
+ */
+export const MAX_CUBEMAP_FACE_SIZE = Math.floor(
+  Math.sqrt(
+    Math.min(MAX_TARGET_PIXELS, MAX_PROJECTION_BYTES / FLOAT_BYTES_PER_PIXEL) / CUBEMAP_FACES,
+  ),
+);
 
 /** A swizzle names one source for each of the four output channels (ctt `--swizzle`). */
 export const SWIZZLE_LENGTH = 4;

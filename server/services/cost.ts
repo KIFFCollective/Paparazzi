@@ -1,7 +1,14 @@
 import { CUBEMAP_FACES } from "./constants.ts";
 import type { Quality, ResolvedOutput } from "./options.ts";
 import { QUALITIES } from "./options.ts";
-import { type PrepareOptions, type Size, preparedSize } from "./prepare.ts";
+import {
+  type PrepareOptions,
+  type Size,
+  preparedSize,
+  sourceSizeProblem,
+  targetSizeProblem,
+  wantsPrepare,
+} from "./prepare.ts";
 
 // The cost check (docs/SPEC.md 8): before encoding, estimate how long the encoder will
 // take from the input's pixel count, and fail the job at once if it clearly cannot
@@ -96,6 +103,13 @@ export const MS_PER_MEGAPIXEL: Record<CostGroup, Record<Quality, number>> = {
  */
 export const DECODE_RESIZE_MS_PER_MEGAPIXEL = 800;
 
+/**
+ * Milliseconds per megapixel to project a panorama onto float faces. ctt writes them as
+ * rgba32float, which the measurements above put at 205 ms per megapixel (rounded up to
+ * 230, the uncompressed group). Counted on top of the encode, which sees the same pixels.
+ */
+export const CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL = MS_PER_MEGAPIXEL.ctt_uncompressed.normal;
+
 export type InputSize = { width: number; height: number; layers: number };
 
 /**
@@ -119,7 +133,8 @@ export function encodedSize(
 }
 
 export function estimateEncodeMs(
-  output: Pick<ResolvedOutput, "tool" | "format" | "quality">,
+  output: Pick<ResolvedOutput, "tool" | "format" | "quality"> &
+    Partial<Pick<ResolvedOutput, "cubemapFaceSize">>,
   size: InputSize,
   decoded?: InputSize,
 ): number {
@@ -129,14 +144,18 @@ export function estimateEncodeMs(
   const sourceMegapixels = decoded
     ? (decoded.width * decoded.height * decoded.layers) / 1_000_000
     : 0;
-  return Math.round(encodeMs + sourceMegapixels * DECODE_RESIZE_MS_PER_MEGAPIXEL);
+  // A face size makes ctt project six float faces of that size before encoding.
+  const projectionMs =
+    output.cubemapFaceSize === undefined ? 0 : megapixels * CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL;
+  return Math.round(encodeMs + projectionMs + sourceMegapixels * DECODE_RESIZE_MS_PER_MEGAPIXEL);
 }
 
 export type CostCheck = { ok: true; estimateMs: number } | { ok: false; message: string };
 
 /** Fails the job early when the encoder clearly cannot finish inside the limit. */
 export function checkCost(
-  output: Pick<ResolvedOutput, "tool" | "format" | "quality">,
+  output: Pick<ResolvedOutput, "tool" | "format" | "quality"> &
+    Partial<Pick<ResolvedOutput, "cubemapFaceSize">>,
   size: InputSize,
   decoded?: InputSize,
 ): CostCheck {
@@ -163,6 +182,26 @@ export function checkCost(
       `${minutes(estimateMs)} of work${resizing}, and the limit is ` +
       `${minutes(ENCODE_TIME_LIMIT_MS)}; ${advice}.`,
   };
+}
+
+/**
+ * The limits and the cost for a whole job, from the measured source, before any decoding.
+ * A job that resizes, or projects a panorama, decodes the whole source, so the source
+ * limit and the decode cost apply to it (a small file can hold a huge image); the cost
+ * then uses the size the encoder is given.
+ */
+export function checkJobSize(output: ResolvedOutput, measured: Size, layers: number): CostCheck {
+  const decoding = wantsPrepare(output) || output.cubemap === "panorama";
+  if (decoding) {
+    // The prepared size is limited only when a prepare option changed it: an unresized
+    // panorama is limited by the source limit and the cost alone, as before.
+    const problem =
+      sourceSizeProblem(measured, layers) ??
+      (wantsPrepare(output) ? targetSizeProblem(preparedSize(measured, output)) : undefined);
+    if (problem) return { ok: false, message: problem };
+  }
+  const decoded = { width: measured.width, height: measured.height, layers };
+  return checkCost(output, encodedSize(measured, output, layers), decoding ? decoded : undefined);
 }
 
 function minutes(ms: number): string {

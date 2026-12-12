@@ -340,7 +340,7 @@ flowchart LR
 - Channel and cubemap options (M4 slice 2, decided 2026-12-11).
   - `swizzle`: exactly four characters from `rgba01`, one per output channel in
     the order red, green, blue, alpha. `r`, `g`, `b` and `a` copy that source
-    channel, `0` and `1` write a constant. ctt formats only. Passed as
+    channel, `0` and `1` write a constant. ctt formats that store four channels only (not BC4, BC5, BC6H, EAC, ETC1, ETC2 RGB or the one to three channel uncompressed formats). Passed as
     `--swizzle` with `--input-alpha opaque`, because ctt otherwise divides the
     colour by a swizzled-in alpha (measured, DECISIONS 2026-12-11), so the
     channels are written as given. For the same reason `alpha` cannot be
@@ -351,7 +351,7 @@ flowchart LR
     combined with `swizzle` or `alpha`. It is only the channel layout; the
     Resonite `IsNormalMap` flag and variant files are not made.
   - `cubemapFaceSize`, only with cubemap `panorama`: the edge of each face in
-    pixels, 1 to 3344 (`MAX_CUBEMAP_FACE_SIZE`, so six faces stay within
+    pixels, 1 to 2364 (`MAX_CUBEMAP_FACE_SIZE`, so the six float faces of the projection stay within 512 MiB, and six faces within
     `MAX_TARGET_PIXELS`). Passed as `--cubemap-face-size`, also to the float
     cubemap made before basisu. Default: a quarter of the panorama's width.
     The cost check uses six faces of this size, not the panorama.

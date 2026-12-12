@@ -79,7 +79,7 @@ export function listFormats() {
         `Exactly ${SWIZZLE_LENGTH} characters from "${SWIZZLE_CHARACTERS}", one for each output channel in the order ` +
         'red, green, blue, alpha. "r", "g", "b" and "a" copy that source channel; "0" and "1" write a constant. ' +
         'Examples: "bgra" swaps red and blue, "rgb1" makes the texture opaque, "r000" keeps only red. ' +
-        "The channels are written exactly as given, so it cannot be combined with alpha. ctt formats only (not the basisu HDR formats).",
+        "The channels are written exactly as given, so it cannot be combined with alpha. Formats that store four channels only (so not BC4, BC5, BC6H, EAC or ETC1 and ETC2 RGB), and not the basisu HDR formats.",
       normalLayout:
         'Only with usage "normal". "rg" (default) is the BC5 layout: red and green hold X and Y. ' +
         `"bc3nm" is BC3 with red moved to alpha, green copied to blue and red cleared (swizzle "${BC3NM_SWIZZLE}"); ` +
