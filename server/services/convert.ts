@@ -1,7 +1,7 @@
 import { UsageLimit } from "void/limits";
 import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
-import { checkCost } from "./cost.ts";
+import { checkCost, encodedSize } from "./cost.ts";
 import { preparedSize, sourceSizeProblem, targetSizeProblem, wantsPrepare } from "./prepare.ts";
 import type { StepResult } from "./jobs.ts";
 import {
@@ -167,7 +167,7 @@ async function runSteps(
         targetSizeProblem(preparedSize(measured, plan.output));
       if (problem) return { result: { ok: false, error: problem, steps }, sandboxStartedAt };
     }
-    const size = { ...preparedSize(measured, plan.output), layers };
+    const size = encodedSize(measured, plan.output, layers);
     const cost = checkCost(plan.output, size, resizing ? decoded : undefined);
     if (!cost.ok) {
       return { result: { ok: false, error: cost.message, steps }, sandboxStartedAt };

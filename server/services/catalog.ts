@@ -1,4 +1,12 @@
-import { MAX_SOURCE_PIXELS, MAX_TARGET_DIMENSION, MAX_TARGET_PIXELS } from "./constants.ts";
+import {
+  BC3NM_SWIZZLE,
+  MAX_CUBEMAP_FACE_SIZE,
+  MAX_SOURCE_PIXELS,
+  MAX_TARGET_DIMENSION,
+  MAX_TARGET_PIXELS,
+  SWIZZLE_CHARACTERS,
+  SWIZZLE_LENGTH,
+} from "./constants.ts";
 import { FORMATS, UNAVAILABLE_FORMATS, supercompressionChoices } from "./formats.ts";
 import {
   ALPHA_MODES,
@@ -8,6 +16,7 @@ import {
   MAX_FRAMES,
   MAX_UPLOAD_BYTES,
   MIP_FILTERS,
+  NORMAL_LAYOUTS,
   QUALITIES,
 } from "./options.ts";
 import { FITS, POWER_OF_TWO_METHODS, POWER_OF_TWO_MODES } from "./prepare.ts";
@@ -49,6 +58,7 @@ export function listFormats() {
       fit: FITS,
       powerOfTwo: POWER_OF_TWO_MODES,
       powerOfTwoMethod: POWER_OF_TWO_METHODS,
+      normalLayout: NORMAL_LAYOUTS,
     },
     // Sizes are whole numbers of pixels from 1 up to limits.maxTargetDimension.
     sizeOptions: {
@@ -64,7 +74,24 @@ export function listFormats() {
         '"stretch" (default) scales the image to the new size. "pad" keeps its shape and centres it on a ' +
         "transparent (black if there is no alpha) canvas, shrinking it only if it does not fit.",
     },
+    channelOptions: {
+      swizzle:
+        `Exactly ${SWIZZLE_LENGTH} characters from "${SWIZZLE_CHARACTERS}", one for each output channel in the order ` +
+        'red, green, blue, alpha. "r", "g", "b" and "a" copy that source channel; "0" and "1" write a constant. ' +
+        'Examples: "bgra" swaps red and blue, "rgb1" makes the texture opaque, "r000" keeps only red. ' +
+        "The channels are written exactly as given, so it cannot be combined with alpha. ctt formats only (not the basisu HDR formats).",
+      normalLayout:
+        'Only with usage "normal". "rg" (default) is the BC5 layout: red and green hold X and Y. ' +
+        `"bc3nm" is BC3 with red moved to alpha, green copied to blue and red cleared (swizzle "${BC3NM_SWIZZLE}"); ` +
+        "the format is bc3 and cannot be changed. Cannot be combined with swizzle or alpha.",
+      cubemapFaceSize:
+        `Only with cubemap "panorama". The edge of each cubemap face in pixels, 1 to ${MAX_CUBEMAP_FACE_SIZE}. ` +
+        "Default: a quarter of the panorama's width.",
+    },
     rules: [
+      "swizzle needs exactly four characters from rgba01, and cannot be combined with alpha or normalLayout bc3nm.",
+      'normalLayout works with usage "normal" only; cubemapFaceSize works with cubemap "panorama" only.',
+      "Resizing EXR and Radiance HDR sources is not available: ctt cannot pick a mip level as the starting size, and libvips cannot read them.",
       "HDR formats need an HDR source; SDR formats need an SDR source (DDS and KTX2 sources may be re-encoded to any ctt format).",
       "astc_hdr_4x4, astc_hdr_6x6 and uastc_hdr_6x6 take EXR or Radiance HDR sources only.",
       "Supercompression needs a KTX2 container.",
@@ -80,6 +107,7 @@ export function listFormats() {
       maxTargetDimension: MAX_TARGET_DIMENSION,
       maxTargetPixels: MAX_TARGET_PIXELS,
       maxSourcePixels: MAX_SOURCE_PIXELS,
+      maxCubemapFaceSize: MAX_CUBEMAP_FACE_SIZE,
       maxFrames: MAX_FRAMES,
       maxUploadBytes: MAX_UPLOAD_BYTES,
       partSize: PART_SIZE,

@@ -1,3 +1,4 @@
+import { CUBEMAP_FACES } from "./constants.ts";
 import type { CubemapLayout, MipFilter, Quality, ResolvedOutput, SourceInfo } from "./options.ts";
 import { MAX_FRAMES } from "./options.ts";
 import { type Size, prepareFileSteps, wantsPrepare } from "./prepare.ts";
@@ -225,8 +226,11 @@ function cttStep(files: string[], output: ResolvedOutput): Step {
     args.push("--mipmap");
     if (output.mipFilter) args.push("--mipmap-filter", output.mipFilter);
   }
-  if (output.cubemap) {
-    args.push("--cubemap", "--cubemap-layout", CTT_LAYOUT[output.cubemap]);
+  if (output.cubemap) args.push(...cubemapArguments(output));
+  if (output.swizzle !== undefined) {
+    // ctt does its alpha maths in float. With a swizzled-in alpha it would divide the
+    // colour by it, so the input is declared opaque and the channels are copied as given.
+    args.push("--swizzle", output.swizzle, "--input-alpha", "opaque");
   }
   if (output.colorSpace) args.push("--input-color-space", output.colorSpace);
   if (output.alpha) args.push("--output-alpha", output.alpha);
@@ -234,6 +238,17 @@ function cttStep(files: string[], output: ResolvedOutput): Step {
   if (output.supercompression === "zstd") args.push("--zstd");
   if (output.supercompression === "zlib") args.push("--zlib");
   return { tool: "ctt", args };
+}
+
+/** The cubemap flags, shared by the ctt encode step and the float cubemap before basisu. */
+function cubemapArguments(output: ResolvedOutput): string[] {
+  if (!output.cubemap) return [];
+  const args = ["--cubemap", "--cubemap-layout", CTT_LAYOUT[output.cubemap]];
+  // A panorama's face size defaults to a quarter of its width (ctt help).
+  if (output.cubemapFaceSize !== undefined) {
+    args.push("--cubemap-face-size", `${output.cubemapFaceSize}`);
+  }
+  return args;
 }
 
 // Quality mapping from docs/SPEC.md 3.4, kept after the Cloudflare timings (M1b).
@@ -267,19 +282,10 @@ function basisuSteps(files: string[], output: ResolvedOutput): Step[] {
   const steps: Step[] = [];
   let inputs = files;
   if (output.cubemap) {
-    const faces = Array.from({ length: 6 }, (_, i) => `face_${i}.dds`);
+    const faces = Array.from({ length: CUBEMAP_FACES }, (_, i) => `face_${i}.dds`);
     steps.push({
       tool: "ctt",
-      args: [
-        ...files,
-        "-o",
-        "cube.dds",
-        "-f",
-        "rgba16float",
-        "--cubemap",
-        "--cubemap-layout",
-        CTT_LAYOUT[output.cubemap],
-      ],
+      args: [...files, "-o", "cube.dds", "-f", "rgba16float", ...cubemapArguments(output)],
     });
     steps.push({ tool: "node", args: [SPLIT_CUBEMAP_SCRIPT, "cube.dds", "face"] });
     inputs = faces;

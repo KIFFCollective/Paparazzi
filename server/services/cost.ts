@@ -1,5 +1,7 @@
+import { CUBEMAP_FACES } from "./constants.ts";
 import type { Quality, ResolvedOutput } from "./options.ts";
 import { QUALITIES } from "./options.ts";
+import { type PrepareOptions, type Size, preparedSize } from "./prepare.ts";
 
 // The cost check (docs/SPEC.md 8): before encoding, estimate how long the encoder will
 // take from the input's pixel count, and fail the job at once if it clearly cannot
@@ -95,6 +97,26 @@ export const MS_PER_MEGAPIXEL: Record<CostGroup, Record<Quality, number>> = {
 export const DECODE_RESIZE_MS_PER_MEGAPIXEL = 800;
 
 export type InputSize = { width: number; height: number; layers: number };
+
+/**
+ * What the encoder is given, for the cost: the prepared image and its layers, or, when
+ * the job asks for a cubemap face size, the six faces of that size, whatever the
+ * panorama's own size (the output is what is encoded and what costs memory).
+ */
+export function encodedSize(
+  measured: Size,
+  output: Pick<ResolvedOutput, keyof PrepareOptions | "cubemapFaceSize">,
+  layers: number,
+): InputSize {
+  if (output.cubemapFaceSize !== undefined) {
+    return {
+      width: output.cubemapFaceSize,
+      height: output.cubemapFaceSize,
+      layers: CUBEMAP_FACES,
+    };
+  }
+  return { ...preparedSize(measured, output), layers };
+}
 
 export function estimateEncodeMs(
   output: Pick<ResolvedOutput, "tool" | "format" | "quality">,

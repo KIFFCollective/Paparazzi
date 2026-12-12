@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { MAX_TARGET_DIMENSION } from "./constants.ts";
+import {
+  BC3NM_SWIZZLE,
+  MAX_CUBEMAP_FACE_SIZE,
+  MAX_TARGET_DIMENSION,
+  SWIZZLE_CHARACTERS,
+  SWIZZLE_LENGTH,
+} from "./constants.ts";
 import { invalidField } from "./errors.ts";
 import {
   type Container,
@@ -37,6 +43,7 @@ export const ALPHA_MODES = ["straight", "premultiplied", "opaque"] as const;
 export const SUPERCOMPRESSIONS = ["none", "zstd", "zlib"] as const;
 export const FRAME_MODES = ["array", "first"] as const;
 export const CUBEMAP_LAYOUTS = ["cross", "strip", "panorama"] as const;
+export const NORMAL_LAYOUTS = ["rg", "bc3nm"] as const;
 
 export type Quality = (typeof QUALITIES)[number];
 export type Usage = (typeof USAGES)[number];
@@ -46,6 +53,7 @@ export type AlphaMode = (typeof ALPHA_MODES)[number];
 export type Supercompression = (typeof SUPERCOMPRESSIONS)[number];
 export type FrameMode = (typeof FRAME_MODES)[number];
 export type CubemapLayout = (typeof CUBEMAP_LAYOUTS)[number];
+export type NormalLayout = (typeof NORMAL_LAYOUTS)[number];
 
 /** Animated inputs become a texture array with at most this many layers (SPEC 3.3). */
 export const MAX_FRAMES = 256;
@@ -80,7 +88,32 @@ export const outputSpecSchema = z.strictObject({
   fit: z.enum(FITS).optional(),
   powerOfTwo: z.enum(POWER_OF_TWO_MODES).optional(),
   powerOfTwoMethod: z.enum(POWER_OF_TWO_METHODS).optional(),
+  // Channels and cubemap size (SPEC 3.4). Checked against the other fields in resolveOutput.
+  swizzle: swizzleString().optional(),
+  normalLayout: z.enum(NORMAL_LAYOUTS).optional(),
+  cubemapFaceSize: z
+    .int("cubemapFaceSize must be a whole number.")
+    .min(1, "cubemapFaceSize must be at least 1.")
+    .max(
+      MAX_CUBEMAP_FACE_SIZE,
+      `cubemapFaceSize is limited to ${MAX_CUBEMAP_FACE_SIZE} pixels, so the six faces stay within the size limit.`,
+    )
+    .optional(),
 });
+
+/**
+ * Exactly four characters, each one of `rgba01`. Checked here so nothing else reaches
+ * the ctt command line (AGENTS.md).
+ */
+function swizzleString() {
+  const allowed = new RegExp(`^[${SWIZZLE_CHARACTERS}]{${SWIZZLE_LENGTH}}$`);
+  return z
+    .string()
+    .regex(
+      allowed,
+      `swizzle must be exactly ${SWIZZLE_LENGTH} characters, each one of "${SWIZZLE_CHARACTERS}" (lower case).`,
+    );
+}
 
 /** A side length: a whole number, at least 1, at most the largest texture side. */
 function targetSide() {
@@ -148,6 +181,11 @@ export type ResolvedOutput = {
   fit?: Fit;
   powerOfTwo?: "up" | "down" | "nearest";
   powerOfTwoMethod?: PowerOfTwoMethod;
+  // Channel and cubemap options. The swizzle is what ctt gets: a normalLayout of "bc3nm"
+  // is stored as its swizzle too, and normalLayout records what was asked.
+  swizzle?: string;
+  normalLayout?: NormalLayout;
+  cubemapFaceSize?: number;
 };
 
 /** The format each usage picks when the caller names none (SPEC 3.4). */
@@ -191,7 +229,8 @@ export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string
 
   // 1. The format, from the request or from the usage preset.
   const usage = spec.usage ?? "color";
-  const formatId = spec.format ?? USAGE_FORMAT[usage];
+  const normalLayout = resolveNormalLayout(spec, usage, field);
+  const formatId = spec.format ?? (normalLayout === "bc3nm" ? "bc3" : USAGE_FORMAT[usage]);
   const format = findFormat(formatId);
   if (!format) {
     const reason = UNAVAILABLE_FORMATS[formatId] ?? `Unknown format "${formatId}".`;
@@ -223,6 +262,14 @@ export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string
       field("format"),
       `${format.id} is an SDR format and the source is HDR. Choose an HDR or uncompressed format.`,
       idsWhere((f) => f.range !== "sdr"),
+    );
+  }
+
+  if (normalLayout === "bc3nm" && format.id !== "bc3") {
+    throw invalidField(
+      field("format"),
+      `The bc3nm layout is stored as bc3, not ${format.id}. Leave format out, or use bc3.`,
+      ["bc3"],
     );
   }
 
@@ -286,6 +333,21 @@ export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string
   // 8. Resize and power of two.
   const prepare = resolvePrepare(spec, source, field);
 
+  // 8b. Channel swizzle and cubemap face size.
+  const swizzle = resolveSwizzle(spec, normalLayout, format, field);
+  if (swizzle !== undefined && spec.alpha !== undefined) {
+    throw invalidField(
+      field("alpha"),
+      "alpha cannot be combined with swizzle or normalLayout bc3nm: the channels are written exactly as the swizzle says.",
+    );
+  }
+  if (spec.cubemapFaceSize !== undefined && spec.cubemap !== "panorama") {
+    throw invalidField(
+      field("cubemapFaceSize"),
+      'cubemapFaceSize needs cubemap "panorama": only a panorama is projected onto faces of a chosen size.',
+    );
+  }
+
   // 9. Normal maps and masks hold data, not colors, so they are read as linear.
   const colorSpace =
     spec.colorSpace ?? (usage === "normal" || usage === "mask" ? "linear" : undefined);
@@ -306,7 +368,53 @@ export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string
   if (spec.alpha !== undefined) output.alpha = spec.alpha;
   if (spec.cubemap !== undefined) output.cubemap = spec.cubemap;
   Object.assign(output, prepare);
+  if (normalLayout !== undefined) output.normalLayout = normalLayout;
+  if (swizzle !== undefined) output.swizzle = swizzle;
+  if (spec.cubemapFaceSize !== undefined) output.cubemapFaceSize = spec.cubemapFaceSize;
   return { output, notes };
+}
+
+/** normalLayout belongs to usage "normal". "rg" is BC5 as before; "bc3nm" is built by swizzle. */
+function resolveNormalLayout(
+  spec: OutputSpec,
+  usage: Usage,
+  field: (name: string) => string,
+): NormalLayout | undefined {
+  if (spec.normalLayout === undefined) return undefined;
+  if (usage !== "normal") {
+    throw invalidField(field("normalLayout"), 'normalLayout needs usage "normal".');
+  }
+  return spec.normalLayout;
+}
+
+/**
+ * The swizzle ctt gets, or undefined. ctt's alpha maths would divide the colour by a
+ * swizzled-in alpha, so a swizzled texture is written as the swizzle says and the alpha
+ * option is refused (routing.ts passes `--input-alpha opaque`).
+ */
+function resolveSwizzle(
+  spec: OutputSpec,
+  normalLayout: NormalLayout | undefined,
+  format: FormatInfo,
+  field: (name: string) => string,
+): string | undefined {
+  if (normalLayout === "bc3nm") {
+    if (spec.swizzle !== undefined) {
+      throw invalidField(
+        field("swizzle"),
+        `normalLayout "bc3nm" sets its own swizzle (${BC3NM_SWIZZLE}); leave swizzle out.`,
+      );
+    }
+    return BC3NM_SWIZZLE;
+  }
+  if (spec.swizzle === undefined) return undefined;
+  if (format.tool === "basisu") {
+    throw invalidField(
+      field("swizzle"),
+      `${format.id} is encoded by basisu, which has no channel swizzle here; use a ctt format or leave swizzle out.`,
+    );
+  }
+  return spec.swizzle;
 }
 
 /** Sources libvips can resize. The HDR kinds are named in their own message below. */

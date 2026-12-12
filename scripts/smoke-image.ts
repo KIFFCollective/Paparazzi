@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { type Quality, resolveOutput } from "../server/services/options.ts";
+import { type Quality, type ResolvedOutput, resolveOutput } from "../server/services/options.ts";
 import {
   frameProbeStep,
   inputFileName,
@@ -36,6 +36,46 @@ function docker(args: string[]): string {
 
 function stepArguments(step: { tool: string; args: string[] }): [string, string[]] {
   return [step.tool, step.args];
+}
+
+/** Offset of the first texel in a DDS file with a DX10 header (4 + 124 + 20). */
+const DDS_DATA_OFFSET = 148;
+const TEXEL_X = 64;
+const TEXEL_Y = 64;
+const TEXEL_TOLERANCE = 2;
+
+/** The source's texel, swizzled here, against the same texel of the uncompressed output. */
+function checkSwizzledTexel(
+  exec: (tool: string, args: string[]) => string,
+  swizzle: string,
+  work: string,
+  output: ResolvedOutput,
+): string | undefined {
+  // The file the encoder read: the resized one when the job resized.
+  const encoderInput = output.maxSize !== undefined ? "resized_0.png" : "in.png";
+  const source = exec("vips", ["getpoint", encoderInput, `${TEXEL_X}`, `${TEXEL_Y}`])
+    .trim()
+    .split(/\s+/)
+    .map(Number);
+  // A source without alpha has an opaque one.
+  const channels: Record<string, number> = {
+    r: source[0],
+    g: source[1],
+    b: source[2],
+    a: source[3] ?? 255,
+    "0": 0,
+    "1": 255,
+  };
+  const expected = swizzle.split("").map((character) => channels[character]);
+
+  const dds = readFileSync(resolve(work, outputFileName(output)));
+  const width = dds.readUInt32LE(16);
+  const offset = DDS_DATA_OFFSET + (TEXEL_Y * width + TEXEL_X) * 4;
+  const actual = [...dds.subarray(offset, offset + 4)];
+  const matches = expected.every((value, i) => Math.abs(value - actual[i]) <= TEXEL_TOLERANCE);
+  return matches
+    ? undefined
+    : `WRONG TEXEL swizzle ${swizzle}: got ${actual.join(",")}, wanted ${expected.join(",")}`;
 }
 
 function runCase(smoke: SmokeCase, quality: Quality): string {
@@ -79,6 +119,10 @@ function runCase(smoke: SmokeCase, quality: Quality): string {
       if (!(value >= min && value <= max)) {
         return `WRONG PIXEL at ${x},${y}: ${value}, wanted ${min} to ${max}`;
       }
+    }
+    if (smoke.expectSwizzledTexel) {
+      const problem = checkSwizzledTexel(exec, output.swizzle ?? "", work, output);
+      if (problem) return problem;
     }
     if (smoke.expectSize) {
       const written = parseImageSize(exec(...stepArguments(measureOutputStep(output))));

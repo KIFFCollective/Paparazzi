@@ -20,3 +20,25 @@ export const MAX_TARGET_PIXELS = 8192 * 8192;
  * decodes to 3.6 billion pixels, so the limit is on the measured size, not the file size.
  */
 export const MAX_SOURCE_PIXELS = 4 * MAX_TARGET_PIXELS;
+
+/** A cubemap has six faces. Also the layer count of a cubemap made by ctt. */
+export const CUBEMAP_FACES = 6;
+
+/**
+ * Largest cubemap face edge. Six faces together may not pass `MAX_TARGET_PIXELS`, the
+ * same limit as any other prepared texture, so the face is the square root of a sixth of
+ * it (3344).
+ */
+export const MAX_CUBEMAP_FACE_SIZE = Math.floor(Math.sqrt(MAX_TARGET_PIXELS / CUBEMAP_FACES));
+
+/** A swizzle names one source for each of the four output channels (ctt `--swizzle`). */
+export const SWIZZLE_LENGTH = 4;
+
+/** `r`, `g`, `b` and `a` copy that source channel; `0` and `1` write a constant. */
+export const SWIZZLE_CHARACTERS = "rgba01";
+
+/**
+ * The swizzle that makes the BC3nm normal map layout from an RG normal map: red is
+ * cleared, green stays, blue is a copy of green, and alpha takes the red (X) channel.
+ */
+export const BC3NM_SWIZZLE = "0ggr";

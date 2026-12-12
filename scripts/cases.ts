@@ -17,6 +17,13 @@ export type SmokeCase = {
    * ramp for a centre crop, so it tells fill from cover.
    */
   expectPixel?: { x: number; y: number; min: number; max: number };
+  /**
+   * For an uncompressed rgba8unorm output made with a swizzle: the texel at 64,64 of the
+   * written DDS must equal the source's texel at 64,64 with the swizzle applied (within a
+   * rounding of 2). Checked by scripts/smoke-image.ts only, which can read the source and
+   * the output; a compressed texture cannot be read back here.
+   */
+  expectSwizzledTexel?: boolean;
 };
 
 export const CASES: SmokeCase[] = [
@@ -157,6 +164,67 @@ export const CASES: SmokeCase[] = [
     name: "webp-anim-maxsize-bc7-array-dds",
     fixture: "anim.webp",
     output: { format: "bc7", maxSize: 32 },
+  },
+  // Channel options (M4 slice 2). The rgba8unorm cases are read back and compared with the
+  // source texel; the BC cases check that the real encode runs.
+  {
+    name: "png-swizzle-bgra-rgba8-dds",
+    fixture: "brick_512.png",
+    output: { format: "rgba8unorm", swizzle: "bgra" },
+    expectSwizzledTexel: true,
+  },
+  {
+    name: "normal-swizzle-0ggr-rgba8-dds",
+    fixture: "brick_normal_2k.png",
+    output: { format: "rgba8unorm", usage: "normal", swizzle: "0ggr", maxSize: 256 },
+    expectSize: { width: 256, height: 256 },
+    expectSwizzledTexel: true,
+  },
+  {
+    name: "png-swizzle-0r0g-rgba8-dds",
+    fixture: "brick_normal_2k.png",
+    output: { format: "rgba8unorm", usage: "normal", swizzle: "0r0g", maxSize: 256 },
+    expectSwizzledTexel: true,
+  },
+  {
+    name: "png-swizzle-rgb1-bc7-dds",
+    fixture: "brick_512.png",
+    output: { format: "bc7", swizzle: "rgb1" },
+  },
+  {
+    name: "normal-bc3nm-dds",
+    fixture: "brick_normal_2k.png",
+    output: { usage: "normal", normalLayout: "bc3nm" },
+    expectSize: { width: 2048, height: 2048 },
+  },
+  {
+    name: "normal-bc3nm-maxsize-ktx2",
+    fixture: "brick_normal_2k.png",
+    output: { usage: "normal", normalLayout: "bc3nm", container: "ktx2", maxSize: 512 },
+    expectSize: { width: 512, height: 512 },
+  },
+  {
+    name: "normal-layout-rg-bc5-dds",
+    fixture: "brick_normal_2k.png",
+    output: { usage: "normal", normalLayout: "rg" },
+  },
+  {
+    name: "panorama-facesize-bc6h-cubemap-dds",
+    fixture: "sky_2k.exr",
+    output: { format: "bc6h", cubemap: "panorama", cubemapFaceSize: 128 },
+    expectSize: { width: 128, height: 128 },
+  },
+  {
+    name: "panorama-facesize-astchdr6x6-cubemap-ktx2",
+    fixture: "sky_1k.exr",
+    output: { format: "astc_hdr_6x6", cubemap: "panorama", cubemapFaceSize: 64 },
+    expectSize: { width: 64, height: 64 },
+  },
+  {
+    name: "png-panorama-facesize-bc7-cubemap-dds",
+    fixture: "brick_512.png",
+    output: { format: "bc7", cubemap: "panorama", cubemapFaceSize: 64 },
+    expectSize: { width: 64, height: 64 },
   },
   // Existing textures re-encoded by ctt.
   { name: "dds-rgba8-to-bc1-dds", fixture: "brick_512_rgba8.dds", output: { format: "bc1" } },
