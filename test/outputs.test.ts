@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 import { resultKey } from "../server/services/retention.ts";
-import { ENCODE_TIME_LIMIT_MS, checkJobOutputs, checkJobSize } from "../server/services/cost.ts";
+import { MAX_JOB_OUTPUT_BYTES } from "../server/services/constants.ts";
+import {
+  COPY_OUT_MS_PER_MEBIBYTE,
+  ENCODE_TIME_LIMIT_MS,
+  checkJobOutputs,
+  checkJobSize,
+  resultSizeProblem,
+} from "../server/services/cost.ts";
 import { type OutputSpec, type SourceInfo, resolveOutputs } from "../server/services/options.ts";
+import { outputFileName } from "../server/services/routing.ts";
 import type { InputKind } from "../server/services/sniff.ts";
 
 // Several outputs in one job (M5 slice 2): the phone file, the cap, the summed cost and
@@ -28,6 +36,16 @@ describe("web-ktx2 phone file", () => {
       flipY: false,
     });
     expect(notes).toContain("Preset web-ktx2: astc_4x4 is also written, for phones.");
+  });
+
+  it("never wraps the phone file in LZMA", () => {
+    const { outputs, notes } = resolveOutputs(
+      [{ preset: "web-ktx2", compression: "lzma" }],
+      source("png"),
+    );
+    expect(outputs.map((output) => output.compression)).toEqual(["lzma", undefined]);
+    expect(outputs.map(outputFileName)).toEqual(["out.ktx2.lzma", "out.ktx2"]);
+    expect(notes.join(" ")).toContain("not LZMA compressed");
   });
 
   it("follows the usage", () => {
@@ -76,6 +94,18 @@ describe("several outputs", () => {
     expect(resultKey("j", 2, "out.dds")).toBe("jobs/j/2/out.dds");
   });
 
+  it("limits the bytes of all files together", () => {
+    expect(resultSizeProblem(MAX_JOB_OUTPUT_BYTES)).toBeUndefined();
+    expect(resultSizeProblem(MAX_JOB_OUTPUT_BYTES + 1)).toContain("together");
+
+    // Four 8192x8192 rgba32float files with mipmaps are about 5.3 GiB.
+    const [output] = resolveOutputs([{ format: "rgba32float" }], source("png")).outputs;
+    const item = { output, layers: 1 };
+    const check = checkJobOutputs([item, item, item, item], { width: 8192, height: 8192 });
+    expect(check.ok).toBe(false);
+    if (!check.ok) expect(check.message).toContain("byte limit for one job");
+  });
+
   it("adds up the outputs' time", () => {
     const measured = { width: 4096, height: 4096 };
     const [output] = resolveOutputs([{ format: "bc7" }], source("png")).outputs;
@@ -87,7 +117,9 @@ describe("several outputs", () => {
       ],
       measured,
     );
-    expect(one.ok && two.ok && two.estimateMs).toBe(one.ok && 2 * one.estimateMs);
+    // Each 4096x4096 BC7 file with mipmaps is at most 21.33 MiB to copy out.
+    const copyOut = Math.round(2 * (64 / 3) * COPY_OUT_MS_PER_MEBIBYTE);
+    expect(one.ok && two.ok && two.estimateMs).toBe(one.ok && 2 * one.estimateMs + copyOut);
   });
 
   it("refuses outputs that fit one at a time but not together", () => {

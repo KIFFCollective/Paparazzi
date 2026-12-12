@@ -327,6 +327,7 @@ export function storedResults(job: Job): StoredResult[] {
  */
 export function resultFileName(job: Job, index = 0): string {
   const output = jobPlan(job).outputs[index];
+  if (!output) throw new ApiError("not_found", `Job ${job.id} has no result ${index}.`);
   const number = index === 0 ? "" : `-${index}`;
   const wrapper = output.compression === "lzma" ? ".lzma" : "";
   return `${job.id}${number}.${output.container}${wrapper}`;
@@ -343,11 +344,14 @@ export type ResultView = {
 
 export function resultViews(job: Job): ResultView[] {
   const { outputs } = jobPlan(job);
-  return storedResults(job).map((result, index) => ({
-    index,
-    format: outputs[index].format,
-    fileName: resultFileName(job, index),
-    bytes: result.bytes,
-    resultUrl: `/api/jobs/${job.id}/results/${index}`,
-  }));
+  // A stored file with no output to describe it is left out, not a crash.
+  return storedResults(job)
+    .slice(0, outputs.length)
+    .map((result, index) => ({
+      index,
+      format: outputs[index].format,
+      fileName: resultFileName(job, index),
+      bytes: result.bytes,
+      resultUrl: `/api/jobs/${job.id}/results/${index}`,
+    }));
 }

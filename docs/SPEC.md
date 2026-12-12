@@ -392,8 +392,11 @@ flowchart LR
     first one, the BC file, is what `/result` serves. HDR gets no phone file.
     three.js reads raw ASTC 4x4 [THREE-KTX2], but WebGL guarantees no
     compressed format [MDN-WEBGL], so a loader must check for the ASTC
-    extension and very old phones have none. A normal map's phone file holds
-    X, Y and Z in RGB, while BC5 holds only X and Y. Not tried on a phone.
+    extension and very old phones have none. The phone file is never LZMA compressed,
+    whatever the output asks, because no web loader reads that. A normal map's
+    phone file keeps the source's channels as they are, while BC5 keeps only
+    red and green. Nothing computes Z: it is there only if the source holds it.
+    Not tried on a phone.
   - A `resonite-like` definition exists (BC3, BC3nm normals, BC4, BC6H, DDS)
     but is refused and unlisted until the Operator has tested DDS import in
     Resonite. Paparazzi does not make Resonite variant files.
@@ -465,8 +468,11 @@ flowchart LR
   desktop for a 16 MiB BC7 file (2026-12-12). `standard-4` measured 535 to
   653 ms per MiB on 16 to 85 MiB BC7 files (version bdfd9195, 2026-12-12).
 
-  A job with several outputs adds up the estimate of each, and fails before
-  encoding when the sum passes the limit.
+  A job with several outputs adds up the estimate of each, adds the time to
+  copy them all out (120 ms per MiB, `COPY_OUT_MS_PER_MEBIBYTE`), and fails
+  before encoding when the sum passes the limit. All files of one job may hold
+  at most 5 GiB minus 5 MiB together (`MAX_JOB_OUTPUT_BYTES`), checked on the
+  estimate and again on the real sizes before each copy.
 
 - Per-encoder knobs are not exposed in v1.
 

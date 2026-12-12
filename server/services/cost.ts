@@ -1,4 +1,4 @@
-import { CUBEMAP_FACES, MAX_CUBEMAP_FACE_SIZE } from "./constants.ts";
+import { CUBEMAP_FACES, MAX_CUBEMAP_FACE_SIZE, MAX_JOB_OUTPUT_BYTES } from "./constants.ts";
 import { bytesPerPixel } from "./formats.ts";
 import type { Quality, ResolvedOutput } from "./options.ts";
 import { QUALITIES } from "./options.ts";
@@ -120,16 +120,25 @@ export const CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL = MS_PER_MEGAPIXEL.ctt_uncompre
  */
 export const LZMA_MS_PER_MEBIBYTE = 900;
 
+/**
+ * Milliseconds to copy one MiB of a result out of the sandbox into R2: about 17 s per
+ * 150 MiB on Cloudflare (M1a probe run), rounded up.
+ */
+export const COPY_OUT_MS_PER_MEBIBYTE = 120;
+
 /** A full mip chain adds at most a third to the base level. */
 const MIP_CHAIN_FACTOR = 4 / 3;
 
-/** How long compressing the written texture takes, from the most bytes it can have. */
-function lzmaMs(
+/**
+ * The most MiB the written texture can hold: every level at the format's full size, before
+ * any supercompression or LZMA.
+ */
+function textureMebibytes(
   output: Pick<ResolvedOutput, "format"> & Partial<Pick<ResolvedOutput, "mipmaps">>,
   size: InputSize,
 ): number {
   const pixels = size.width * size.height * size.layers * (output.mipmaps ? MIP_CHAIN_FACTOR : 1);
-  return ((pixels * bytesPerPixel(output.format)) / (1024 * 1024)) * LZMA_MS_PER_MEBIBYTE;
+  return (pixels * bytesPerPixel(output.format)) / (1024 * 1024);
 }
 
 export type InputSize = { width: number; height: number; layers: number };
@@ -182,7 +191,8 @@ export function estimateEncodeMs(
   // A panorama is projected onto six float faces before encoding.
   const projectionMs =
     output.cubemap === "panorama" ? megapixels * CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL : 0;
-  const wrapMs = output.compression === "lzma" ? lzmaMs(output, size) : 0;
+  const wrapMs =
+    output.compression === "lzma" ? textureMebibytes(output, size) * LZMA_MS_PER_MEBIBYTE : 0;
   return Math.round(
     encodeMs + projectionMs + wrapMs + sourceMegapixels * DECODE_RESIZE_MS_PER_MEGAPIXEL,
   );
@@ -255,28 +265,49 @@ export function checkJobSize(output: ResolvedOutput, measured: Size, layers: num
  * The check for a whole job: each output's own limits, then all of them together, since
  * one sandbox encodes them one after another within one time budget. `layers` differs
  * between outputs when only some take the first frame of an animation.
+ *
+ * With several outputs the job writes several times the bytes, so their total size is
+ * limited and the time to copy them out is counted too. One output keeps the fixed
+ * allowance described at ENCODE_TIME_LIMIT_MS.
  */
 export function checkJobOutputs(
   items: ReadonlyArray<{ output: ResolvedOutput; layers: number }>,
   measured: Size,
 ): CostCheck {
+  const several = items.length > 1;
   let estimateMs = 0;
+  let mebibytes = 0;
   for (const [index, { output, layers }] of items.entries()) {
     const check = checkJobSize(output, measured, layers);
     if (!check.ok) {
-      const label = items.length > 1 ? `Output ${index} (${output.format}): ` : "";
+      const label = several ? `Output ${index} (${output.format}): ` : "";
       return { ok: false, message: label + check.message };
     }
     estimateMs += check.estimateMs;
+    mebibytes += textureMebibytes(output, encodedSize(measured, output, layers));
   }
+  if (!several) return { ok: true, estimateMs };
+
+  const sizeProblem = resultSizeProblem(Math.ceil(mebibytes * 1024 * 1024));
+  if (sizeProblem) return { ok: false, message: sizeProblem };
+  estimateMs += Math.round(mebibytes * COPY_OUT_MS_PER_MEBIBYTE);
   if (estimateMs <= ENCODE_TIME_LIMIT_MS) return { ok: true, estimateMs };
   return {
     ok: false,
     message:
       `Too large to convert in time: the ${items.length} outputs together need about ` +
-      `${minutes(estimateMs)} of work, and the limit is ${minutes(ENCODE_TIME_LIMIT_MS)}; ` +
-      "split them over several jobs.",
+      `${minutes(estimateMs)} of work, copying them out included, and the limit is ` +
+      `${minutes(ENCODE_TIME_LIMIT_MS)}; split them over several jobs.`,
   };
+}
+
+/** Why a job's files are too big together, or undefined while they are within the limit. */
+export function resultSizeProblem(totalBytes: number): string | undefined {
+  if (totalBytes <= MAX_JOB_OUTPUT_BYTES) return undefined;
+  return (
+    `The results would be ${totalBytes} bytes together, over the ` +
+    `${MAX_JOB_OUTPUT_BYTES} byte limit for one job.`
+  );
 }
 
 function minutes(ms: number): string {

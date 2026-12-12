@@ -270,4 +270,11 @@ export const CASES: SmokeCase[] = [
     output: { format: "bc7", compression: "lzma" },
     moreOutputs: [{ format: "bc1" }, { format: "bc7", compression: "lzma", maxSize: 256 }],
   },
+  // Two basisu outputs, which both write out.ktx2 in the sandbox.
+  {
+    name: "two-basisu-outputs",
+    fixture: "sky_1k.exr",
+    output: { format: "astc_hdr_4x4" },
+    moreOutputs: [{ format: "astc_hdr_6x6" }],
+  },
 ];

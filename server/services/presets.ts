@@ -110,9 +110,13 @@ export function phoneSpec(
     const note = `Preset ${request.preset}: there is no phone format for HDR, so none is written.`;
     return { note };
   }
+  // No web loader reads a .lzma wrapper, so the phone file is never wrapped.
+  const { compression, ...unwrapped } = request;
+  const bare =
+    compression === "lzma" ? " It is not LZMA compressed, so web loaders can read it." : "";
   return {
-    spec: { ...request, format },
-    note: `Preset ${request.preset}: ${format} is also written, for phones.`,
+    spec: { ...unwrapped, format },
+    note: `Preset ${request.preset}: ${format} is also written, for phones.${bare}`,
   };
 }
 

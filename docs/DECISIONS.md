@@ -710,3 +710,7 @@ One short entry per non-obvious choice. Newest at the bottom.
   `output_bytes` still hold the first, so older rows need no change. Outputs after the
   first are numbered in their R2 key and file name. A signed download link covers the
   output number as well as the job.
+- 2026-12-12: Several outputs do not raise the size limit: all of a job's files share the
+  5 GiB that one file had, and their copy-out time (120 ms per MiB) is added to the cost
+  estimate. One-output jobs are costed as before.
+- 2026-12-12: The `web-ktx2` phone file never takes `compression: "lzma"`.

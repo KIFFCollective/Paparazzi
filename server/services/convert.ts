@@ -1,7 +1,7 @@
 import { UsageLimit } from "void/limits";
 import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
-import { checkJobOutputs } from "./cost.ts";
+import { checkJobOutputs, resultSizeProblem } from "./cost.ts";
 import type { StepResult, StoredResult } from "./jobs.ts";
 import type { ResolvedOutput, SourceInfo } from "./options.ts";
 import { resultKey } from "./retention.ts";
@@ -74,9 +74,6 @@ export class StepFailedError extends Error {
 export function sandboxIdFor(jobId: string): string {
   return `job-${jobId}`;
 }
-
-/** R2's single `put` limit is 5 GiB minus 5 MiB. Outputs above it would need multipart. */
-const MAX_OUTPUT_BYTES = 5 * 1024 * 1024 * 1024 - 5 * 1024 * 1024;
 
 export async function convert(request: ConvertRequest): Promise<ConvertOutcome> {
   const { jobId } = request;
@@ -176,6 +173,7 @@ async function runSteps(
     const results: StoredResult[] = [];
     const warnings: string[] = [];
     let outMs = 0;
+    let totalBytes = 0;
     for (const [index, job] of jobs.entries()) {
       for (const step of planSteps(job, { frameCount, size: measured })) {
         stage = `running ${step.tool}`;
@@ -199,9 +197,11 @@ async function runSteps(
       const outStarted = Date.now();
       const outputName = outputFileName(job.output);
       const bytes = Number((await sandbox.files.stat(outputName, { cwd: WORKDIR, signal })).size);
-      if (bytes > MAX_OUTPUT_BYTES) {
-        const error = `The result is ${bytes} bytes, over the 5 GiB limit.`;
-        return { result: { ok: false, error, steps }, sandboxStartedAt };
+      // The real sizes, checked before each copy: the estimate above is only an estimate.
+      totalBytes += bytes;
+      const sizeProblem = resultSizeProblem(totalBytes);
+      if (sizeProblem) {
+        return { result: { ok: false, error: sizeProblem, steps }, sandboxStartedAt };
       }
       const file = await sandbox.files.readFile(outputName, { cwd: WORKDIR, signal });
       if (!file.body) throw new Error("The sandbox returned the result without a body.");

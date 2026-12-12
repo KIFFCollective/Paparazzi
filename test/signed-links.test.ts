@@ -290,6 +290,22 @@ describe("a job with several outputs", () => {
     }
   });
 
+  it("ignores a stored file that no output describes", async () => {
+    const job = await threeFiles();
+    const extra = JSON.stringify(Array.from({ length: 4 }, () => ({ key: "desktop", bytes: 7 })));
+    await state.sql.prepare("UPDATE jobs SET results = ? WHERE id = ?").bind(extra, job.id).run();
+    expect((await tool("get_result", { jobId: job.id })).value.results).toHaveLength(3);
+    const past = await send(`${ORIGIN}/api/jobs/${job.id}/results/3`, {
+      headers: { authorization: await bearer("alice") },
+    });
+    expect(past.status).toBe(404);
+
+    await state.sql.prepare("UPDATE jobs SET results = '[]' WHERE id = ?").bind(job.id).run();
+    const none = await tool("get_result", { jobId: job.id });
+    expect(none.isError).toBe(true);
+    expect(none.value.error.code).toBe("not_found");
+  });
+
   it("still serves a job stored before there were several results", async () => {
     const job = await threeFiles();
     await state.sql.prepare("UPDATE jobs SET results = NULL WHERE id = ?").bind(job.id).run();

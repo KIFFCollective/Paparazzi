@@ -20,6 +20,8 @@ import {
   measureStep,
   outputFileName,
   parseFrameCount,
+  type PlanInfo,
+  type PlanJob,
   parseImageSize,
   planSteps,
   textureFileName,
@@ -77,6 +79,22 @@ function checkSwizzledTexel(
   return matches
     ? undefined
     : `WRONG TEXEL swizzle ${swizzle}: got ${actual.join(",")}, wanted ${expected.join(",")}`;
+}
+
+/** The file one output makes in a container and folder of its own. */
+function makeAlone(job: PlanJob, work: string, fixture: string, info: PlanInfo): Buffer {
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  copyFileSync(fixture, resolve(work, inputFileName(job.source.kind)));
+  const container = docker(["run", "-d", "--rm", "-v", `${work}:/workspace`, IMAGE]).trim();
+  try {
+    for (const step of planSteps(job, info)) {
+      docker(["exec", "-w", "/workspace", container, step.tool, ...step.args]);
+    }
+    return readFileSync(resolve(work, outputFileName(job.output)));
+  } finally {
+    docker(["rm", "-f", container]);
+  }
 }
 
 function runCase(smoke: SmokeCase, quality: Quality): string {
@@ -140,15 +158,29 @@ function runCase(smoke: SmokeCase, quality: Quality): string {
       exec("xz", ["--format=lzma", "--decompress", "check.lzma"]);
       if (!texture.equals(readFileSync(resolve(work, "check")))) return "WRONG LZMA round trip";
     }
-    const sizes = [statSync(resolve(work, outputFileName(output))).size];
-    // The further outputs run after the first in the same container, as in a sandbox.
-    for (const extra of more) {
+    // The further outputs run after the first in the same container, as in a sandbox. Each
+    // file is set aside as soon as it is written, which is when the Worker stores it.
+    const outputs = [output, ...more];
+    const stored = outputs.map((_, i) => resolve(work, `stored_${i}`));
+    copyFileSync(resolve(work, outputFileName(output)), stored[0]);
+    for (const [i, extra] of more.entries()) {
       for (const step of planSteps({ source: sniffed, output: extra }, { frameCount, size })) {
         exec(step.tool, step.args);
       }
-      sizes.push(statSync(resolve(work, outputFileName(extra))).size);
+      copyFileSync(resolve(work, outputFileName(extra)), stored[i + 1]);
     }
-    const kib = sizes.map((bytes) => Math.round(bytes / 1024)).join(" + ");
+    // Outputs can share a name (out.dds, out.ktx2), so each stored file must be exactly
+    // what that output makes on its own: not the one before it, and not a mix of both.
+    if (more.length > 0) {
+      for (const [i, each] of outputs.entries()) {
+        const job = { source: sniffed, output: each };
+        const alone = makeAlone(job, `${work}-alone-${i}`, fixture, { frameCount, size });
+        if (!readFileSync(stored[i]).equals(alone)) {
+          return `WRONG FILE for output ${i} (${each.format}): differs from the same output made alone`;
+        }
+      }
+    }
+    const kib = stored.map((file) => Math.round(statSync(file).size / 1024)).join(" + ");
     return `ok ${kib} KiB | ${timings.join(" ")}`;
   } catch (error) {
     const stderr = (error as { stderr?: string }).stderr ?? String(error);

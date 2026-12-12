@@ -288,8 +288,12 @@ export function buildMcpServer(context: McpContext): McpServer {
         if (job.status !== "succeeded") {
           throw new ApiError("conflict", `Job ${jobId} is ${job.status}; it has no result.`);
         }
+        const files = resultViews(job);
+        if (files.length === 0) {
+          throw new ApiError("not_found", `The result of job ${jobId} is missing.`);
+        }
         const results = await Promise.all(
-          resultViews(job).map(async ({ resultUrl, ...file }) => {
+          files.map(async ({ resultUrl, ...file }) => {
             // The first output keeps the /result URL.
             const path = file.index === 0 ? `/api/jobs/${jobId}/result` : resultUrl;
             const downloadUrl = `${origin}${path}`;

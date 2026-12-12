@@ -1,6 +1,12 @@
 /** Most files one job may write, counting the phone file a preset adds. */
 export const MAX_OUTPUTS = 4;
 
+/**
+ * Most bytes all of a job's files may hold together. R2's single `put` limit (5 GiB minus
+ * 5 MiB) was already the limit for one file, and several outputs do not raise it.
+ */
+export const MAX_JOB_OUTPUT_BYTES = 5 * 1024 * 1024 * 1024 - 5 * 1024 * 1024;
+
 // Numeric limits for the prepare step (docs/SPEC.md 3.4), named once so the schema, the
 // rules, the cost check and the format list all read the same value.
 
