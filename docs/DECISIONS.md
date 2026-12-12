@@ -680,3 +680,4 @@ One short entry per non-obvious choice. Newest at the bottom.
   because B and A would be dropped without a word. (5) The "every ctt source" test now says
   it tries PNG, JPEG and EXR; a DDS or KTX2 source with a swizzle fails at ctt for a
   compressed input (ISSUES, ctt draft, pre-existing) and is not tried.
+- 2026-12-12: M4 is complete. The production smoke run passed 23 of 23 cases (13 for slice 1, 10 for slice 2) on version 138993ae.
