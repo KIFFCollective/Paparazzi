@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import { LZMA_MS_PER_MEBIBYTE, checkJobSize, estimateEncodeMs } from "../server/services/cost.ts";
+import {
+  LZMA_MS_PER_MEBIBYTE,
+  checkJobSize,
+  encodedSize,
+  estimateEncodeMs,
+} from "../server/services/cost.ts";
 import { FORMATS, bytesPerPixel } from "../server/services/formats.ts";
 import {
   type OutputSpec,
@@ -70,6 +75,17 @@ describe("compression lzma", () => {
     expect(cost.ok ? "" : cost.message).toContain("with LZMA compression");
   });
 
+  it("is costed for all six faces of a panorama cubemap", () => {
+    const { output } = resolve({ format: "bc7", cubemap: "panorama", compression: "lzma" });
+    const { compression: _lzma, ...plain } = output;
+    const measured = { width: 4096, height: 2048 };
+    const extra =
+      estimateEncodeMs(output, encodedSize(measured, output, 1)) -
+      estimateEncodeMs(plain, encodedSize(measured, plain, 1));
+    // Six 1024x1024 BC7 faces with mipmaps: 6 MiB and a third.
+    expect(extra).toBe(8 * LZMA_MS_PER_MEBIBYTE);
+  });
+
   it("knows the bytes per pixel of every format", () => {
     for (const format of FORMATS) expect(bytesPerPixel(format.id)).toBeGreaterThan(0);
     expect(bytesPerPixel("bc1")).toBe(0.5);
@@ -116,6 +132,20 @@ describe("presets", () => {
       supercompression: "zstd",
       maxSize: 2048,
     });
+  });
+
+  it("follows an HDR source to BC6H when no usage is named", () => {
+    for (const preset of ["unity", "godot", "web-ktx2"] as const) {
+      for (const kind of ["exr", "radiance"] as const) {
+        expect(resolve({ preset }, kind).output).toMatchObject({
+          usage: "hdr",
+          format: "bc6h",
+          flipY: false,
+        });
+      }
+    }
+    // A named usage is the caller's choice, and keeps its error.
+    expect(() => resolve({ preset: "unity", usage: "color" }, "exr")).toThrow("SDR format");
   });
 
   it("lets every explicit option override the preset", () => {
@@ -171,9 +201,9 @@ describe("presets", () => {
   });
 
   it("has a working resonite-like definition", () => {
-    const { spec } = applyPreset({ usage: "normal" }, "resonite-like", "png");
+    const { spec } = applyPreset({ usage: "normal" }, "resonite-like", source("png"));
     expect(spec).toMatchObject({ normalLayout: "bc3nm", container: "dds", mipmaps: true });
     expect(resolve(spec).output).toMatchObject({ format: "bc3", swizzle: "0ggr" });
-    expect(applyPreset({}, "resonite-like", "png").spec.format).toBe("bc3");
+    expect(applyPreset({}, "resonite-like", source("png")).spec.format).toBe("bc3");
   });
 });

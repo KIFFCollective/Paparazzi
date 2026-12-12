@@ -694,3 +694,9 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-12: LZMA is costed from an upper bound of the texture's bytes (900 ms per MiB),
   not from the megapixels, because compression time follows bytes. The estimate ignores
   KTX2 supercompression, so it errs towards refusing.
+
+- 2026-12-12: A panorama cubemap is costed and capped by the faces ctt makes (a quarter of
+  the width when no size is given), not by its own pixels. A 65536x1 image passed the old
+  check and needed about 24 GiB. Panoramas 9460 pixels wide or more are now refused without
+  `cubemapFaceSize` or a smaller `maxSize`; EXR and Radiance ones cannot be resized.
+- 2026-12-12: A preset with no `usage` named takes `hdr` for an HDR source.

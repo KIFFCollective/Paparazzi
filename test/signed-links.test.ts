@@ -64,6 +64,7 @@ import * as uploadsId from "../routes/api/uploads/[id]/index.ts";
 import * as jobsId from "../routes/api/jobs/[id]/index.ts";
 import * as result from "../routes/api/jobs/[id]/result.ts";
 import * as mcp from "../routes/api/mcp.ts";
+import * as presets from "../routes/api/presets.ts";
 import { claimJob, finishJob } from "../server/services/jobs.ts";
 import { blockSizeWarning } from "../server/services/warnings.ts";
 
@@ -98,6 +99,9 @@ function mount(): Hono {
   add("GET", "/api/jobs/:id", jobsId.GET);
   add("GET", "/api/jobs/:id/result", result.GET);
   add("POST", "/api/mcp", mcp.POST);
+  // An ungated Void handler returns a plain object, which Void's router turns into JSON.
+  const listed = presets.GET as unknown as () => object;
+  app.get("/api/presets", (c) => c.json(listed()));
   return app;
 }
 
@@ -165,6 +169,46 @@ async function createUpload() {
 function urlIn(command: string): string {
   return /'(http[^']+)'/.exec(command)![1];
 }
+
+describe("presets", () => {
+  it("are listed by GET /api/presets, without a token, and by list_presets", async () => {
+    const response = await send(`${ORIGIN}/api/presets`);
+    expect(response.status).toBe(200);
+    const listed = (await response.json()) as { presets: { id: string }[] };
+    expect(listed.presets.map((preset) => preset.id)).toEqual(["unity", "godot", "web-ktx2"]);
+
+    const answer = await tool("list_presets", {});
+    expect(answer.isError).toBe(false);
+    expect(answer.value).toEqual(listed);
+  });
+});
+
+describe("an LZMA result", () => {
+  it("is named .dds.lzma by get_result and in Content-Disposition", async () => {
+    const created = await createUpload();
+    await put(urlIn(created.command), PNG);
+    await tool("complete_upload", { uploadId: created.id });
+    const submitted = (
+      await tool("submit_job", { inputs: [created.id], outputs: [{ compression: "lzma" }] })
+    ).value;
+    outputs.objects.set("out", new Uint8Array([0x5d]));
+    await claimJob(submitted.id);
+    await finishJob(submitted.id, {
+      ok: true,
+      outputKey: "out",
+      outputBytes: 1,
+      steps: [],
+      sandboxSeconds: 1,
+    });
+
+    const done = (await tool("get_result", { jobId: submitted.id })).value;
+    expect(done.fileName).toBe(`${submitted.id}.dds.lzma`);
+    const download = await send(done.downloadUrl);
+    expect(download.headers.get("content-disposition")).toBe(
+      `attachment; filename="${submitted.id}.dds.lzma"`,
+    );
+  });
+});
 
 describe("one conversion through MCP using only the returned URLs", () => {
   it("uploads, completes, converts, waits and downloads with no header", async () => {

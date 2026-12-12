@@ -96,7 +96,7 @@ export function listFormats() {
         "the format is bc3 and cannot be changed. Cannot be combined with swizzle or alpha.",
       cubemapFaceSize:
         `Only with cubemap "panorama". The edge of each cubemap face in pixels, 1 to ${MAX_CUBEMAP_FACE_SIZE}. ` +
-        "Default: a quarter of the panorama's width.",
+        "Default: a quarter of the panorama's width; if that is over the limit the job fails, so set this or use maxSize.",
     },
     rules: [
       "swizzle needs exactly four characters from rgba01, and cannot be combined with alpha or normalLayout bc3nm.",

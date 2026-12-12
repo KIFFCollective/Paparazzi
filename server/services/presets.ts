@@ -1,7 +1,7 @@
 import type { OutputSpec, Usage } from "./options.ts";
 import { type Container, findFormat, supercompressionChoices } from "./formats.ts";
 import { RESIZABLE_SOURCES } from "./prepare.ts";
-import type { InputKind } from "./sniff.ts";
+import type { DynamicRange, InputKind } from "./sniff.ts";
 
 // Presets: named sets of defaults for one consumer (docs/SPEC.md 3.4). A preset only
 // fills fields the caller left out, and only where the value can be used for this
@@ -87,10 +87,17 @@ export const EXPOSED_PRESET_NAMES = (Object.keys(PRESETS) as PresetName[]).filte
 export type Applied = { spec: OutputSpec; notes: string[] };
 
 /** The request with the preset's defaults filled in, and notes on what was left out. */
-export function applyPreset(request: OutputSpec, name: PresetName, sourceKind: InputKind): Applied {
+export function applyPreset(
+  request: OutputSpec,
+  name: PresetName,
+  source: { kind: InputKind; dynamicRange: DynamicRange },
+): Applied {
+  const sourceKind = source.kind;
   const preset: Preset = PRESETS[name];
   const spec: OutputSpec = { ...request };
   const notes: string[] = [];
+  // An HDR source with no usage named gets the HDR format: colour formats would be refused.
+  if (spec.usage === undefined && source.dynamicRange === "hdr") spec.usage = "hdr";
   const usage = spec.usage ?? "color";
   const resizable = RESIZABLE_SOURCES.includes(sourceKind);
 

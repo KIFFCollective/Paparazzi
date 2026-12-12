@@ -295,9 +295,11 @@ describe("routing: new ctt flags", () => {
 describe("cost: the cubemap face size is the output size", () => {
   const measured = { width: 4096, height: 2048 };
 
-  it("without a face size, the cost is the panorama's own size", () => {
+  it("without a face size, the faces are a quarter of the panorama's width", () => {
     const output = resolve({ cubemap: "panorama", format: "bc6h" }, "exr").output;
-    expect(encodedSize(measured, output, 1)).toEqual({ width: 4096, height: 2048, layers: 1 });
+    expect(encodedSize(measured, output, 1)).toEqual({ width: 1024, height: 1024, layers: 6 });
+    expect(encodedSize({ width: 1023, height: 512 }, output, 1).width).toBe(255);
+    expect(encodedSize({ width: 3, height: 2 }, output, 1).width).toBe(1);
   });
 
   it("with a face size, the encoder sees six faces of that size", () => {
@@ -311,7 +313,7 @@ describe("cost: the cubemap face size is the output size", () => {
   it("adds the projection to the faces' cost, which the encode alone would miss", () => {
     const size = { width: 1024, height: 1024, layers: 6 };
     const base = { tool: "ctt", format: "bc7", quality: "normal" } as const;
-    expect(estimateEncodeMs({ ...base, cubemapFaceSize: 1024 }, size)).toBeGreaterThan(
+    expect(estimateEncodeMs({ ...base, cubemap: "panorama" }, size)).toBeGreaterThan(
       estimateEncodeMs(base, size),
     );
   });
@@ -356,6 +358,26 @@ describe("checkJobSize: a panorama is decoded whole", () => {
     expect(checkJobSize(hdr, huge, 1).ok).toBe(false);
   });
 
+  // Regression: a 65536x1 strip passed, though ctt would project six 16384x16384 float
+  // faces from it (about 24 GiB).
+  it("refuses a thin panorama whose default faces are over the cap", () => {
+    const strip = { width: 65536, height: 1 };
+    const output = resolve({ cubemap: "panorama", format: "bc7", compression: "lzma" }).output;
+    const check = checkJobSize(output, strip, 1);
+    expect(check.ok).toBe(false);
+    if (!check.ok) expect(check.message).toContain("faces of 16384x16384");
+
+    const sized = resolve({ cubemap: "panorama", format: "bc7", cubemapFaceSize: 512 }).output;
+    expect(checkJobSize(sized, strip, 1).ok).toBe(true);
+  });
+
+  it("allows default faces up to the cap and no further", () => {
+    const output = resolve({ cubemap: "panorama", format: "bc7" }).output;
+    const widest = MAX_CUBEMAP_FACE_SIZE * 4;
+    expect(checkJobSize(output, { width: widest, height: widest / 2 }, 1).ok).toBe(true);
+    expect(checkJobSize(output, { width: widest + 4, height: widest / 2 }, 1).ok).toBe(false);
+  });
+
   it("refuses it with maxSize too, as before", () => {
     const output = resolve({ cubemap: "panorama", maxSize: 1024, format: "bc7" }).output;
     expect(checkJobSize(output, huge, 1).ok).toBe(false);
@@ -379,7 +401,7 @@ describe("checkJobSize: a panorama is decoded whole", () => {
 
   it("does not apply the target-size limit to an unresized panorama", () => {
     const output = resolve({ cubemap: "panorama", format: "bc6h" }, "exr").output;
-    expect(checkJobSize(output, { width: 12000, height: 6000 }, 1).ok).toBe(true);
+    expect(checkJobSize(output, { width: 9000, height: 4500 }, 1).ok).toBe(true);
   });
 });
 

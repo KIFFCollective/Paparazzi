@@ -1,4 +1,4 @@
-import { CUBEMAP_FACES } from "./constants.ts";
+import { CUBEMAP_FACES, MAX_CUBEMAP_FACE_SIZE } from "./constants.ts";
 import { bytesPerPixel } from "./formats.ts";
 import type { Quality, ResolvedOutput } from "./options.ts";
 import { QUALITIES } from "./options.ts";
@@ -135,28 +135,38 @@ function lzmaMs(
 export type InputSize = { width: number; height: number; layers: number };
 
 /**
- * What the encoder is given, for the cost: the prepared image and its layers, or, when
- * the job asks for a cubemap face size, the six faces of that size, whatever the
- * panorama's own size (the output is what is encoded and what costs memory).
+ * The edge of the faces ctt projects a panorama onto: the size asked for, else a quarter of
+ * the width of the image it is given, rounded down (ctt 0.6.1: 1023 wide gives 255, 3 gives 1).
+ */
+export function cubemapFaceEdge(
+  measured: Size,
+  output: Pick<ResolvedOutput, keyof PrepareOptions | "cubemapFaceSize">,
+): number {
+  return (
+    output.cubemapFaceSize ?? Math.max(1, Math.floor(preparedSize(measured, output).width / 4))
+  );
+}
+
+/**
+ * What the encoder is given, for the cost: the prepared image and its layers, or, for a
+ * panorama cubemap, the six faces ctt makes from it, which may hold far more or far fewer
+ * pixels than the panorama itself (a 65536x1 strip becomes six 16384x16384 faces).
  */
 export function encodedSize(
   measured: Size,
-  output: Pick<ResolvedOutput, keyof PrepareOptions | "cubemapFaceSize">,
+  output: Pick<ResolvedOutput, keyof PrepareOptions | "cubemap" | "cubemapFaceSize">,
   layers: number,
 ): InputSize {
-  if (output.cubemapFaceSize !== undefined) {
-    return {
-      width: output.cubemapFaceSize,
-      height: output.cubemapFaceSize,
-      layers: CUBEMAP_FACES,
-    };
+  if (output.cubemap === "panorama") {
+    const edge = cubemapFaceEdge(measured, output);
+    return { width: edge, height: edge, layers: CUBEMAP_FACES };
   }
   return { ...preparedSize(measured, output), layers };
 }
 
 /** The fields of an output that decide how long a job takes. */
 export type CostedOutput = Pick<ResolvedOutput, "tool" | "format" | "quality"> &
-  Partial<Pick<ResolvedOutput, "cubemapFaceSize" | "compression" | "mipmaps">>;
+  Partial<Pick<ResolvedOutput, "cubemap" | "cubemapFaceSize" | "compression" | "mipmaps">>;
 
 export function estimateEncodeMs(
   output: CostedOutput,
@@ -169,9 +179,9 @@ export function estimateEncodeMs(
   const sourceMegapixels = decoded
     ? (decoded.width * decoded.height * decoded.layers) / 1_000_000
     : 0;
-  // A face size makes ctt project six float faces of that size before encoding.
+  // A panorama is projected onto six float faces before encoding.
   const projectionMs =
-    output.cubemapFaceSize === undefined ? 0 : megapixels * CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL;
+    output.cubemap === "panorama" ? megapixels * CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL : 0;
   const wrapMs = output.compression === "lzma" ? lzmaMs(output, size) : 0;
   return Math.round(
     encodeMs + projectionMs + wrapMs + sourceMegapixels * DECODE_RESIZE_MS_PER_MEGAPIXEL,
@@ -223,6 +233,19 @@ export function checkJobSize(output: ResolvedOutput, measured: Size, layers: num
       sourceSizeProblem(measured, layers) ??
       (wantsPrepare(output) ? targetSizeProblem(preparedSize(measured, output)) : undefined);
     if (problem) return { ok: false, message: problem };
+  }
+  // The request's schema caps an explicit face size; the default one depends on the image.
+  if (output.cubemap === "panorama") {
+    const edge = cubemapFaceEdge(measured, output);
+    if (edge > MAX_CUBEMAP_FACE_SIZE) {
+      return {
+        ok: false,
+        message:
+          `The panorama would make cubemap faces of ${edge}x${edge} (a quarter of its width), ` +
+          `over the limit of ${MAX_CUBEMAP_FACE_SIZE}. Set cubemapFaceSize, or shrink the ` +
+          "panorama with maxSize (PNG, JPEG, TIFF, GIF, WebP, AVIF and JPEG XL sources).",
+      };
+    }
   }
   const decoded = { width: measured.width, height: measured.height, layers };
   return checkCost(output, encodedSize(measured, output, layers), decoding ? decoded : undefined);

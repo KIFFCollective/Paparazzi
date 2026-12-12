@@ -357,8 +357,10 @@ flowchart LR
   - `cubemapFaceSize`, only with cubemap `panorama`: the edge of each face in
     pixels, 1 to 2364 (`MAX_CUBEMAP_FACE_SIZE`, so the six float faces of the projection stay within 512 MiB, and six faces within
     `MAX_TARGET_PIXELS`). Passed as `--cubemap-face-size`, also to the float
-    cubemap made before basisu. Default: a quarter of the panorama's width.
-    The cost check uses six faces of this size, not the panorama.
+    cubemap made before basisu. Default: a quarter of the panorama's width,
+    rounded down. The cost check uses six faces of the size ctt will make, not
+    the panorama's pixels, and fails the job when the default would pass 2364
+    (a panorama 9460 pixels wide or more): set `cubemapFaceSize` or `maxSize`.
   - Resize options on EXR and Radiance sources stay rejected: ctt has no way
     to start a texture at a lower mip level (DECISIONS 2026-12-11).
 - `compression` (M5): `none` (default) or `lzma` (section 3.2).
@@ -366,7 +368,9 @@ flowchart LR
   an output fills in fields the caller left out. An explicit option always
   wins, and a value that cannot apply to the source or format is left out, so
   a preset does not turn a valid request into an error. All three use BC7
-  (colour), BC5 (normal), BC4 (mask) and BC6H (HDR), with mipmaps.
+  (colour), BC5 (normal), BC4 (mask) and BC6H (HDR), with mipmaps. With no
+  `usage` named, an HDR source gets `hdr`, so BC6H. Unity's page does not say
+  whether BC6H imports upside down, and an HDR source cannot be flipped here.
 
   | Preset     | Container | Also                                                              |
   | ---------- | --------- | ----------------------------------------------------------------- |

@@ -225,7 +225,7 @@ export type Resolution = { output: ResolvedOutput; notes: string[] };
 export function resolveOutput(request: OutputSpec, source: SourceInfo, path: string): Resolution {
   const field = (name: string) => `${path}.${name}`;
   const { spec, notes } = request.preset
-    ? applyPreset(request, request.preset, source.kind)
+    ? applyPreset(request, request.preset, source)
     : { spec: request, notes: [] as string[] };
 
   // 0. Resize options on an HDR source get their own message, ahead of the format rules.
