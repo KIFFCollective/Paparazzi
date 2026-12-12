@@ -9,8 +9,8 @@
 # Windows, so nothing generated in WSL has to come back.
 #
 # Usage from Git Bash on Windows (MSYS_NO_PATHCONV stops Git Bash rewriting paths):
-#   MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh 'npm ci'
-#   MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh --watch 'npx vp dev'
+#   MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/<drive>/<path-to>/paparazzi/scripts/wsl-run.sh 'npm ci'
+#   MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/<drive>/<path-to>/paparazzi/scripts/wsl-run.sh --watch 'npx vp dev'
 #
 # --watch keeps syncing every WSL_RUN_INTERVAL seconds (default 2) while the command
 # runs, so a running dev server picks up edits made on Windows. It polls because WSL

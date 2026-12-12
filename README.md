@@ -36,8 +36,8 @@ Only the dev server runs there; edit, use git, check and test on Windows. The he
 keeps a WSL-native copy in `~/paparazzi` and `--watch` re-syncs it every 2 seconds:
 
 ```sh
-MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh 'npm ci'
-MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/x/X/paparazzi/scripts/wsl-run.sh --watch 'npx vp dev --host 0.0.0.0'
+MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/<drive>/<path-to>/paparazzi/scripts/wsl-run.sh 'npm ci'
+MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -e bash /mnt/<drive>/<path-to>/paparazzi/scripts/wsl-run.sh --watch 'npx vp dev --host 0.0.0.0'
 wsl.exe -d Ubuntu -e pkill -f 'wsl-run.sh --watch'   # stop it
 ```
 
@@ -123,3 +123,14 @@ most textures, basisu for HDR, and libvips for animated and newer image formats.
 job reads the image's size, refuses work that cannot finish in time, converts, and
 streams the result to a second R2 bucket. A cron fails stuck jobs and marks old files
 expired. The HTTP routes and MCP tools are listed in `docs/SPEC.md` section 7.
+
+## Contributing and security
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Report
+vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
+## Licence
+
+Paparazzi is free software under the GNU Affero General Public License, version 3 or
+later (`AGPL-3.0-or-later`). See [LICENSE.md](LICENSE.md). If you run a modified copy as
+a network service, the AGPL requires you to offer your users its source.

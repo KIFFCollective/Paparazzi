@@ -1,0 +1,32 @@
+name: Bug report
+description: Something does not work as the README says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Security problems go through the Security tab instead (see SECURITY.md). Remove
+        tokens, keys, signed links and email addresses from anything you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Output format
+      multiple: true
+      options: [BC1 to BC5, BC6H, BC7, ASTC, ASTC HDR, ETC, DDS, KTX2, Not format specific]
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The output of `git rev-parse --short HEAD`.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error text or logs
+      render: text

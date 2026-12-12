@@ -1,0 +1,14 @@
+name: Feature request
+description: An idea for Paparazzi.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The problem first, then your idea if you have one.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Check docs/roadmap/ first. It may already be planned.
