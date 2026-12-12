@@ -3,7 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "description": "A texture conversion service on Cloudflare: images in, GPU-compressed textures out, over HTTP and MCP.",
+  "homepage": "https://paparazzi.kiff.website",
+  "bugs": {
+    "url": "https://github.com/KIFFCollective/Paparazzi/issues"
+  },
   "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KIFFCollective/Paparazzi.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vp dev",
