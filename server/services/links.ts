@@ -23,6 +23,14 @@ export type SignedQuery = {
   expiresAt: string;
 };
 
+/**
+ * What a download link is signed over: the job ID for `/result`, the job ID and output
+ * number for `/results/:n`.
+ */
+export function resultLinkId(jobId: string, index?: string | number): string {
+  return index === undefined ? jobId : `${jobId}/results/${index}`;
+}
+
 /** The signing secret, or undefined when signed links are off. */
 export function usableLinkSecret(value: string | undefined): string | undefined {
   return value !== undefined && value.length >= MIN_SECRET_LENGTH ? value : undefined;

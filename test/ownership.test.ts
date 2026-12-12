@@ -164,8 +164,7 @@ describe("sandbox seconds", () => {
     // output key and bytes, and the sandbox window (PR #7 review follow-up 3).
     const changed = await finishJobOn(db, "job-1", {
       ok: true,
-      outputKey: "jobs/job-1/dds",
-      outputBytes: 1024,
+      results: [{ key: "jobs/job-1/dds", bytes: 1024 }],
       steps: [{ tool: "ctt", exitCode: 0, ms: 500, stderr: "" }],
       sandboxSeconds: 12.5,
     });
@@ -204,8 +203,7 @@ describe("sandbox seconds", () => {
     // job-3 is still queued, so finishJobOn should change nothing.
     const changed = await finishJobOn(db, "job-3", {
       ok: true,
-      outputKey: "jobs/job-3/dds",
-      outputBytes: 512,
+      results: [{ key: "jobs/job-3/dds", bytes: 512 }],
       steps: [],
       sandboxSeconds: 10,
     });

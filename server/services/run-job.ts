@@ -1,7 +1,14 @@
 import { UsageLimit } from "void/limits";
 import { outputsBucket, uploadsBucket } from "../buckets.ts";
 import { convert, readSandboxSeconds } from "./convert.ts";
-import { claimJob, finishJob, getJobForConsumer, jobPlan, releaseJob } from "./jobs.ts";
+import {
+  type StoredResult,
+  claimJob,
+  finishJob,
+  getJobForConsumer,
+  jobPlan,
+  releaseJob,
+} from "./jobs.ts";
 
 // The one place that takes a queued job to a finished one. Called by the queue
 // consumer (queues/jobs.ts).
@@ -14,7 +21,7 @@ export const JOB_BUDGET_MS = 13 * 60 * 1000;
 
 export type RunJobResult =
   | { status: "skipped" }
-  | { status: "succeeded"; outputKey: string; outputBytes: number; totalMs: number }
+  | { status: "succeeded"; results: StoredResult[]; totalMs: number }
   | { status: "failed"; error: string; totalMs: number };
 
 export async function runJob(
@@ -53,18 +60,12 @@ export async function runJob(
   if (result.ok) {
     await finishJob(jobId, {
       ok: true,
-      outputKey: result.outputKey,
-      outputBytes: result.outputBytes,
+      results: result.results,
       steps: result.steps,
       sandboxSeconds,
       notes: [...JSON.parse(job.notes), ...result.warnings],
     });
-    return {
-      status: "succeeded",
-      outputKey: result.outputKey,
-      outputBytes: result.outputBytes,
-      totalMs,
-    };
+    return { status: "succeeded", results: result.results, totalMs };
   }
   await finishJob(jobId, { ok: false, error: result.error, steps: result.steps, sandboxSeconds });
   return { status: "failed", error: result.error, totalMs };

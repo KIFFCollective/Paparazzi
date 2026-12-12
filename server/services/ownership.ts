@@ -45,6 +45,9 @@ export type Caller = { id: string; orgId: string | null };
  */
 const VISIBLE_TO_CALLER = "((org_id IS NULL AND owner = ?) OR org_id = ?)";
 
+/** One stored output file of a succeeded job. */
+export type StoredResult = { key: string; bytes: number };
+
 /** The result of one conversion step, mirrored here so finishJobOn stays self-contained. */
 export type StepResult = {
   tool: string;
@@ -85,6 +88,7 @@ type JobRow = {
   notes: string;
   output_key: string | null;
   output_bytes: number | null;
+  results: string | null;
   steps: string | null;
   error: string | null;
   sandbox_seconds: number | null;
@@ -245,6 +249,7 @@ function toJob(row: JobRow): Job {
     notes: row.notes,
     outputKey: row.output_key,
     outputBytes: row.output_bytes,
+    results: row.results,
     steps: row.steps,
     error: row.error,
     sandboxSeconds: row.sandbox_seconds,
@@ -267,8 +272,8 @@ export async function finishJobOn(
   outcome:
     | {
         ok: true;
-        outputKey: string;
-        outputBytes: number;
+        /** One per output, in the job's order. */
+        results: StoredResult[];
         steps: StepResult[];
         sandboxSeconds: number;
         /** Replaces the job's notes; left as they are when absent. */
@@ -279,14 +284,15 @@ export async function finishJobOn(
   if (outcome.ok) {
     const { meta } = await db
       .prepare(
-        "UPDATE jobs SET status = 'succeeded', output_key = ?, output_bytes = ?, " +
+        "UPDATE jobs SET status = 'succeeded', output_key = ?, output_bytes = ?, results = ?, " +
           "steps = ?, sandbox_seconds = ?, notes = coalesce(?, notes), " +
           "updated_at = unixepoch() " +
           "WHERE id = ? AND status = 'running'",
       )
       .bind(
-        outcome.outputKey,
-        outcome.outputBytes,
+        outcome.results[0].key,
+        outcome.results[0].bytes,
+        JSON.stringify(outcome.results),
         JSON.stringify(outcome.steps),
         outcome.sandboxSeconds,
         outcome.notes ? JSON.stringify(outcome.notes) : null,

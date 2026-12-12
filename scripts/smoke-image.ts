@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { type Quality, type ResolvedOutput, resolveOutput } from "../server/services/options.ts";
+import { type Quality, type ResolvedOutput, resolveOutputs } from "../server/services/options.ts";
 import {
   frameProbeStep,
   inputFileName,
@@ -84,7 +84,8 @@ function runCase(smoke: SmokeCase, quality: Quality): string {
   const bytes = readFileSync(fixture);
   const sniffed = sniffInput(bytes.subarray(0, SNIFF_BYTES), smoke.fixture, bytes.length);
   if (!sniffed.ok) return `REJECTED | ${sniffed.reason}`;
-  const { output } = resolveOutput({ ...smoke.output, quality }, sniffed, "outputs.0");
+  const specs = [smoke.output, ...(smoke.moreOutputs ?? [])].map((spec) => ({ ...spec, quality }));
+  const [output, ...more] = resolveOutputs(specs, sniffed).outputs;
   const job = { source: sniffed, output };
 
   const work = resolve("test/fixtures/work", `${smoke.name}-${quality}`);
@@ -139,7 +140,15 @@ function runCase(smoke: SmokeCase, quality: Quality): string {
       exec("xz", ["--format=lzma", "--decompress", "check.lzma"]);
       if (!texture.equals(readFileSync(resolve(work, "check")))) return "WRONG LZMA round trip";
     }
-    const kib = Math.round(statSync(resolve(work, outputFileName(output))).size / 1024);
+    const sizes = [statSync(resolve(work, outputFileName(output))).size];
+    // The further outputs run after the first in the same container, as in a sandbox.
+    for (const extra of more) {
+      for (const step of planSteps({ source: sniffed, output: extra }, { frameCount, size })) {
+        exec(step.tool, step.args);
+      }
+      sizes.push(statSync(resolve(work, outputFileName(extra))).size);
+    }
+    const kib = sizes.map((bytes) => Math.round(bytes / 1024)).join(" + ");
     return `ok ${kib} KiB | ${timings.join(" ")}`;
   } catch (error) {
     const stderr = (error as { stderr?: string }).stderr ?? String(error);

@@ -23,6 +23,7 @@ export type JobView = {
   status: string;
   resultUrl?: string;
   outputBytes?: number;
+  results?: Array<{ index: number; format: string; bytes: number; resultUrl: string }>;
   error?: string;
   notes: string[];
   steps?: Array<{ tool: string; ms: number; exitCode: number }>;

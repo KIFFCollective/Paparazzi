@@ -372,11 +372,11 @@ flowchart LR
   `usage` named, an HDR source gets `hdr`, so BC6H. Unity's page does not say
   whether BC6H imports upside down, and an HDR source cannot be flipped here.
 
-  | Preset     | Container | Also                                                              |
-  | ---------- | --------- | ----------------------------------------------------------------- |
-  | `unity`    | DDS       | `flipY` for BC7 (not cubemaps, and only sources libvips can flip) |
-  | `godot`    | DDS       | nothing                                                           |
-  | `web-ktx2` | KTX2      | zstd supercompression; `maxSize` 2048 (not cubemaps or HDR)       |
+  | Preset     | Container | Also                                                               |
+  | ---------- | --------- | ------------------------------------------------------------------ |
+  | `unity`    | DDS       | `flipY` for BC7 (not cubemaps, and only sources libvips can flip)  |
+  | `godot`    | DDS       | nothing                                                            |
+  | `web-ktx2` | KTX2      | zstd; `maxSize` 2048 (not cubemaps or HDR); an ASTC 4x4 phone file |
   - `unity`: Unity's importer reference says "BC7 data cannot be flipped on
     import" and that Unity imports it upside down, and that DDS import covers
     2D textures and cubemaps but not arrays [UNITY-IHV]. Not tried in Unity.
@@ -385,6 +385,15 @@ flowchart LR
   - `web-ktx2`: three.js `KTX2Loader` reads raw BC7 and zstd, not zlib
     [THREE-KTX2]. BC formats suit desktop GPUs, not most phones. 2048 is the
     smallest `MAX_TEXTURE_SIZE` WebGL 2 allows.
+  - `web-ktx2` phone file: when the output names no `format`, no
+    `normalLayout` and not `container: "dds"`, the job also writes ASTC 4x4
+    with the same settings, straight after the desktop file, for colour,
+    normal and mask. So `[{ "preset": "web-ktx2" }]` gives two files and the
+    first one, the BC file, is what `/result` serves. HDR gets no phone file.
+    three.js reads raw ASTC 4x4 [THREE-KTX2], but WebGL guarantees no
+    compressed format [MDN-WEBGL], so a loader must check for the ASTC
+    extension and very old phones have none. A normal map's phone file holds
+    X, Y and Z in RGB, while BC5 holds only X and Y. Not tried on a phone.
   - A `resonite-like` definition exists (BC3, BC3nm normals, BC4, BC6H, DDS)
     but is refused and unlisted until the Operator has tested DDS import in
     Resonite. Paparazzi does not make Resonite variant files.
@@ -453,7 +462,11 @@ flowchart LR
   LZMA is costed on top, from the most bytes the written texture can have
   (bytes per pixel of the format, plus a third for mipmaps) at 900 ms per MiB
   (`LZMA_MS_PER_MEBIBYTE`). That is 2.5 times the 357 ms per MiB measured on a
-  desktop for a 16 MiB BC7 file (2026-12-12). Not yet timed on `standard-4`.
+  desktop for a 16 MiB BC7 file (2026-12-12). `standard-4` measured 535 to
+  653 ms per MiB on 16 to 85 MiB BC7 files (version bdfd9195, 2026-12-12).
+
+  A job with several outputs adds up the estimate of each, and fails before
+  encoding when the sum passes the limit.
 
 - Per-encoder knobs are not exposed in v1.
 
@@ -659,8 +672,9 @@ HTTP API (built in M1a; every route but health and formats goes through the gate
   `PUT /api/uploads/:id/parts/:n`, `POST /api/uploads/:id/complete`,
   `DELETE /api/uploads/:id` (abort, open uploads only)
 - `POST /api/jobs` `{ inputs: [uploadId], outputs: [spec] }` (202),
-  `GET /api/jobs/:id`, `GET /api/jobs/:id/result` (attachment, `nosniff`,
-  single byte ranges, 416 past the end)
+  `GET /api/jobs/:id`, `GET /api/jobs/:id/results/:n` (output `n`, from 0;
+  attachment, `nosniff`, single byte ranges, 416 past the end),
+  `GET /api/jobs/:id/result` (the same for output 0)
 - `GET /api/formats`, `GET /api/presets` (public)
 - `GET /.well-known/oauth-protected-resource` (public): the RFC 9728 metadata
   document naming the authorization server and the two scopes — MCP OAuth's
@@ -672,7 +686,14 @@ MCP tools
 
 - create_upload, complete_upload, submit_job, get_job_status, get_result,
   list_formats, list_presets (read-only), and refresh_upload_links when signed
-  links are on (7.2). `submit_job` takes `preset` and `compression` on its output
+  links are on (7.2). `submit_job` takes `preset` and `compression` on each output
+- Several outputs (M5 slice 2): one input, 1 to 4 outputs (`MAX_OUTPUTS`,
+  counting a preset's phone file). Each output gives one file, in request
+  order. A succeeded job lists `results` (`index`, `format`, `fileName`,
+  `bytes`, `resultUrl`); `resultUrl` and `outputBytes` stay the first file's.
+  File names are `<job>.<ext>`, then `<job>-<n>.<ext>`. `get_result` answers
+  with `results`, one link and command for each file, and repeats the first
+  at the top level
 - Parts are sent over HTTP even when the agent uses MCP; `create_upload`
   returns the part URLs and part size.
 - Validation errors must be readable by an agent so it can self-correct.
@@ -765,7 +786,9 @@ the MCP tools return signed URLs instead (`server/services/links.ts`):
   with `crypto.subtle.verify`, which takes constant time.
 - Two operations only: send the parts of one upload (`PUT
   /api/uploads/:id/parts/:n`) and download one job's result (`GET
-  /api/jobs/:id/result`). No other route reads the signature.
+  /api/jobs/:id/result` or `/results/:n`). No other route reads the signature.
+  A download signature also covers the output number, so one link opens one
+  file.
 - Links expire after 15 minutes. `refresh_upload_links` (open uploads, only
   the missing parts) and `get_result` give new ones.
 - Permission, ownership and organization membership are checked when a link is
@@ -844,6 +867,12 @@ Queue facts [CF][VOID]
 - Job statuses `queued`, `running`, `succeeded`, `failed`, `expired`;
   upload statuses `open`, `complete`, `aborted`, `expired`. All changed by
   conditional `UPDATE`.
+
+A job with several outputs runs them one after another in one sandbox, and
+stores each file before the next starts, under `jobs/<jobId>/` (the second
+and later ones in a folder named by their number). It succeeds only when
+every output does. Files already stored by a job that then fails cannot be
+downloaded, and the lifecycle rule deletes them with the rest.
 
 ## 9. Product concerns
 
@@ -942,10 +971,8 @@ moved to M3.
 
 Open decisions
 
-- Several outputs per job: decided 2026-11-06. The submit API takes
-  `outputs: [...]`, but v1 accepts exactly one entry; callers submit one
-  job per output against the same upload. Batches can be enabled later
-  without breaking clients.
+- Several outputs per job: decided 2026-11-06, built 2026-12-12 (M5 slice 2,
+  section 7). The cap is 4.
 - Several inputs per job: decided 2026-11-06. The API and the jobs table
   take `inputs: uploadId[]`, but M1 accepts exactly one. Six separate
   faces and multi-file arrays are enabled later.

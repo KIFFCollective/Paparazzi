@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vite-plus/test";
+import { resultKey } from "../server/services/retention.ts";
+import { ENCODE_TIME_LIMIT_MS, checkJobOutputs, checkJobSize } from "../server/services/cost.ts";
+import { type OutputSpec, type SourceInfo, resolveOutputs } from "../server/services/options.ts";
+import type { InputKind } from "../server/services/sniff.ts";
+
+// Several outputs in one job (M5 slice 2): the phone file, the cap, the summed cost and
+// where each file is stored.
+
+function source(kind: InputKind): SourceInfo {
+  const dynamicRange = kind === "exr" || kind === "radiance" ? "hdr" : "sdr";
+  return { kind, dynamicRange, mayBeAnimated: false };
+}
+
+function formats(specs: OutputSpec[], kind: InputKind = "png") {
+  return resolveOutputs(specs, source(kind)).outputs.map((output) => output.format);
+}
+
+describe("web-ktx2 phone file", () => {
+  it("adds ASTC 4x4 after the desktop file, with the preset's settings", () => {
+    const { outputs, notes } = resolveOutputs([{ preset: "web-ktx2" }], source("png"));
+    expect(outputs.map((output) => output.format)).toEqual(["bc7", "astc_4x4"]);
+    expect(outputs[1]).toMatchObject({
+      container: "ktx2",
+      supercompression: "zstd",
+      mipmaps: true,
+      maxSize: 2048,
+      flipY: false,
+    });
+    expect(notes).toContain("Preset web-ktx2: astc_4x4 is also written, for phones.");
+  });
+
+  it("follows the usage", () => {
+    expect(formats([{ preset: "web-ktx2", usage: "normal" }])).toEqual(["bc5", "astc_4x4"]);
+    expect(formats([{ preset: "web-ktx2", usage: "mask" }])).toEqual(["bc4", "astc_4x4"]);
+  });
+
+  it("writes one file when the caller names a format, a layout or DDS", () => {
+    expect(formats([{ preset: "web-ktx2", format: "bc7" }])).toEqual(["bc7"]);
+    expect(formats([{ preset: "web-ktx2", usage: "normal", normalLayout: "bc3nm" }])).toEqual([
+      "bc3",
+    ]);
+    expect(formats([{ preset: "web-ktx2", container: "dds" }])).toEqual(["bc7"]);
+    expect(formats([{ preset: "unity" }])).toEqual(["bc7"]);
+  });
+
+  it("says there is none for HDR", () => {
+    const { outputs, notes } = resolveOutputs([{ preset: "web-ktx2" }], source("exr"));
+    expect(outputs.map((output) => output.format)).toEqual(["bc6h"]);
+    expect(notes.join(" ")).toContain("no phone format for HDR");
+  });
+});
+
+describe("several outputs", () => {
+  it("keeps the request's order and labels notes by output", () => {
+    const { outputs, notes } = resolveOutputs(
+      [{ format: "bc1" }, { format: "astc_6x6" }],
+      source("png"),
+    );
+    expect(outputs.map((output) => output.format)).toEqual(["bc1", "astc_6x6"]);
+    expect(notes).toEqual([expect.stringMatching(/^outputs\.1: astc_6x6/)]);
+  });
+
+  it("names the output an error is about", () => {
+    expect(() => resolveOutputs([{}, { format: "nope" }], source("png"))).toThrow("Unknown format");
+  });
+
+  it("counts phone files against the cap", () => {
+    const web: OutputSpec = { preset: "web-ktx2" };
+    expect(formats([web, web])).toHaveLength(4);
+    expect(() => formats([web, web, {}])).toThrow("at most 4");
+  });
+
+  it("stores every file under the job's prefix, apart from each other", () => {
+    expect(resultKey("j", 0, "out.dds")).toBe("jobs/j/out.dds");
+    expect(resultKey("j", 2, "out.dds")).toBe("jobs/j/2/out.dds");
+  });
+
+  it("adds up the outputs' time", () => {
+    const measured = { width: 4096, height: 4096 };
+    const [output] = resolveOutputs([{ format: "bc7" }], source("png")).outputs;
+    const one = checkJobSize(output, measured, 1);
+    const two = checkJobOutputs(
+      [
+        { output, layers: 1 },
+        { output, layers: 1 },
+      ],
+      measured,
+    );
+    expect(one.ok && two.ok && two.estimateMs).toBe(one.ok && 2 * one.estimateMs);
+  });
+
+  it("refuses outputs that fit one at a time but not together", () => {
+    const measured = { width: 8192, height: 8192 };
+    const [output] = resolveOutputs(
+      [{ format: "astc_4x4", quality: "high", mipmaps: false }],
+      source("png"),
+    ).outputs;
+    const one = checkJobSize(output, measured, 3);
+    expect(one.ok && one.estimateMs <= ENCODE_TIME_LIMIT_MS).toBe(true);
+    const item = { output, layers: 3 };
+    const all = checkJobOutputs([item, item, item], measured);
+    expect(all.ok).toBe(false);
+    if (!all.ok) expect(all.message).toContain("3 outputs together");
+  });
+});

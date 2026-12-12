@@ -216,8 +216,7 @@ async function succeed(jobId: string): Promise<void> {
   await claimJob(jobId);
   await finishJob(jobId, {
     ok: true,
-    outputKey: "out",
-    outputBytes: 3,
+    results: [{ key: "out", bytes: 3 }],
     steps: [],
     sandboxSeconds: 1,
   });

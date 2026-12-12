@@ -213,4 +213,5 @@ Tool version 2.50.0 (read 2026-11-05).
 
 - [UNITY-IHV] <https://docs.unity.com/en-us/engine/current/script-reference/unityeditor/ihvimageformatimporter>
 - [GODOT-IMPORT] <https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_images.html>
+- [MDN-WEBGL] <https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/Compressed_texture_formats>
 - [THREE-KTX2] <https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/jsm/loaders/KTX2Loader.js>

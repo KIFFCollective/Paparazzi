@@ -1,3 +1,6 @@
+/** Most files one job may write, counting the phone file a preset adds. */
+export const MAX_OUTPUTS = 4;
+
 // Numeric limits for the prepare step (docs/SPEC.md 3.4), named once so the schema, the
 // rules, the cost check and the format list all read the same value.
 

@@ -114,9 +114,9 @@ export const CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL = MS_PER_MEGAPIXEL.ctt_uncompre
 /**
  * Milliseconds per MiB of texture for the .lzma wrapper (`xz --format=lzma -6`, one
  * thread). Measured 2026-12-12 in the converter image on a Ryzen 7 9800X3D: 4096x4096
- * BC7 DDS files (16 MiB) took 4.9 to 5.7 s, so at most 357 ms per MiB. Production CPUs
- * run these tools about 2.5 times slower than this machine (SPEC 3.4), rounded up. Not
- * yet timed on `standard-4` (docs/TODO.md).
+ * BC7 DDS files (16 MiB) took 4.9 to 5.7 s, so at most 357 ms per MiB, taken 2.5 times for
+ * production and rounded up. Production `standard-4` then measured 535 to 653 ms per MiB on
+ * 16 to 85 MiB BC7 files (docs/TODO.md), so this has room.
  */
 export const LZMA_MS_PER_MEBIBYTE = 900;
 
@@ -249,6 +249,34 @@ export function checkJobSize(output: ResolvedOutput, measured: Size, layers: num
   }
   const decoded = { width: measured.width, height: measured.height, layers };
   return checkCost(output, encodedSize(measured, output, layers), decoding ? decoded : undefined);
+}
+
+/**
+ * The check for a whole job: each output's own limits, then all of them together, since
+ * one sandbox encodes them one after another within one time budget. `layers` differs
+ * between outputs when only some take the first frame of an animation.
+ */
+export function checkJobOutputs(
+  items: ReadonlyArray<{ output: ResolvedOutput; layers: number }>,
+  measured: Size,
+): CostCheck {
+  let estimateMs = 0;
+  for (const [index, { output, layers }] of items.entries()) {
+    const check = checkJobSize(output, measured, layers);
+    if (!check.ok) {
+      const label = items.length > 1 ? `Output ${index} (${output.format}): ` : "";
+      return { ok: false, message: label + check.message };
+    }
+    estimateMs += check.estimateMs;
+  }
+  if (estimateMs <= ENCODE_TIME_LIMIT_MS) return { ok: true, estimateMs };
+  return {
+    ok: false,
+    message:
+      `Too large to convert in time: the ${items.length} outputs together need about ` +
+      `${minutes(estimateMs)} of work, and the limit is ${minutes(ENCODE_TIME_LIMIT_MS)}; ` +
+      "split them over several jobs.",
+  };
 }
 
 function minutes(ms: number): string {

@@ -92,13 +92,22 @@ items need a person (accounts, money, legal, decisions).
   milestone needs them: Resonite's LZMA framing, the meaning of `HDRsRGB`, `LogLUV` and
   `RGBM`, licences of mesh tools (only if meshes are ever planned), basisu 3D ASTC.
   LZMA framing is no longer needed: the decision is a plain `.lzma` with no Resonite promise (`docs/research/lzma-crunch-and-images-binding.md` section 4.1).
-- **[Operator] Time LZMA on `standard-4`** after the next deploy: run the two `lzma` smoke
-  cases and one 16 MiB BC7 job, then replace `LZMA_MS_PER_MEBIBYTE` in `cost.ts` (now 900,
-  estimated from a desktop). Crunch speed waits until Crunch is revisited.
+- **LZMA on `standard-4`, measured 2026-12-12** (version bdfd9195, `xz -6`, BC7 DDS):
+
+  | Texture             | ctt          | xz            | xz per MiB    |
+  | ------------------- | ------------ | ------------- | ------------- |
+  | 16 MiB (three runs) | 1.2 to 1.7 s | 8.6 to 10.3 s | 535 to 644 ms |
+  | 21 MiB with mipmaps | 1.5 s        | 13.9 s        | 653 ms        |
+  | 85 MiB with mipmaps | 8.1 s        | 55.1 s        | 646 ms        |
+
+  `LZMA_MS_PER_MEBIBYTE` stays 900. Crunch speed waits until Crunch is revisited.
+
+- **[Operator] Deploy slice 2 of M5 and run the smoke cases on production.** The deploy
+  applies the new `jobs.results` migration.
 - **[Operator] Check the presets in the engines.** None was tried in Unity, Godot or a web
   loader. In particular: does a `unity` BC7 DDS import the right way up, and does Unity
   flip the other BC formats itself, as the preset assumes?
-- **[Operator] Choose the `web-ktx2` default for phones.** It writes BC formats, which most
-  phones cannot read. A phone default (ASTC 4x4 or ETC2) would need a second preset.
+- **[Operator] Try the `web-ktx2` phone file on a real phone** (ASTC 4x4). Phones with no
+  ASTC support would need an ETC2 file, which is not written.
 - **[Operator] Watch for the Media Transformations binding leaving beta** (flipbooks wait
   on it).
