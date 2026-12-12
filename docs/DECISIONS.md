@@ -614,3 +614,21 @@ One short entry per non-obvious choice. Newest at the bottom.
   message before any format rule. (6) The golden script and smoke-image pass the measured
   size to `planSteps`. (7) The cover and fill smoke cases use a generated 512x256 ramp, and
   smoke-image checks an edge pixel to tell a crop from a stretch.
+- 2026-12-11: M4 slice 1 local checks, converter image, Ryzen 7 9800X3D. All 14 prepare
+  smoke cases pass with the expected sizes; `png-box-cover` first failed only because the
+  test range was wrong (the centre crop of a 512x256 ramp starts at source x 64, grey 32,
+  not 64; range now 24 to 45; fill reads near 0). The golden corpus matched: 90 cases, 0
+  differences, on the same CPU kind as the recorded goldens (no variant needed). Behaviour
+  checked by hand: `--linear` shrinks a 1-pixel black and white checker to grey 188, without
+  it 128; `--no-rotate` keeps a 512x256 JPEG with EXIF orientation 6 at 100x50 where the
+  default turns it to 50x100; `--size force` gives exactly the size asked, enlarging too;
+  `embed --extend black` gives 0 0 0 0 outside an RGBA image and 0 0 0 outside an RGB one.
+- 2026-12-11: Measured decode plus resize time, same machine, to 1024x1024: PNG 4 MP 86 to
+  90 ms per megapixel, PNG 17 MP 71, PNG 67 MP 48, WebP 17 MP 18, AVIF 1 MP (fox) 310 to
+  390 (including two process start-ups), enlarging 512 to 8192 about 58 per output
+  megapixel, embed onto 8192x8192 about 1 s. `DECODE_RESIZE_MS_PER_MEGAPIXEL` is now 800:
+  the highest figure (310) times 2.5 for slower production CPUs, rounded up. The source
+  limit then adds at most about 215 s to a job. The time to enlarge a tiny source is not
+  counted (about 4 s at the pixel limit here, about 10 s in production); the pixel limit
+  bounds it. No large AVIF could be made here (the image has no AV1 encoder), so the AVIF
+  figure rests on one 1 MP file. Production figures are still to be measured.

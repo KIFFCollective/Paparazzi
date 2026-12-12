@@ -83,11 +83,16 @@ export const MS_PER_MEGAPIXEL: Record<CostGroup, Record<Quality, number>> = {
 
 /**
  * Milliseconds per megapixel of source for decoding it and resizing it with libvips
- * (prepare step). NOT MEASURED: a deliberately high guess (several times what vips
- * needs for a PNG on a fast machine) so that the check errs towards refusing. Measure it
- * with the first production smoke run of the M4 cases and replace it (docs/TODO.md).
+ * (the prepare step). Measured 2026-12-11 in the converter image on a Ryzen 7 9800X3D,
+ * `vips thumbnail --linear` to 1024x1024, three runs each: PNG 48 to 90 (the 8k and 2k
+ * brick), WebP 18, and AVIF about 310 for a 1 MP photo (`vips copy` to PNG, then the
+ * resize; part of that is the fixed start-up of two processes). Enlarging 512 to 8192 took
+ * 58 per output megapixel. Production CPUs run these tools about 2.5 times slower than
+ * this machine (SPEC 3.4), and the AVIF figure is the highest, so the constant is
+ * 310 x 2.5 rounded up. It errs towards refusing; replace it with a production figure
+ * after the first M4 production smoke run (docs/TODO.md).
  */
-export const DECODE_RESIZE_MS_PER_MEGAPIXEL = 60;
+export const DECODE_RESIZE_MS_PER_MEGAPIXEL = 800;
 
 export type InputSize = { width: number; height: number; layers: number };
 

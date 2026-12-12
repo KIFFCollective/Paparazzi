@@ -98,7 +98,7 @@ export const CASES: SmokeCase[] = [
     fixture: "ramp_512x256.png",
     output: { format: "bc7", width: 300, height: 200, fit: "cover" },
     expectSize: { width: 300, height: 200 },
-    expectPixel: { x: 0, y: 100, min: 40, max: 90 },
+    expectPixel: { x: 0, y: 100, min: 24, max: 45 },
   },
   {
     name: "png-box-fill-bc7-dds",
