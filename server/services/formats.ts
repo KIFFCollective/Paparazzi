@@ -131,3 +131,29 @@ export function supercompressionChoices(format: FormatInfo): readonly string[] {
   if (format.id === "uastc_hdr_6x6") return ["none"];
   return format.tool === "basisu" ? ["none", "zstd"] : ["none", "zstd", "zlib"];
 }
+
+/** Formats that store fewer than four channels, by how many they keep. */
+const STORED_CHANNELS: Readonly<Record<string, number>> = {
+  bc4: 1,
+  bc4s: 1,
+  eac_r: 1,
+  r8unorm: 1,
+  r16unorm: 1,
+  r16float: 1,
+  bc5: 2,
+  bc5s: 2,
+  eac_rg: 2,
+  rg8unorm: 2,
+  rg16float: 2,
+  bc6h: 3,
+  bc6hsf: 3,
+  etc1: 3,
+  etc2_rgb: 3,
+  rg11b10ufloat: 3,
+  rgb9e5ufloat: 3,
+};
+
+/** How many channels a format stores: 4 unless it is listed above. */
+export function storedChannels(format: FormatInfo): number {
+  return STORED_CHANNELS[format.id] ?? 4;
+}

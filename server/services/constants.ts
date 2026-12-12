@@ -20,3 +20,38 @@ export const MAX_TARGET_PIXELS = 8192 * 8192;
  * decodes to 3.6 billion pixels, so the limit is on the measured size, not the file size.
  */
 export const MAX_SOURCE_PIXELS = 4 * MAX_TARGET_PIXELS;
+
+/** A cubemap has six faces. Also the layer count of a cubemap made by ctt. */
+export const CUBEMAP_FACES = 6;
+
+/** Bytes of one pixel in the float cubemap ctt makes first: four 32-bit channels. */
+export const FLOAT_BYTES_PER_PIXEL = 16;
+
+/**
+ * Most memory the float faces of a panorama projection may take (512 MiB). ctt holds six
+ * rgba32float faces before it encodes, so this bounds `cubemapFaceSize` (2364).
+ */
+export const MAX_PROJECTION_BYTES = 512 * 1024 * 1024;
+
+/**
+ * Largest cubemap face edge: the smaller of two limits. Six faces may not pass
+ * `MAX_TARGET_PIXELS` (3344 a side), and the six float faces of the projection may not pass
+ * `MAX_PROJECTION_BYTES` (2364 a side), which is the one that applies.
+ */
+export const MAX_CUBEMAP_FACE_SIZE = Math.floor(
+  Math.sqrt(
+    Math.min(MAX_TARGET_PIXELS, MAX_PROJECTION_BYTES / FLOAT_BYTES_PER_PIXEL) / CUBEMAP_FACES,
+  ),
+);
+
+/** A swizzle names one source for each of the four output channels (ctt `--swizzle`). */
+export const SWIZZLE_LENGTH = 4;
+
+/** `r`, `g`, `b` and `a` copy that source channel; `0` and `1` write a constant. */
+export const SWIZZLE_CHARACTERS = "rgba01";
+
+/**
+ * The swizzle that makes the BC3nm normal map layout from an RG normal map: red is
+ * cleared, green stays, blue is a copy of green, and alpha takes the red (X) channel.
+ */
+export const BC3NM_SWIZZLE = "0ggr";

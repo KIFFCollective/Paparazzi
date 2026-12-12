@@ -632,3 +632,51 @@ One short entry per non-obvious choice. Newest at the bottom.
   counted (about 4 s at the pixel limit here, about 10 s in production); the pixel limit
   bounds it. No large AVIF could be made here (the image has no AV1 encoder), so the AVIF
   figure rests on one 1 MP file. Production figures are still to be measured.
+- 2026-12-11: M4 slice 2 (swizzle, normalLayout, cubemapFaceSize). `swizzle` is a strict
+  four-character string from `rgba01` (zod regex, so nothing else reaches ctt's argument
+  array). It is ctt formats only; basisu has no swizzle here and the request is refused.
+- 2026-12-11: Measured in the converter image: ctt with `--swizzle` on an RGB PNG divides
+  the colour by a swizzled-in alpha (`0ggr` gave 0,255,255,129 from 128,129,242), because
+  it converts alpha modes in float. `--input-alpha opaque` writes the channels exactly as
+  asked (0,129,129,129), so every swizzle sends it, and `alpha` cannot be combined with a
+  swizzle. Tradeoff, flagged: a source that has real alpha is also read as opaque when it
+  is swizzled, so its colour is not premultiplied for mipmapping; the KTX2 alpha flag of a
+  swizzled output reads "opaque". Unverified in a real engine.
+- 2026-12-11: `normalLayout: "bc3nm"` is built with ctt's swizzle `0ggr` (red 0, green,
+  blue = green, alpha = red), not with the libvips prepare step: ctt does it in the encode
+  pass with no extra file and works for any source and with maxSize. It picks `bc3` and
+  `linear`; another format is refused. `rg` is the old behaviour and adds nothing. The smoke
+  case `normal-swizzle-0ggr-rgba8-dds` reads the texels back and matches the source;
+  the BC3 files themselves were not decoded (no decoder in the image).
+- 2026-12-11: `cubemapFaceSize` is limited to 3344, the largest edge where six faces stay
+  within `MAX_TARGET_PIXELS`. The cost check uses six faces of that size when it is set,
+  because the output is what is encoded; the source-size limit and the decode and resize cost
+  of slice 1 are unchanged. It is refused without a panorama cubemap (ctt allows it only
+  with `--cubemap-layout equirectangular`).
+- 2026-12-11: HDR resize by choosing a ctt mip level: tested, does not work, stays
+  rejected. On `sky_1k.exr`, `ctt --mipmap --mipmap-count 3 -f rgba16float` writes
+  1024x512 as the base with two smaller levels after it; re-reading that DDS keeps the
+  1024x512 base, and `--mipmap-count 1` or a BC6H encode again gives 1024x512. ctt has no
+  option to start at a lower level, so only a new tool (a mip extractor) could do it, which
+  is outside this milestone. basisu has `-resample`, but only for the ASTC HDR formats;
+  not explored.
+- 2026-12-11: M4 slice 2 local checks (Ryzen 7 9800X3D): all 48 smoke cases pass, including
+  10 new ones; the golden corpus gives 90 cases, 0 differences with no variant. Not run on
+  production.
+- 2026-12-11: M4 slice 2 review fixes. (1) A panorama cubemap is decoded and projected
+  whole, so it now has the source limit (`MAX_SOURCE_PIXELS`) and the decode cost whether
+  or not it resizes. A 20000x20000 PNG with only `cubemapFaceSize` was costed at about 3 ms
+  and accepted; it is refused. The checks moved into one function, `checkJobSize` in
+  `cost.ts`, which convert.ts calls and the tests call directly. The target-size limit still
+  applies only when a prepare option was given, so a large unresized panorama is not newly
+  refused for its size. Panorama jobs now also pay the decode cost, so a few more large
+  panoramas may be refused by the cost check than before. (2) The two tests that asserted
+  the undercount were replaced with tests of `checkJobSize`. (3) ctt projects to six
+  rgba32float faces before encoding, which the estimate missed. Both fixes were made: the
+  projection is costed (230 ms per megapixel, the rgba32float figure) and the face cap is
+  lowered so those faces stay within 512 MiB (16 bytes a pixel): `MAX_CUBEMAP_FACE_SIZE` is
+  2364, not 3344. (4) `swizzle` is refused for formats that store fewer than four channels
+  (BC4, BC5, BC6H, EAC, ETC1, ETC2 RGB, and the one to three channel uncompressed formats),
+  because B and A would be dropped without a word. (5) The "every ctt source" test now says
+  it tries PNG, JPEG and EXR; a DDS or KTX2 source with a swizzle fails at ctt for a
+  compressed input (ISSUES, ctt draft, pre-existing) and is not tried.

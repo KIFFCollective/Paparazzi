@@ -337,6 +337,26 @@ flowchart LR
     check also adds decoding and resizing time for the source.
   - The BC odd-size warning still applies to the result; nothing is padded
     to a multiple of 4.
+- Channel and cubemap options (M4 slice 2, decided 2026-12-11).
+  - `swizzle`: exactly four characters from `rgba01`, one per output channel in
+    the order red, green, blue, alpha. `r`, `g`, `b` and `a` copy that source
+    channel, `0` and `1` write a constant. ctt formats that store four channels only (not BC4, BC5, BC6H, EAC, ETC1, ETC2 RGB or the one to three channel uncompressed formats). Passed as
+    `--swizzle` with `--input-alpha opaque`, because ctt otherwise divides the
+    colour by a swizzled-in alpha (measured, DECISIONS 2026-12-11), so the
+    channels are written as given. For the same reason `alpha` cannot be
+    combined with a swizzle.
+  - `normalLayout`, only with `usage: "normal"`: `rg` (default, BC5) or `bc3nm`
+    (BC3 with red moved to alpha, green copied to blue and red cleared, which
+    is the swizzle `0ggr`). `bc3nm` fixes the format to `bc3` and cannot be
+    combined with `swizzle` or `alpha`. It is only the channel layout; the
+    Resonite `IsNormalMap` flag and variant files are not made.
+  - `cubemapFaceSize`, only with cubemap `panorama`: the edge of each face in
+    pixels, 1 to 2364 (`MAX_CUBEMAP_FACE_SIZE`, so the six float faces of the projection stay within 512 MiB, and six faces within
+    `MAX_TARGET_PIXELS`). Passed as `--cubemap-face-size`, also to the float
+    cubemap made before basisu. Default: a quarter of the panorama's width.
+    The cost check uses six faces of this size, not the panorama.
+  - Resize options on EXR and Radiance sources stay rejected: ctt has no way
+    to start a texture at a lower mip level (DECISIONS 2026-12-11).
 - `quality` mapping (measured locally in M0 and on Cloudflare in M1b; kept
   as is, see below):
 

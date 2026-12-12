@@ -128,7 +128,7 @@ export function sourceSizeProblem(size: Size, layers: number): string | undefine
   const frames = layers > 1 ? ` x ${layers} frames` : "";
   return (
     `The source is ${size.width}x${size.height}${frames}, over the limit of ${MAX_SOURCE_PIXELS} ` +
-    "pixels for a job that resizes. Shrink the source first, or leave out the resize options."
+    "pixels for a job that resizes or projects a panorama. Shrink the source first, or leave out the resize options."
   );
 }
 
