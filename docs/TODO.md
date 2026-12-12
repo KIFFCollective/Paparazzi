@@ -76,14 +76,18 @@ items need a person (accounts, money, legal, decisions).
 - **[Operator] Test DDS import in Resonite by hand** before the `resonite-like` preset
   ships (M5): does Resonite keep the BCn data and custom mipmaps of an imported DDS, or
   re-encode it? Do not post anything to Resonite or its wiki for this.
-- **[Agent] Crunch licence and fork check** (SPEC 11) before M5 adds it: which fork
-  (Unity's has ETC2), licence, maintenance, build. Ask before adding it to the image.
-- **[Agent] Check Void support for the `images` binding** (and later `media`) in
-  `node_modules/void/docs/` before M6.
+- **[Agent] Crunch: deferred** (decided 2026-12-11). Licence and fork check is done
+  (`docs/research/lzma-crunch-and-images-binding.md`). Later, as an opt-in for Unity
+  users: ask the Operator to start Docker for a throwaway build trial of the Unity fork.
+  Do not add it to the image before that.
+- **[Agent] Images binding: confirmed on Void 1.14.0** (2026-12-11, scratch test). In M6,
+  declare it in `void.config.ts` and re-run the `.info()` check after any Void upgrade;
+  test other formats and files near 20 MB. The key is not in Void's docs.
 - **[Agent] Check unverified items from the research report, section 9**, as each
   milestone needs them: Resonite's LZMA framing, the meaning of `HDRsRGB`, `LogLUV` and
   `RGBM`, licences of mesh tools (only if meshes are ever planned), basisu 3D ASTC.
-- **[Agent] Measure Crunch speed** on `standard-4` with `bench-production.ts` and add it to
-  `cost.ts` (M5).
+  LZMA framing is no longer needed: the decision is a plain `.lzma` with no Resonite promise (`docs/research/lzma-crunch-and-images-binding.md` section 4.1).
+- **[Agent] Measure LZMA speed** (16 MiB BC7, preset 6) on `standard-4` in the M5 smoke run
+  and add it to `cost.ts`. Crunch speed waits until Crunch is revisited.
 - **[Operator] Watch for the Media Transformations binding leaving beta** (flipbooks wait
   on it).

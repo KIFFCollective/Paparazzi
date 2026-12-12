@@ -567,3 +567,9 @@ One short entry per non-obvious choice. Newest at the bottom.
   would build a `resource_metadata` URL that no route serves. This replaces the earlier
   stripping of any number of trailing slashes.
 - 2026-12-11: M2 is complete (MCP OAuth stage P5 done, production on Bouncer auth and signed links). Basis Universal outputs stay parked until users ask for them.
+- 2026-12-11: LZMA is a plain `.lzma` from `xz --format=lzma` at preset 6, described only
+  as a compressed binary; no Resonite promise. Crunch stays deferred, wanted later as an
+  opt-in for Unity users (DXT or ETC only, disk and download size only, CPU decompress at
+  load, slow and lossy). The images binding is used: Void 1.14.0 accepted
+  `cloudflare.images` in a scratch test, locally and deployed, though its docs omit it.
+  Details: `docs/research/lzma-crunch-and-images-binding.md`.
