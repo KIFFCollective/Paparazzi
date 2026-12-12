@@ -10,6 +10,7 @@ import { type JobView, getOwnedJob, resultFileName, submitJob, toJobView } from 
 import { LINK_TTL_SECONDS, signLink } from "./links.ts";
 import { createUploadSchema, jobIdSchema, submitJobSchema, uploadIdSchema } from "./options.ts";
 import type { Caller } from "./ownership.ts";
+import { listPresets } from "./presets.ts";
 import { readPartsFromPrimary } from "./primary.ts";
 import {
   type UploadView,
@@ -65,7 +66,7 @@ const INSTRUCTIONS =
   "Paparazzi converts images into GPU textures. Files move over plain HTTP, not through " +
   "MCP, using signed URLs that need no token or header: never ask the user for one. " +
   "1) create_upload with the file's name and exact size in bytes, then run the returned " +
-  "command in a POSIX shell (copy the file to the name in the command if it differs). 2) complete_upload. 3) submit_job (list_formats shows the choices). " +
+  "command in a POSIX shell (copy the file to the name in the command if it differs). 2) complete_upload. 3) submit_job (list_formats shows the choices, list_presets the named defaults). " +
   "4) Call get_job_status every few seconds until status is succeeded or failed. " +
   "5) get_result, then run the returned command. " +
   "If a job or result has warnings, tell the user each one. " +
@@ -135,6 +136,21 @@ export function buildMcpServer(context: McpContext): McpServer {
       answer(async () => {
         requirePermission(context, TEXTURES_READ);
         return listFormats();
+      }),
+  );
+
+  server.registerTool(
+    "list_presets",
+    {
+      description:
+        "Named defaults for an output (unity, godot, web-ktx2). Set preset on a submit_job " +
+        "output; options you set yourself override it.",
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      answer(async () => {
+        requirePermission(context, TEXTURES_READ);
+        return listPresets();
       }),
   );
 
@@ -218,7 +234,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     {
       description:
         "Convert a complete upload into a GPU texture. inputs is [uploadId]; outputs is one output " +
-        "spec (format or usage, plus options from list_formats). Returns the job; poll " +
+        "spec (format or usage, plus options from list_formats, or a preset from list_presets). Returns the job; poll " +
         "get_job_status until status is succeeded or failed.",
       inputSchema: submitJobSchema,
     },

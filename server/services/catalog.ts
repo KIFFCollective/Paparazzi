@@ -11,6 +11,7 @@ import { FORMATS, UNAVAILABLE_FORMATS, supercompressionChoices } from "./formats
 import {
   ALPHA_MODES,
   COLOR_SPACES,
+  COMPRESSIONS,
   CUBEMAP_LAYOUTS,
   FRAME_MODES,
   MAX_FRAMES,
@@ -21,6 +22,7 @@ import {
 } from "./options.ts";
 import { FITS, POWER_OF_TWO_METHODS, POWER_OF_TWO_MODES } from "./prepare.ts";
 import { PART_SIZE } from "./multipart.ts";
+import { EXPOSED_PRESET_NAMES } from "./presets.ts";
 
 // What GET /api/formats (and the MCP list_formats tool, M1b) return: everything a
 // client needs to build a valid job without trial and error (docs/SPEC.md 7).
@@ -59,7 +61,15 @@ export function listFormats() {
       powerOfTwo: POWER_OF_TWO_MODES,
       powerOfTwoMethod: POWER_OF_TWO_METHODS,
       normalLayout: NORMAL_LAYOUTS,
+      compression: COMPRESSIONS,
     },
+    compressionOptions: {
+      lzma:
+        "Wraps the finished DDS or KTX2 in a standard .lzma file (xz, preset 6): a compressed binary that " +
+        "must be decompressed before use. Adds time to the job. Default: none.",
+    },
+    // Named defaults for an output; GET /api/presets describes them.
+    presets: EXPOSED_PRESET_NAMES,
     // Sizes are whole numbers of pixels from 1 up to limits.maxTargetDimension.
     sizeOptions: {
       maxSize: "Longest side in pixels. Only shrinks: a smaller image is left alone.",
@@ -86,7 +96,7 @@ export function listFormats() {
         "the format is bc3 and cannot be changed. Cannot be combined with swizzle or alpha.",
       cubemapFaceSize:
         `Only with cubemap "panorama". The edge of each cubemap face in pixels, 1 to ${MAX_CUBEMAP_FACE_SIZE}. ` +
-        "Default: a quarter of the panorama's width.",
+        "Default: a quarter of the panorama's width; if that is over the limit the job fails, so set this or use maxSize.",
     },
     rules: [
       "swizzle needs exactly four characters from rgba01, and cannot be combined with alpha or normalLayout bc3nm.",

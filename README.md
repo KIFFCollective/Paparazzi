@@ -6,7 +6,7 @@ over an HTTP API and as an MCP server for AI clients. Free software under
 AGPL-3.0-or-later.
 
 **Status:** M1 done (it works end to end, deployed). M2 (safe to open: API keys,
-ownership checks) is next. Until then every route but health and formats needs a JWT
+ownership checks) is next. Until then every route but health, formats and presets needs a JWT
 signed with your `JWT_SECRET`, so keep it to yourself. See `docs/SPEC.md` for the
 design and `docs/roadmap/v1.md` for the plan.
 

@@ -157,3 +157,34 @@ const STORED_CHANNELS: Readonly<Record<string, number>> = {
 export function storedChannels(format: FormatInfo): number {
   return STORED_CHANNELS[format.id] ?? 4;
 }
+
+/** Bytes per pixel of the uncompressed formats. */
+const UNCOMPRESSED_BYTES: Readonly<Record<(typeof UNCOMPRESSED)[number], number>> = {
+  rgba8unorm: 4,
+  bgra8unorm: 4,
+  r8unorm: 1,
+  rg8unorm: 2,
+  r16unorm: 2,
+  rgba16unorm: 8,
+  r16float: 2,
+  rg16float: 4,
+  rgba16float: 8,
+  rgba32float: 16,
+  rg11b10ufloat: 4,
+  rgb9e5ufloat: 4,
+};
+
+/**
+ * The most bytes a pixel takes in the written file, before any supercompression, for the
+ * cost of compressing that file (cost.ts).
+ */
+export function bytesPerPixel(formatId: string): number {
+  if (formatId in UNCOMPRESSED_BYTES) {
+    return UNCOMPRESSED_BYTES[formatId as keyof typeof UNCOMPRESSED_BYTES];
+  }
+  // An ASTC block is 16 bytes whatever its size.
+  const astc = formatId.match(/(\d+)x(\d+)$/);
+  if (astc) return 16 / (Number(astc[1]) * Number(astc[2]));
+  const halfByte = ["bc1", "bc4", "bc4s", "etc1", "etc2_rgb", "eac_r"];
+  return halfByte.includes(formatId) ? 0.5 : 1;
+}

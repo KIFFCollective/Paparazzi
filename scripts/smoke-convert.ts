@@ -21,7 +21,10 @@ const { authorization, api, upload, waitForJob } = createClient(
 );
 
 /** Downloads the result in full and as a 100-byte range; checks sizes and headers. */
-async function checkDownload(job: JobView, expectSize?: SmokeCase["expectSize"]): Promise<string> {
+async function checkDownload(job: JobView, smoke: SmokeCase): Promise<string> {
+  const lzma = smoke.output.compression === "lzma";
+  // A wrapped texture's header cannot be read without decompressing it.
+  const expectSize = lzma ? undefined : smoke.expectSize;
   const url = `${baseUrl}${job.resultUrl}`;
   const full = await fetch(url, { headers: { authorization } });
   const bytes = (await full.arrayBuffer()).byteLength;
@@ -31,6 +34,14 @@ async function checkDownload(job: JobView, expectSize?: SmokeCase["expectSize"])
   if (full.headers.get("x-content-type-options") !== "nosniff") problems.push("no nosniff");
   if (!full.headers.get("content-disposition")?.startsWith("attachment"))
     problems.push("not attachment");
+  if (lzma) {
+    // The .lzma header of xz: properties 5d, an 8 MiB dictionary, size unknown.
+    const head = new Uint8Array(
+      await (await fetch(url, { headers: { authorization, range: "bytes=0-12" } })).arrayBuffer(),
+    );
+    const hex = Buffer.from(head).toString("hex");
+    if (hex !== "5d00008000ffffffffffffffff") problems.push(`lzma header ${hex}`);
+  }
 
   const ranged = await fetch(url, { headers: { authorization, range: "bytes=0-99" } });
   const rangedBytes = (await ranged.arrayBuffer()).byteLength;
@@ -69,7 +80,7 @@ for (const smoke of CASES) {
       continue;
     }
     const kib = Math.round((job.outputBytes ?? 0) / 1024);
-    const download = await checkDownload(job, smoke.expectSize);
+    const download = await checkDownload(job, smoke);
     console.log(
       `${smoke.name} | ${source.kind} | ok ${kib} KiB | ${download} | ${tools} | ${wall}`,
     );

@@ -655,6 +655,7 @@ describe("the route files' permission wiring", () => {
       TEXTURES_READ,
       TEXTURES_READ,
       TEXTURES_READ,
+      TEXTURES_READ,
     ]);
   });
 
@@ -677,11 +678,12 @@ describe("the route files' permission wiring", () => {
     expect(requireCallerPermissions("requireCaller()", values)).toEqual(["?"]);
   });
 
-  it("health, formats and the OAuth metadata route stay public; the probe route keeps its own gate", () => {
+  it("health, formats, presets and the OAuth metadata route stay public; the probe route keeps its own gate", () => {
     const root = join(import.meta.dirname, "..", "routes", "api");
     const publicFiles = [
       join(root, "health.ts"),
       join(root, "formats.ts"),
+      join(root, "presets.ts"),
       // The MCP discovery document (RFC 9728) is public by design (stage P2).
       join(import.meta.dirname, "..", "routes", ".well-known", "oauth-protected-resource.ts"),
     ].map((file) => ({
@@ -691,6 +693,7 @@ describe("the route files' permission wiring", () => {
     expect(publicFiles).toEqual([
       { file: join(root, "health.ts"), gated: false },
       { file: join(root, "formats.ts"), gated: false },
+      { file: join(root, "presets.ts"), gated: false },
       {
         file: join(
           import.meta.dirname,

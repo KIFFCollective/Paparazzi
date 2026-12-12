@@ -314,5 +314,6 @@ export function jobPlan(job: Job): { source: SourceInfo; output: ResolvedOutput 
 /** The download file name: the job ID plus the container's extension. */
 export function resultFileName(job: Job): string {
   const output = jobPlan(job).output;
-  return `${job.id}.${output.container}`;
+  const suffix = output.compression === "lzma" ? ".lzma" : "";
+  return `${job.id}.${output.container}${suffix}`;
 }
