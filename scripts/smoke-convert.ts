@@ -10,7 +10,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type JobView, apiCredential, createClient } from "./api-client.ts";
-import { CASES } from "./cases.ts";
+import { readImageSize } from "../container/tools/image-size-headers.ts";
+import { CASES, type SmokeCase } from "./cases.ts";
 
 const baseUrl = process.argv[2] ?? "http://localhost:5173";
 const only = new Set(process.argv.slice(3));
@@ -20,7 +21,7 @@ const { authorization, api, upload, waitForJob } = createClient(
 );
 
 /** Downloads the result in full and as a 100-byte range; checks sizes and headers. */
-async function checkDownload(job: JobView): Promise<string> {
+async function checkDownload(job: JobView, expectSize?: SmokeCase["expectSize"]): Promise<string> {
   const url = `${baseUrl}${job.resultUrl}`;
   const full = await fetch(url, { headers: { authorization } });
   const bytes = (await full.arrayBuffer()).byteLength;
@@ -35,6 +36,18 @@ async function checkDownload(job: JobView): Promise<string> {
   const rangedBytes = (await ranged.arrayBuffer()).byteLength;
   if (ranged.status !== 206 || rangedBytes !== 100)
     problems.push(`range ${ranged.status}/${rangedBytes}`);
+  if (expectSize) {
+    // The first bytes hold the DDS or KTX2 header, which carries the size.
+    const headResponse = await fetch(url, { headers: { authorization, range: "bytes=0-255" } });
+    const head = new Uint8Array(await headResponse.arrayBuffer());
+    const container = new TextDecoder().decode(head.subarray(0, 4)) === "DDS " ? "dds" : "ktx2";
+    const written = readImageSize(container, head);
+    if (written.width !== expectSize.width || written.height !== expectSize.height) {
+      problems.push(
+        `size ${written.width}x${written.height}, wanted ${expectSize.width}x${expectSize.height}`,
+      );
+    }
+  }
   return problems.length === 0 ? "download ok" : `DOWNLOAD ${problems.join(", ")}`;
 }
 
@@ -56,7 +69,7 @@ for (const smoke of CASES) {
       continue;
     }
     const kib = Math.round((job.outputBytes ?? 0) / 1024);
-    const download = await checkDownload(job);
+    const download = await checkDownload(job, smoke.expectSize);
     console.log(
       `${smoke.name} | ${source.kind} | ok ${kib} KiB | ${download} | ${tools} | ${wall}`,
     );

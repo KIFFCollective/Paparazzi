@@ -191,3 +191,128 @@ describe("request schemas", () => {
     expect(createUploadSchema.safeParse({ fileName: "a.png", size: 2 ** 40 }).success).toBe(false);
   });
 });
+
+describe("resolveOutput: resize and power of two", () => {
+  it("stores nothing for a request without them", () => {
+    const { output } = resolve({ powerOfTwo: "none" });
+    expect(output).not.toHaveProperty("powerOfTwo");
+    expect(output).not.toHaveProperty("maxSize");
+  });
+
+  it("stores maxSize", () => {
+    expect(resolve({ maxSize: 1024 }).output.maxSize).toBe(1024);
+  });
+
+  it("stores width and height with fit defaulting to contain", () => {
+    expect(resolve({ width: 512, height: 256 }).output).toMatchObject({
+      width: 512,
+      height: 256,
+      fit: "contain",
+    });
+    expect(resolve({ width: 512, height: 256, fit: "cover" }).output.fit).toBe("cover");
+  });
+
+  it("stores powerOfTwo with the method defaulting to stretch", () => {
+    expect(resolve({ powerOfTwo: "nearest" }).output).toMatchObject({
+      powerOfTwo: "nearest",
+      powerOfTwoMethod: "stretch",
+    });
+    expect(resolve({ powerOfTwo: "up", powerOfTwoMethod: "pad" }).output.powerOfTwoMethod).toBe(
+      "pad",
+    );
+  });
+
+  it("works for every source libvips can read, including animations", () => {
+    for (const kind of ["png", "jpeg", "tiff", "gif", "webp", "avif", "jxl"] as const) {
+      const source: SourceInfo = { kind, dynamicRange: "sdr", mayBeAnimated: false };
+      expect(resolve({ maxSize: 64 }, source).output.maxSize).toBe(64);
+    }
+    expect(resolve({ maxSize: 64 }, GIF).output.maxSize).toBe(64);
+  });
+
+  it("rejects maxSize together with width or height", () => {
+    expect(rejection({ maxSize: 64, width: 64, height: 64 }).issues[0].path).toBe(
+      "outputs.0.maxSize",
+    );
+  });
+
+  it("rejects width without height and height without width", () => {
+    expect(rejection({ width: 64 }).issues[0]).toMatchObject({ path: "outputs.0.height" });
+    expect(rejection({ height: 64 }).issues[0]).toMatchObject({ path: "outputs.0.width" });
+  });
+
+  it("rejects fit without a box", () => {
+    expect(rejection({ fit: "cover" }).issues[0].path).toBe("outputs.0.fit");
+    expect(rejection({ maxSize: 64, fit: "cover" }).issues[0].path).toBe("outputs.0.fit");
+  });
+
+  it("rejects powerOfTwoMethod without a rounding mode", () => {
+    expect(rejection({ powerOfTwoMethod: "pad" }).issues[0].path).toBe(
+      "outputs.0.powerOfTwoMethod",
+    );
+    expect(rejection({ powerOfTwo: "none", powerOfTwoMethod: "pad" }).issues[0].path).toBe(
+      "outputs.0.powerOfTwoMethod",
+    );
+  });
+
+  it("rejects a box over the pixel limit even when each side is allowed", () => {
+    const error = rejection({ width: 16384, height: 16384 });
+    expect(error.issues[0].path).toBe("outputs.0.width");
+    expect(error.issues[0].message).toContain("pixels");
+  });
+
+  it("rejects resizing HDR sources with a clear message (DECISIONS 2026-12-09)", () => {
+    for (const spec of [{ maxSize: 64 }, { width: 8, height: 8 }, { powerOfTwo: "up" as const }]) {
+      const error = rejection({ ...spec, usage: "hdr" }, EXR);
+      expect(error.issues[0].message).toContain("Resizing HDR sources is not available");
+    }
+    const radiance: SourceInfo = { kind: "radiance", dynamicRange: "hdr", mayBeAnimated: false };
+    expect(rejection({ maxSize: 64, usage: "hdr" }, radiance).issues[0].message).toContain(
+      "radiance",
+    );
+  });
+
+  it("rejects sources no tool can resize", () => {
+    const bmp: SourceInfo = { kind: "bmp", dynamicRange: "sdr", mayBeAnimated: false };
+    expect(rejection({ maxSize: 64 }, bmp).issues[0].message).toContain("bmp");
+    expect(rejection({ maxSize: 64 }, DDS_SDR).issues[0].message).toContain("dds");
+    expect(rejection({ maxSize: 64, format: "bc6h" }, DDS_HDR).issues[0].message).toContain("dds");
+  });
+
+  it("lets a cubemap use maxSize but not a box or powerOfTwo", () => {
+    expect(resolve({ cubemap: "panorama", maxSize: 2048 }).output.maxSize).toBe(2048);
+    expect(rejection({ cubemap: "panorama", width: 64, height: 32 }).issues[0].path).toBe(
+      "outputs.0.width",
+    );
+    expect(rejection({ cubemap: "panorama", powerOfTwo: "up" }).issues[0].path).toBe(
+      "outputs.0.powerOfTwo",
+    );
+  });
+});
+
+describe("submitJobSchema: size fields", () => {
+  const upload = "3f0c7f0e-6a2b-4c53-9a43-0d2c5f6b8a11";
+  const parse = (output: object) =>
+    submitJobSchema.safeParse({ inputs: [upload], outputs: [output] });
+
+  it("accepts whole numbers from 1 to the largest side", () => {
+    expect(parse({ maxSize: 1 }).success).toBe(true);
+    expect(parse({ maxSize: 16384 }).success).toBe(true);
+  });
+
+  it.each([0, -5, 1.5, 16385, "512", Number.NaN])("rejects maxSize %s", (value) => {
+    expect(parse({ maxSize: value }).success).toBe(false);
+  });
+
+  it("rejects zero and negative width and height", () => {
+    expect(parse({ width: 0, height: 10 }).success).toBe(false);
+    expect(parse({ width: 10, height: -1 }).success).toBe(false);
+  });
+
+  it("rejects unknown enum values and unknown fields", () => {
+    expect(parse({ fit: "crop" }).success).toBe(false);
+    expect(parse({ powerOfTwo: "round" }).success).toBe(false);
+    expect(parse({ powerOfTwoMethod: "crop" }).success).toBe(false);
+    expect(parse({ scale: 2 }).success).toBe(false);
+  });
+});

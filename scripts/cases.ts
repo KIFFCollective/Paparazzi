@@ -4,7 +4,13 @@
 
 import type { OutputSpec } from "../server/services/options.ts";
 
-export type SmokeCase = { name: string; fixture: string; output: OutputSpec };
+export type SmokeCase = {
+  name: string;
+  fixture: string;
+  output: OutputSpec;
+  /** Size the written texture must have, checked by both smoke scripts when present. */
+  expectSize?: { width: number; height: number };
+};
 
 export const CASES: SmokeCase[] = [
   // SDR stills straight into ctt.
@@ -54,6 +60,94 @@ export const CASES: SmokeCase[] = [
     name: "panorama-astchdr6x6-cubemap-ktx2",
     fixture: "sky_1k.exr",
     output: { format: "astc_hdr_6x6", cubemap: "panorama" },
+  },
+  // The prepare step (M4): resize and power of two, by libvips before ctt.
+  {
+    name: "png-maxsize-bc7-dds",
+    fixture: "brick_2k.png",
+    output: { format: "bc7", maxSize: 512 },
+    expectSize: { width: 512, height: 512 },
+  },
+  {
+    name: "jpeg-maxsize-bc1-dds",
+    fixture: "brick_512.jpg",
+    output: { format: "bc1", maxSize: 256 },
+    expectSize: { width: 256, height: 256 },
+  },
+  {
+    name: "normal-maxsize-bc5-dds",
+    fixture: "brick_normal_2k.png",
+    output: { usage: "normal", maxSize: 512 },
+    expectSize: { width: 512, height: 512 },
+  },
+  {
+    name: "png-box-contain-bc7-dds",
+    fixture: "brick_512.png",
+    output: { format: "bc7", width: 300, height: 200, fit: "contain" },
+    expectSize: { width: 200, height: 200 },
+  },
+  {
+    name: "png-box-cover-bc7-dds",
+    fixture: "brick_512.png",
+    output: { format: "bc7", width: 300, height: 200, fit: "cover" },
+    expectSize: { width: 300, height: 200 },
+  },
+  {
+    name: "png-box-fill-bc7-dds",
+    fixture: "brick_512.png",
+    output: { format: "bc7", width: 300, height: 200, fit: "fill" },
+    expectSize: { width: 300, height: 200 },
+  },
+  {
+    name: "png-box-enlarge-rgba8-dds",
+    fixture: "brick_512.png",
+    output: { format: "rgba8unorm", width: 1024, height: 1024 },
+    expectSize: { width: 1024, height: 1024 },
+  },
+  {
+    name: "png-pot-up-stretch-bc7-dds",
+    fixture: "brick_512.png",
+    output: {
+      format: "bc7",
+      width: 300,
+      height: 200,
+      fit: "fill",
+      powerOfTwo: "up",
+      powerOfTwoMethod: "stretch",
+    },
+    expectSize: { width: 512, height: 256 },
+  },
+  {
+    name: "png-pot-down-pad-bc7-dds",
+    fixture: "brick_512.png",
+    output: {
+      format: "bc7",
+      width: 300,
+      height: 200,
+      fit: "fill",
+      powerOfTwo: "down",
+      powerOfTwoMethod: "pad",
+    },
+    expectSize: { width: 256, height: 128 },
+  },
+  {
+    name: "png-pot-nearest-bc7-dds",
+    fixture: "brick_512.png",
+    output: { format: "bc7", width: 300, height: 200, fit: "fill", powerOfTwo: "nearest" },
+    expectSize: { width: 256, height: 256 },
+  },
+  {
+    name: "png-maxsize-flipy-bc7-dds",
+    fixture: "brick_2k.png",
+    output: { format: "bc7", maxSize: 256, flipY: true },
+    expectSize: { width: 256, height: 256 },
+  },
+  // Decoded first, then resized: AVIF and an animation (every frame the same size).
+  { name: "avif-maxsize-bc7-dds", fixture: "fox.avif", output: { format: "bc7", maxSize: 64 } },
+  {
+    name: "webp-anim-maxsize-bc7-array-dds",
+    fixture: "anim.webp",
+    output: { format: "bc7", maxSize: 32 },
   },
   // Existing textures re-encoded by ctt.
   { name: "dds-rgba8-to-bc1-dds", fixture: "brick_512_rgba8.dds", output: { format: "bc1" } },

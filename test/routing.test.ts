@@ -339,3 +339,84 @@ describe("parseImageSize", () => {
     expect(() => parseImageSize("vipsheader: not a known file format")).toThrow(/image size/);
   });
 });
+
+describe("resize and power of two before the encoder", () => {
+  const size = { width: 2000, height: 1000 };
+
+  it("resizes, then encodes the resized file, in linear light for colour", () => {
+    expect(planSteps(job("png", { format: "bc7", maxSize: 512 }), { size })).toEqual([
+      {
+        tool: "vips",
+        args: [
+          "thumbnail",
+          "in.png",
+          "resized_0.png",
+          "512",
+          "--height",
+          "256",
+          "--size",
+          "force",
+          "--no-rotate",
+          "--linear",
+        ],
+      },
+      {
+        tool: "ctt",
+        args: ["resized_0.png", "-o", "out.dds", "-f", "bc7", "--quality", "basic", "--mipmap"],
+      },
+    ]);
+  });
+
+  it("does not use linear light for a normal map", () => {
+    const steps = planSteps(job("png", { usage: "normal", maxSize: 512 }), { size });
+    expect(steps[0].args).not.toContain("--linear");
+  });
+
+  it("makes no extra steps when the image is already small enough", () => {
+    const steps = planSteps(job("png", { maxSize: 4096 }), { size });
+    expect(steps.map((step) => step.tool)).toEqual(["ctt"]);
+  });
+
+  it("runs after decoding and before the flip", () => {
+    const steps = planSteps(job("avif", { maxSize: 512, flipY: true }), { size });
+    expect(steps.map((step) => `${step.tool} ${step.args[0]}`)).toEqual([
+      "vips copy",
+      "vips thumbnail",
+      "vips flip",
+      "ctt flipped_0.png",
+    ]);
+    expect(steps[1].args.slice(1, 3)).toEqual(["decoded.png", "resized_0.png"]);
+    expect(steps[2].args.slice(1, 2)).toEqual(["resized_0.png"]);
+  });
+
+  it("resizes every frame of an animation to the same size", () => {
+    const steps = planSteps(job("webp", { maxSize: 100 }, true), { frameCount: 2, size });
+    const thumbnails = steps.filter((step) => step.args[0] === "thumbnail");
+    expect(thumbnails.map((step) => step.args.slice(1, 3))).toEqual([
+      ["frame_0.png", "resized_0.png"],
+      ["frame_1.png", "resized_1.png"],
+    ]);
+    expect(new Set(thumbnails.map((step) => step.args.slice(3, 6).join(" "))).size).toBe(1);
+    expect(steps.at(-1)?.args.slice(0, 2)).toEqual(["resized_0.png", "resized_1.png"]);
+  });
+
+  it("pads to a power of two with embed", () => {
+    const steps = planSteps(job("png", { powerOfTwo: "up", powerOfTwoMethod: "pad" }), {
+      size: { width: 1000, height: 600 },
+    });
+    expect(steps[0]).toEqual({
+      tool: "vips",
+      args: ["embed", "in.png", "padded_0.png", "12", "212", "1024", "1024", "--extend", "black"],
+    });
+  });
+
+  it("needs the input's size to plan a resize", () => {
+    expect(() => planSteps(job("png", { maxSize: 512 }))).toThrow(/size/);
+  });
+
+  it("is unchanged without the new options", () => {
+    expect(planSteps(job("png", { format: "bc7" }), { size }).map((step) => step.tool)).toEqual([
+      "ctt",
+    ]);
+  });
+});

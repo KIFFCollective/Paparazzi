@@ -573,3 +573,30 @@ One short entry per non-obvious choice. Newest at the bottom.
   load, slow and lossy). The images binding is used: Void 1.14.0 accepted
   `cloudflare.images` in a scratch test, locally and deployed, though its docs omit it.
   Details: `docs/research/lzma-crunch-and-images-binding.md`.
+- 2026-12-11: M4 slice 1, resize and power of two. Done by `vips thumbnail` (with
+  `--size force` and a size we compute, so the result is exact; `--crop centre` for
+  `cover`), `--no-rotate` so EXIF is handled as it is without a resize, and `--linear`
+  unless the output is read as linear. Sources are the `flipY` set; EXR and Radiance get
+  the message from 2026-12-09, and BMP, DDS and KTX2 are refused as for `flipY`.
+- 2026-12-11: Field names are flat: `maxSize`, `width`, `height`, `fit`, `powerOfTwo`
+  and `powerOfTwoMethod` (`stretch` default, `pad`). Defaults are filled in only when a
+  field is asked for, so a job without them stores the same output as before and the
+  golden corpus is untouched. `maxSize` never enlarges; `width` and `height` may, and
+  `contain` keeps the shape, so one side can end up smaller than the box. Power of two
+  rounds after the resize, ties go up, and `pad` fills with transparent black (black
+  without alpha) and shrinks only what does not fit.
+- 2026-12-11: Limits in `server/services/constants.ts`: 16384 per side and 8192 x 8192
+  pixels per image. A box over the pixel limit is refused at submit. Anything that
+  depends on the input (`maxSize`, power of two) is checked in the job, right after the
+  measuring step and before the first resize, together with the cost check, which now
+  reads the prepared size. A one-pixel input can therefore be enlarged to at most 64
+  megapixels, and its cost is checked at that size. No separate limit on the enlarging
+  ratio; the pixel limit and the cost check cover it.
+- 2026-12-11: A cubemap source may use `maxSize` only. A box or power of two would
+  change the panorama's 2:1 shape or add padding that the projection would read as sky.
+  Tradeoff: simple rule over a cleverer one; relax it with `cubemapFaceSize` in slice 2
+  if needed.
+- 2026-12-11: Tradeoff, flagged: `cover` or a box followed by `powerOfTwo` resamples the
+  image twice (two thumbnails), which softens it slightly. One pass would need the
+  combined geometry in one command; kept two simple steps. Unverified: the new vips steps
+  were not run in the converter image in this slice (no Docker was started); see TODO.

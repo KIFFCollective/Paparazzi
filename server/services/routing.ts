@@ -1,5 +1,6 @@
 import type { CubemapLayout, MipFilter, Quality, ResolvedOutput, SourceInfo } from "./options.ts";
 import { MAX_FRAMES } from "./options.ts";
+import { type Size, prepareFileSteps, wantsPrepare } from "./prepare.ts";
 import type { InputKind } from "./sniff.ts";
 
 // Turns a resolved job into the commands to run inside the sandbox: the routing table
@@ -17,8 +18,11 @@ export const SPLIT_CUBEMAP_SCRIPT = "/opt/paparazzi/tools/split-cubemap-dds.ts";
 
 export type PlanJob = { source: SourceInfo; output: ResolvedOutput };
 
-/** Facts learned inside the sandbox before planning: the frame count of a GIF or WebP. */
-export type PlanInfo = { frameCount?: number };
+/**
+ * Facts learned inside the sandbox before planning: the frame count of a GIF or WebP,
+ * and the input's size, which the prepare step needs to work out its target sizes.
+ */
+export type PlanInfo = { frameCount?: number; size?: Size };
 
 const EXTENSION: Record<InputKind, string> = {
   png: "png",
@@ -119,12 +123,13 @@ export function parseImageSize(stdout: string): MeasuredSize {
 /** The full command list for a job. `info` carries the probe result where one ran. */
 export function planSteps(job: PlanJob, info: PlanInfo = {}): Step[] {
   const decode = decodeSteps(job, info);
-  const flip = job.output.flipY ? flipSteps(decode.files) : { steps: [], files: decode.files };
+  const prepare = prepareSteps(decode.files, job.output, info);
+  const flip = job.output.flipY ? flipSteps(prepare.files) : { steps: [], files: prepare.files };
   const encode =
     job.output.tool === "basisu"
       ? basisuSteps(flip.files, job.output)
       : [cttStep(flip.files, job.output)];
-  return [...decode.steps, ...flip.steps, ...encode];
+  return [...decode.steps, ...prepare.steps, ...flip.steps, ...encode];
 }
 
 // --- Stage 1: get the source into files the encoder reads ------------------------
@@ -167,7 +172,26 @@ function frameSteps(job: PlanJob, input: string, info: PlanInfo): Stage {
   return { steps, files };
 }
 
-// --- Stage 2: optional vertical flip ---------------------------------------------
+// --- Stage 2: optional resize and power of two ----------------------------------
+
+/**
+ * libvips resizes each file. Colour is shrunk in linear light unless the output is read
+ * as linear already (normal maps and masks are data, not colour, SPEC 3.4).
+ */
+function prepareSteps(files: string[], output: ResolvedOutput, info: PlanInfo): Stage {
+  if (!wantsPrepare(output)) return { steps: [], files };
+  if (!info.size) throw new Error("Resizing needs the input's size from the measuring step.");
+  const linearLight = output.colorSpace !== "linear";
+  const steps: Step[] = [];
+  const prepared = files.map((file, i) => {
+    const result = prepareFileSteps(file, i, info.size as Size, output, linearLight);
+    steps.push(...result.steps);
+    return result.file;
+  });
+  return { steps, files: prepared };
+}
+
+// --- Stage 3: optional vertical flip ---------------------------------------------
 
 /** No tool has a flip option, so libvips flips each file first (SPEC 3.3). */
 function flipSteps(files: string[]): Stage {
@@ -176,7 +200,7 @@ function flipSteps(files: string[]): Stage {
   return { steps, files: flipped };
 }
 
-// --- Stage 3: encode -------------------------------------------------------------
+// --- Stage 4: encode -------------------------------------------------------------
 
 const CTT_QUALITY: Record<Quality, string> = { fast: "fast", normal: "basic", high: "slow" };
 const CTT_LAYOUT: Record<CubemapLayout, string> = {

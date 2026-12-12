@@ -2,6 +2,7 @@ import { UsageLimit } from "void/limits";
 import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
 import { checkCost } from "./cost.ts";
+import { preparedSize, targetSizeProblem, wantsPrepare } from "./prepare.ts";
 import type { StepResult } from "./jobs.ts";
 import {
   type PlanJob,
@@ -154,14 +155,21 @@ async function runSteps(
     const measured = parseImageSize(
       await runStep(sandbox, measureStep(plan.source.kind), steps, signal),
     );
-    const size = { ...measured, layers: layersToEncode(plan, measured.layers, frameCount) };
+    // The encoder sees the prepared image, so the limits and the cost use its size.
+    const layers = layersToEncode(plan, measured.layers, frameCount);
+    const prepared = preparedSize(measured, plan.output);
+    if (wantsPrepare(plan.output)) {
+      const problem = targetSizeProblem(prepared);
+      if (problem) return { result: { ok: false, error: problem, steps }, sandboxStartedAt };
+    }
+    const size = { ...prepared, layers };
     const cost = checkCost(plan.output, size);
     if (!cost.ok) {
       return { result: { ok: false, error: cost.message, steps }, sandboxStartedAt };
     }
 
     // 3. The conversion steps, in order. Any non-zero exit stops the job.
-    for (const step of planSteps(plan, { frameCount })) {
+    for (const step of planSteps(plan, { frameCount, size: measured })) {
       stage = `running ${step.tool}`;
       await runStep(sandbox, step, steps, signal);
     }

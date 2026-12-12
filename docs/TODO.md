@@ -76,6 +76,11 @@ items need a person (accounts, money, legal, decisions).
 - **[Operator] Test DDS import in Resonite by hand** before the `resonite-like` preset
   ships (M5): does Resonite keep the BCn data and custom mipmaps of an imported DDS, or
   re-encode it? Do not post anything to Resonite or its wiki for this.
+- **[Operator] Run the M4 slice 1 smoke cases** (`png-maxsize-*`, `*-box-*`, `*-pot-*`,
+  `*-maxsize-*` in `scripts/cases.ts`) locally with Docker and on production. Not run in
+  slice 1 because they need the converter image. Check that `vips thumbnail --linear`,
+  `--no-rotate`, `--size force` and `vips embed --extend black` behave as the unit tests
+  assume, and that the golden corpus still matches (`scripts/golden.ts`, needs Docker).
 - **[Agent] Crunch: deferred** (decided 2026-12-11). Licence and fork check is done
   (`docs/research/lzma-crunch-and-images-binding.md`). Later, as an opt-in for Unity
   users: ask the Operator to start Docker for a throwaway build trial of the Unity fork.

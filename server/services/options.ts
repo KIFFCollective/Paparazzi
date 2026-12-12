@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_TARGET_DIMENSION, MAX_TARGET_PIXELS } from "./constants.ts";
 import { invalidField } from "./errors.ts";
 import {
   type Container,
@@ -10,6 +11,13 @@ import {
   findFormat,
   supercompressionChoices,
 } from "./formats.ts";
+import {
+  FITS,
+  POWER_OF_TWO_METHODS,
+  POWER_OF_TWO_MODES,
+  type Fit,
+  type PowerOfTwoMethod,
+} from "./prepare.ts";
 import type { DynamicRange, InputKind } from "./sniff.ts";
 
 // Request schemas and the rules that decide whether a requested output can be made
@@ -63,7 +71,22 @@ export const outputSpecSchema = z.strictObject({
   frames: z.enum(FRAME_MODES).optional(),
   cubemap: z.enum(CUBEMAP_LAYOUTS).optional(),
   flipY: z.boolean().optional(),
+  // The prepare step (SPEC 3.4). Whole numbers from 1 up to the largest texture side.
+  maxSize: targetSide().optional(),
+  width: targetSide().optional(),
+  height: targetSide().optional(),
+  fit: z.enum(FITS).optional(),
+  powerOfTwo: z.enum(POWER_OF_TWO_MODES).optional(),
+  powerOfTwoMethod: z.enum(POWER_OF_TWO_METHODS).optional(),
 });
+
+/** A side length: a whole number, at least 1, at most the largest texture side. */
+function targetSide() {
+  return z
+    .int("Sizes must be whole numbers.")
+    .min(1, "Sizes must be at least 1.")
+    .max(MAX_TARGET_DIMENSION, `Sizes are limited to ${MAX_TARGET_DIMENSION} pixels.`);
+}
 
 export type OutputSpec = z.infer<typeof outputSpecSchema>;
 
@@ -116,6 +139,13 @@ export type ResolvedOutput = {
   frames: FrameMode;
   cubemap?: CubemapLayout;
   flipY: boolean;
+  // Prepare step (prepare.ts). Each is present only when the request asked for it.
+  maxSize?: number;
+  width?: number;
+  height?: number;
+  fit?: Fit;
+  powerOfTwo?: "up" | "down" | "nearest";
+  powerOfTwoMethod?: PowerOfTwoMethod;
 };
 
 /** The format each usage picks when the caller names none (SPEC 3.4). */
@@ -248,7 +278,10 @@ export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string
     );
   }
 
-  // 8. Normal maps and masks hold data, not colors, so they are read as linear.
+  // 8. Resize and power of two.
+  const prepare = resolvePrepare(spec, source, field);
+
+  // 9. Normal maps and masks hold data, not colors, so they are read as linear.
   const colorSpace =
     spec.colorSpace ?? (usage === "normal" || usage === "mask" ? "linear" : undefined);
 
@@ -267,7 +300,84 @@ export function resolveOutput(spec: OutputSpec, source: SourceInfo, path: string
   if (colorSpace !== undefined) output.colorSpace = colorSpace;
   if (spec.alpha !== undefined) output.alpha = spec.alpha;
   if (spec.cubemap !== undefined) output.cubemap = spec.cubemap;
+  Object.assign(output, prepare);
   return { output, notes };
+}
+
+/** Sources libvips can resize. The HDR kinds are named in their own message below. */
+const RESIZABLE_SOURCES = FLIPPABLE_SOURCES;
+
+/** The prepare fields to store, after checking them against each other and the source. */
+function resolvePrepare(
+  spec: OutputSpec,
+  source: SourceInfo,
+  field: (name: string) => string,
+): Partial<ResolvedOutput> {
+  const { maxSize, width, height, fit, powerOfTwo, powerOfTwoMethod } = spec;
+  const powerOfTwoOn = powerOfTwo !== undefined && powerOfTwo !== "none";
+  const asked = [maxSize, width, height, fit].some((value) => value !== undefined) || powerOfTwoOn;
+
+  // Fields that only make sense together.
+  if (maxSize !== undefined && (width !== undefined || height !== undefined)) {
+    throw invalidField(field("maxSize"), "Use maxSize, or width and height, not both.");
+  }
+  if ((width === undefined) !== (height === undefined)) {
+    const missing = width === undefined ? "width" : "height";
+    throw invalidField(field(missing), "width and height go together: give both.");
+  }
+  if (fit !== undefined && width === undefined) {
+    throw invalidField(field("fit"), "fit needs width and height.");
+  }
+  if (powerOfTwoMethod !== undefined && !powerOfTwoOn) {
+    throw invalidField(
+      field("powerOfTwoMethod"),
+      'powerOfTwoMethod needs powerOfTwo set to "up", "down" or "nearest".',
+    );
+  }
+  if (width !== undefined && height !== undefined && width * height > MAX_TARGET_PIXELS) {
+    throw invalidField(
+      field("width"),
+      `${width}x${height} is over the limit of ${MAX_TARGET_PIXELS} pixels.`,
+    );
+  }
+  if (!asked) return {};
+
+  // The source must be one libvips can resize.
+  const firstField = field(
+    maxSize !== undefined ? "maxSize" : width !== undefined ? "width" : "powerOfTwo",
+  );
+  if (source.kind === "exr" || source.kind === "radiance") {
+    throw invalidField(
+      firstField,
+      `Resizing HDR sources is not available: libvips cannot read ${source.kind} files. ` +
+        "Leave out maxSize, width, height, fit and powerOfTwo.",
+    );
+  }
+  if (!RESIZABLE_SOURCES.includes(source.kind)) {
+    throw invalidField(
+      firstField,
+      `Resizing is not available for ${source.kind} sources yet (no tool in the image can resize them).`,
+    );
+  }
+  // A cubemap is cut from one picture by ctt, so its shape must stay as it was.
+  if (spec.cubemap !== undefined && (width !== undefined || powerOfTwoOn)) {
+    throw invalidField(
+      field(width !== undefined ? "width" : "powerOfTwo"),
+      "A cubemap source keeps its shape: use maxSize to shrink it, and leave out width, height, fit and powerOfTwo.",
+    );
+  }
+  const prepare: Partial<ResolvedOutput> = {};
+  if (maxSize !== undefined) prepare.maxSize = maxSize;
+  if (width !== undefined && height !== undefined) {
+    prepare.width = width;
+    prepare.height = height;
+    prepare.fit = fit ?? "contain";
+  }
+  if (powerOfTwoOn) {
+    prepare.powerOfTwo = powerOfTwo;
+    prepare.powerOfTwoMethod = powerOfTwoMethod ?? "stretch";
+  }
+  return prepare;
 }
 
 function resolveContainer(
