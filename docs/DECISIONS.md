@@ -566,3 +566,4 @@ One short entry per non-obvious choice. Newest at the bottom.
   the gate and the metadata route, naming the setting but not its value: a path or query
   would build a `resource_metadata` URL that no route serves. This replaces the earlier
   stripping of any number of trailing slashes.
+- 2026-12-11: M2 is complete (MCP OAuth stage P5 done, production on Bouncer auth and signed links). Basis Universal outputs stay parked until users ask for them.
