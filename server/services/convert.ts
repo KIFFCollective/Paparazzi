@@ -4,8 +4,15 @@ import type { createStorage } from "void/storage";
 import { checkJobOutputs, resultSizeProblem } from "./cost.ts";
 import type { StepResult, StoredResult } from "./jobs.ts";
 import type { ResolvedOutput, SourceInfo } from "./options.ts";
-import { resultKey } from "./retention.ts";
 import {
+  PREVIEW_FILE,
+  PREVIEW_TIMEOUT_MS,
+  needsWrittenSize,
+  previewAttempts,
+} from "./preview-plan.ts";
+import { previewKey, resultKey } from "./retention.ts";
+import {
+  type PlanInfo,
   type PlanJob,
   type Step,
   frameProbeStep,
@@ -211,6 +218,13 @@ async function runSteps(
       });
       outMs += Date.now() - outStarted;
       results.push({ key, bytes });
+
+      // The preview shows the first output. It is made here, before a later output
+      // overwrites the files it reads.
+      if (index === 0) {
+        stage = "making the preview";
+        await makePreview(request, sandbox, job, { frameCount, size: measured });
+      }
     }
 
     return {
@@ -236,6 +250,47 @@ async function runSteps(
       result: { ok: false, error: error instanceof Error ? error.message : String(error), steps },
       sandboxStartedAt,
     };
+  }
+}
+
+/**
+ * Writes a small WebP of the job's first output next to its results. A preview is a
+ * convenience, so no failure here fails the job: the job then simply has none. Its
+ * commands are left out of the job's steps for the same reason.
+ */
+async function makePreview(
+  request: ConvertRequest,
+  sandbox: Sandbox,
+  job: PlanJob,
+  info: PlanInfo,
+): Promise<void> {
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(PREVIEW_TIMEOUT_MS)]);
+  const run = (step: Step) => runStep(sandbox, step, [], signal);
+  try {
+    const written = needsWrittenSize(job.output)
+      ? parseImageSize(await run(measureOutputStep(job.output)))
+      : undefined;
+    for (const attempt of previewAttempts(job, info, written)) {
+      try {
+        for (const step of attempt.steps) await run(step);
+        const { size } = await sandbox.files.stat(PREVIEW_FILE, { cwd: WORKDIR, signal });
+        const file = await sandbox.files.readFile(PREVIEW_FILE, { cwd: WORKDIR, signal });
+        if (!file.body) throw new Error("The sandbox returned the preview without a body.");
+        await request.outputs.put(
+          previewKey(request.jobId),
+          file.body.pipeThrough(new FixedLengthStream(Number(size))),
+          {
+            httpMetadata: { contentType: "image/webp" },
+            customMetadata: { of: attempt.of },
+          },
+        );
+        return;
+      } catch {
+        // Try the next way of making it, if there is one.
+      }
+    }
+  } catch {
+    // No preview.
   }
 }
 

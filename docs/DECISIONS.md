@@ -714,3 +714,23 @@ One short entry per non-obvious choice. Newest at the bottom.
   5 GiB that one file had, and their copy-out time (120 ms per MiB) is added to the cost
   estimate. One-output jobs are costed as before.
 - 2026-12-12: The `web-ktx2` phone file never takes `compression: "lzma"`.
+- 2026-12-13: M6 previews show the encoded texture where basisu can decode it, and the
+  source image otherwise. The roadmap said to decode with ctt or basisu; tested in the
+  image, ctt decodes no compressed texture, and basisu reads BC1 to BC5 and BC7 in DDS,
+  ASTC in KTX2 and uncompressed RGBA8 DDS, not BC in KTX2, BC6H or ETC2, and writes HDR
+  only as EXR, which libvips cannot read. Texture preview: BC1, BC2, BC3, BC4, BC5, BC7
+  and rgba8unorm in DDS (over 2048 pixels only with mipmaps), and ASTC LDR in KTX2 up to
+  2048 pixels without zlib. Source preview: everything else. Rejected: source only (simpler,
+  never shows artifacts) and a new decoder in the image (full fidelity, new dependency).
+- 2026-12-13: A DDS preview decodes one mip level, taken out by our own
+  `container/tools/extract-dds-level.ts`. basisu decodes every level into every format it
+  knows: about 8 s and 195 files for a 4096 BC7 texture on a desktop, too much for every job.
+- 2026-12-13: Every job makes a preview of its first output, inside its own 60 s limit, and
+  no preview error fails the job. It is resized by libvips, not the Images binding, so no
+  transformations are billed. No new column: R2 custom metadata says what it shows.
+- 2026-12-13: The images binding is used for `.info()` only. It reports no alpha or frame
+  count, so those come from the first bytes where unambiguous and are left out otherwise;
+  parsing whole headers in the Worker was not added (see 2026-11-07).
+- 2026-12-13: `get_result` takes no `signed` flag: it already signs whenever a signing
+  secret is set. Link expiry is now capped at the file's retention time, and reads check
+  that time too, because the sweeper marks rows a few minutes late.
