@@ -27,7 +27,7 @@
   "dependencies": {
     "@kiffcollective/bouncer-core": "0.1.0",
     "@kiffcollective/bouncer-kit": "0.1.0",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "hono": "^4.13.23",
     "jose": "^6.2.19",
     "uuid": "^14.0.3",
@@ -36,7 +36,7 @@
   "devDependencies": {
     "typescript": "^7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@^8.3.8001",
-    "vite-plus": "^1.8.0",
+    "vite-plus": "^1.10.0",
     "void": "^1.12.2"
   },
   "overrides": {
