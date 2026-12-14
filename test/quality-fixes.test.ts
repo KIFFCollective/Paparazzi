@@ -7,7 +7,7 @@ import { type OutputSpec } from "../server/services/plan/schema.ts";
 import { resolveOutput } from "../server/services/plan/options.ts";
 import { type Step } from "../server/services/plan/types.ts";
 import { parseImageSize, planSteps } from "../server/services/plan/routing.ts";
-import { sniffInput } from "../server/services/sniff.ts";
+import { sniffInput } from "../server/services/uploads/sniff.ts";
 import { qualityWarning, signedHdrWarning } from "../server/services/plan/warnings.ts";
 
 const PNG = Buffer.from("\x89PNG\r\n\x1a\n\0\0\0\rIHDR", "latin1");

@@ -795,3 +795,5 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-13: Service files are grouped by flow (`server/services/README.md`). The request
   and plan files are in `plan/`, `constants.ts` is now `plan/limits.ts`, and lint refuses
   `void` imports there. Entries above keep the paths they were written with.
+- 2026-12-13: `uploads/` and `results/` hold the files for taking a file in and giving one
+  back.

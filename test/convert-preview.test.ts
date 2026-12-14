@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { type OutputSpec } from "../server/services/plan/schema.ts";
 import { resolveOutputs } from "../server/services/plan/options.ts";
-import { previewKey } from "../server/services/retention.ts";
+import { previewKey } from "../server/services/results/retention.ts";
 
 // The preview step of a conversion (docs/SPEC.md 7.3), with a stand-in sandbox: it is
 // stored with what it shows, falls back to the source, and never fails the job.

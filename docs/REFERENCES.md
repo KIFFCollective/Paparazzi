@@ -168,7 +168,7 @@ Tool version 2.50.0 (read 2026-11-05).
 - ctt-cli 0.6.1 source (crates.io): `image` 0.25 with default features, decoded with
   `image::load_from_memory`.
 - DXGI_FORMAT, D3DFORMAT and VkFormat values used by the sniffer; float and compressed
-  codes checked against files ctt and basisu wrote (`server/services/sniff.ts`).
+  codes checked against files ctt and basisu wrote (`server/services/uploads/sniff.ts`).
 
 ## Added in M1b (2026-11-07)
 

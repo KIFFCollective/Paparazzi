@@ -5,11 +5,11 @@ import { type CallerSource, callerCan, missingPermission } from "../auth.ts";
 import { TEXTURES_READ, TEXTURES_CONVERT } from "../permissions.ts";
 import { listFormats } from "./plan/catalog.ts";
 import { downloadCommand, localFileName, uploadCommand } from "./commands.ts";
-import { requireReadableResult, resultDeadline } from "./download.ts";
+import { requireReadableResult, resultDeadline } from "./results/download.ts";
 import { ApiError } from "./errors.ts";
-import { inspectUpload } from "./inspect.ts";
+import { inspectUpload } from "./uploads/inspect.ts";
 import { type JobView, getOwnedJob, resultViews, submitJob, toJobView } from "./jobs.ts";
-import { LINK_TTL_SECONDS, resultLinkId, signLink } from "./links.ts";
+import { LINK_TTL_SECONDS, resultLinkId, signLink } from "./results/links.ts";
 import {
   createUploadSchema,
   jobIdSchema,
@@ -19,7 +19,7 @@ import {
 import type { Caller } from "./ownership.ts";
 import { MAX_OUTPUTS } from "./plan/limits.ts";
 import { listPresets } from "./plan/presets.ts";
-import { PREVIEW_OF_NOTES, readPreview } from "./preview.ts";
+import { PREVIEW_OF_NOTES, readPreview } from "./results/preview.ts";
 import { readPartsFromPrimary } from "./primary.ts";
 import {
   type UploadView,
@@ -29,7 +29,7 @@ import {
   refuseExpiredUpload,
   toUploadView,
   uploadDeadline,
-} from "./uploads.ts";
+} from "./uploads/uploads.ts";
 
 // The MCP tools (docs/SPEC.md 7). Each tool wraps the same service function and zod
 // schema as its HTTP route, so the two interfaces cannot drift apart — including who

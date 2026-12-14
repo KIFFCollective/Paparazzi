@@ -2,7 +2,7 @@ import { sql } from "void/db";
 import { index, integer, primaryKey, real, sqliteTable, text } from "void/schema-d1";
 
 // Status changes always go through a conditional UPDATE that names the status it
-// expects (see server/services/uploads.ts and jobs.ts), never a plain overwrite.
+// expects (see server/services/uploads/uploads.ts and jobs.ts), never a plain overwrite.
 //
 // Timestamps come from SQLite, not from JS (docs/DECISIONS.md).
 

@@ -5,7 +5,7 @@ import { TEXTURES_CONVERT } from "../../../server/permissions.ts";
 import { errorResponse, readJson } from "../../../server/http.ts";
 import { fromZodError } from "../../../server/services/errors.ts";
 import { createUploadSchema } from "../../../server/services/plan/options.ts";
-import { createUpload, toUploadView } from "../../../server/services/uploads.ts";
+import { createUpload, toUploadView } from "../../../server/services/uploads/uploads.ts";
 
 // POST /api/uploads  { fileName, size }
 // Starts a multipart upload (SPEC 7.1). The answer says how many parts to send, how

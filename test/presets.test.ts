@@ -16,7 +16,7 @@ import {
   planSteps,
   textureFileName,
 } from "../server/services/plan/routing.ts";
-import type { InputKind } from "../server/services/sniff.ts";
+import type { InputKind } from "../server/services/uploads/sniff.ts";
 
 // The .lzma wrapper and the presets (M5).
 

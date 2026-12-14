@@ -1,4 +1,4 @@
-import type { InputKind } from "../sniff.ts";
+import type { InputKind } from "../uploads/sniff.ts";
 import { MAX_SOURCE_PIXELS, MAX_TARGET_DIMENSION, MAX_TARGET_PIXELS } from "./limits.ts";
 import type { Step } from "./types.ts";
 

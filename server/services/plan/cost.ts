@@ -15,7 +15,7 @@ import {
   wantsPrepare,
 } from "./prepare.ts";
 import { PREVIEW_TIMEOUT_MS } from "./preview-plan.ts";
-import type { InputKind } from "../sniff.ts";
+import type { InputKind } from "../uploads/sniff.ts";
 
 // The cost check (docs/SPEC.md 8): before encoding, estimate how long the encoder will
 // take from the input's pixel count, and fail the job at once if it clearly cannot

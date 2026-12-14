@@ -3,7 +3,7 @@ import type { CubemapLayout, MipFilter, Quality } from "./schema.ts";
 import type { ResolvedOutput, SourceInfo } from "./options.ts";
 import { MAX_FRAMES } from "./options.ts";
 import { type Size, mayHideColor, prepareFileSteps, wantsPrepare } from "./prepare.ts";
-import type { InputKind } from "../sniff.ts";
+import type { InputKind } from "../uploads/sniff.ts";
 import type { Step } from "./types.ts";
 
 // Turns a resolved job into the commands to run inside the sandbox: the routing table

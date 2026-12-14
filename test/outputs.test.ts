@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { resultKey } from "../server/services/retention.ts";
+import { resultKey } from "../server/services/results/retention.ts";
 import { MAX_JOB_OUTPUT_BYTES } from "../server/services/plan/limits.ts";
 import {
   COPY_OUT_MS_PER_MEBIBYTE,
@@ -12,7 +12,7 @@ import {
 import { type OutputSpec } from "../server/services/plan/schema.ts";
 import { type SourceInfo, resolveOutputs } from "../server/services/plan/options.ts";
 import { outputFileName } from "../server/services/plan/routing.ts";
-import type { InputKind } from "../server/services/sniff.ts";
+import type { InputKind } from "../server/services/uploads/sniff.ts";
 
 // Several outputs in one job (M5 slice 2): the phone file, the cap, the summed cost and
 // where each file is stored.

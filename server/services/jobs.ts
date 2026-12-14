@@ -21,8 +21,8 @@ import {
   readUploadOwnedBy,
 } from "./ownership.ts";
 import { primarySql } from "./primary.ts";
-import { retentionSeconds } from "./retention.ts";
-import type { InputKind } from "./sniff.ts";
+import { retentionSeconds } from "./results/retention.ts";
+import type { InputKind } from "./uploads/sniff.ts";
 import { WARNING_PREFIX } from "./plan/warnings.ts";
 
 export { type StepResult, type StoredResult } from "./ownership.ts";

@@ -32,7 +32,7 @@ import {
   parseFrameCount,
   parseImageSize,
 } from "../server/services/plan/routing.ts";
-import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
+import { SNIFF_BYTES, sniffInput } from "../server/services/uploads/sniff.ts";
 import { GOLDEN_CASES, type GoldenCase } from "./golden-cases.ts";
 import { PIXEL_CHECKS } from "./golden-transparent.ts";
 import { type Converter, withConverter } from "./golden-container.ts";

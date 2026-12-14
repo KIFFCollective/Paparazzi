@@ -4,7 +4,7 @@ import { requireCaller } from "../../../../server/auth.ts";
 import { TEXTURES_READ } from "../../../../server/permissions.ts";
 import { errorResponse } from "../../../../server/http.ts";
 import { getOwnedJob } from "../../../../server/services/jobs.ts";
-import { previewResponse } from "../../../../server/services/preview.ts";
+import { previewResponse } from "../../../../server/services/results/preview.ts";
 
 // GET /api/jobs/:id/preview   a small WebP of the job's first output, as an attachment.
 // The Paparazzi-Preview-Of header says whether it shows the texture or the source.

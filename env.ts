@@ -13,7 +13,7 @@ export default defineEnv({
   JWT_SECRET: string().optional(),
 
   // HMAC key for the short-lived signed links the MCP tools return, so a client that
-  // cannot send its token from a shell can still move files (server/services/links.ts).
+  // cannot send its token from a shell can still move files (server/services/results/links.ts).
   // Optional and separate from every other secret: without it, or shorter than 32
   // characters, the tools return plain URLs that need the Authorization header.
   // Changing it ends every link already handed out.

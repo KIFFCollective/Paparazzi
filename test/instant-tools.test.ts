@@ -2,9 +2,13 @@ import { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import { sign } from "hono/jwt";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { LINK_TTL_SECONDS } from "../server/services/links.ts";
+import { LINK_TTL_SECONDS } from "../server/services/results/links.ts";
 import type { Sql } from "../server/services/ownership.ts";
-import { RETENTION_DAYS, SECONDS_PER_DAY, previewKey } from "../server/services/retention.ts";
+import {
+  RETENTION_DAYS,
+  SECONDS_PER_DAY,
+  previewKey,
+} from "../server/services/results/retention.ts";
 import { memoryBucket } from "./memory-bucket.ts";
 import { memoryDrizzle, memorySql } from "./memory-sql.ts";
 

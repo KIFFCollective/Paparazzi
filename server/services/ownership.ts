@@ -131,7 +131,7 @@ export async function ownedJob(db: Sql, id: string, caller: Caller): Promise<Job
 }
 
 /**
- * Who a signed link acts as (services/links.ts): such a request names no caller, so it
+ * Who a signed link acts as (services/results/links.ts): such a request names no caller, so it
  * gets the row's own owner and organization. The signature covers the owner. Never answer
  * a request with this value.
  */

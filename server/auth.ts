@@ -18,7 +18,7 @@ import {
   usableLinkSecret,
   resultLinkId,
   verifyLink,
-} from "./services/links.ts";
+} from "./services/results/links.ts";
 import { type Caller, ownerOfRow } from "./services/ownership.ts";
 import { primarySql } from "./services/primary.ts";
 
@@ -102,7 +102,7 @@ export function requireCaller(permission?: Permission) {
 
 /**
  * The gate for the two routes a signed link may reach: part upload and result download
- * (services/links.ts). A request with an Authorization header, or any request while
+ * (services/results/links.ts). A request with an Authorization header, or any request while
  * LINK_SIGNING_SECRET is not set, goes through `requireCaller` as on every other route.
  * A request with a `signature` and no header acts as the row's owner and organization,
  * for this one operation on the row the path names. Permission, ownership and membership

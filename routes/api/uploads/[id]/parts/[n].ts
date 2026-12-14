@@ -3,7 +3,7 @@ import { uploadsBucket } from "../../../../../server/buckets.ts";
 import { requireCallerOrLink } from "../../../../../server/auth.ts";
 import { TEXTURES_CONVERT } from "../../../../../server/permissions.ts";
 import { errorResponse } from "../../../../../server/http.ts";
-import { uploadPart } from "../../../../../server/services/uploads.ts";
+import { uploadPart } from "../../../../../server/services/uploads/uploads.ts";
 
 // PUT /api/uploads/:id/parts/:n   raw bytes, with Content-Length
 // Parts may be sent in parallel and retried; a retry replaces the earlier attempt

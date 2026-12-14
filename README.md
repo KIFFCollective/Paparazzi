@@ -56,7 +56,7 @@ npx void deploy                                    # retry once if the image pus
 ```
 
 Then apply the R2 lifecycle rules (`infra/r2/README.md`). Retention periods live in
-`server/services/retention.ts`.
+`server/services/results/retention.ts`.
 
 When you switch the deployment to Bouncer mode (`BOUNCER_AUTH_URL` and
 `BOUNCER_APP_URL` both set), remove the JWT secret from production:
