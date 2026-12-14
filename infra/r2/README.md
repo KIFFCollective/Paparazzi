@@ -1,7 +1,7 @@
 # R2 lifecycle rules
 
 Retention for the two buckets (`docs/SPEC.md` 6.1). The periods live in
-`server/services/retention.ts`; the JSON files here are generated from it. To change
+`server/services/results/retention.ts`; the JSON files here are generated from it. To change
 a period, edit that file, regenerate, and apply (`test/retention.test.ts` fails until
 the files are regenerated):
 

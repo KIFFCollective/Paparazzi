@@ -21,7 +21,7 @@ import {
 } from "./schema.ts";
 import { MAX_FRAMES, MAX_UPLOAD_BYTES } from "./options.ts";
 import { FITS, POWER_OF_TWO_METHODS, POWER_OF_TWO_MODES } from "./prepare.ts";
-import { PART_SIZE } from "../multipart.ts";
+import { PART_SIZE } from "../uploads/multipart.ts";
 import { EXPOSED_PRESET_NAMES } from "./preset-table.ts";
 
 // What GET /api/formats (and the MCP list_formats tool, M1b) return: everything a

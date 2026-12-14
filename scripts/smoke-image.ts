@@ -32,7 +32,7 @@ import {
   needsWrittenSize,
   previewAttempts,
 } from "../server/services/plan/preview-plan.ts";
-import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
+import { SNIFF_BYTES, sniffInput } from "../server/services/uploads/sniff.ts";
 import { CASES, type SmokeCase } from "./cases.ts";
 
 const IMAGE = "paparazzi-converter:dev";

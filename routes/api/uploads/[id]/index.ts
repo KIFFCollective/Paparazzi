@@ -3,7 +3,11 @@ import { uploadsBucket } from "../../../../server/buckets.ts";
 import { requireCaller } from "../../../../server/auth.ts";
 import { TEXTURES_READ, TEXTURES_CONVERT } from "../../../../server/permissions.ts";
 import { errorResponse } from "../../../../server/http.ts";
-import { abortUpload, getOwnedUpload, toUploadView } from "../../../../server/services/uploads.ts";
+import {
+  abortUpload,
+  getOwnedUpload,
+  toUploadView,
+} from "../../../../server/services/uploads/uploads.ts";
 
 // GET /api/uploads/:id     the upload's status (its owner's only; textures:read)
 // DELETE /api/uploads/:id  aborts an open upload owned by the caller (textures:convert)

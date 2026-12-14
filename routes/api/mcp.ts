@@ -3,7 +3,7 @@ import { defineHandler } from "void";
 import { env } from "void/env";
 import { requireMcpCaller } from "../../server/auth.ts";
 import { outputsBucket, uploadsBucket } from "../../server/buckets.ts";
-import { usableLinkSecret } from "../../server/services/links.ts";
+import { usableLinkSecret } from "../../server/services/results/links.ts";
 import { buildMcpServer } from "../../server/services/mcp.ts";
 
 // POST /api/mcp   the MCP endpoint (Streamable HTTP, stateless; docs/SPEC.md 7).

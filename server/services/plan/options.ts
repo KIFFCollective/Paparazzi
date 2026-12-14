@@ -33,7 +33,7 @@ import {
   outputSpecSchema,
 } from "./schema.ts";
 import { applyPreset, phoneSpec } from "./presets.ts";
-import type { DynamicRange, InputKind } from "../sniff.ts";
+import type { DynamicRange, InputKind } from "../uploads/sniff.ts";
 import { USAGES, type Usage } from "./types.ts";
 
 // Upload and job request schemas, and the rules that decide whether a requested output can be made

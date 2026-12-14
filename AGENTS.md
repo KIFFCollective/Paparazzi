@@ -18,7 +18,7 @@ milestone the maintainer names, read its section in `docs/roadmap/v1.md` and beg
 - `docs/ISSUES.md`: upstream bugs being tracked.
 - `docs/TECH_STACK.md`: the shared KIFF stack description.
 - `container/Dockerfile`: the converter image (ctt, basisu, libvips).
-- `infra/r2/`: R2 lifecycle rule files, generated from `server/services/retention.ts`
+- `infra/r2/`: R2 lifecycle rule files, generated from `server/services/results/retention.ts`
   by `scripts/r2-lifecycle.ts` and applied with wrangler.
 
 ## Session rules

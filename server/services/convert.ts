@@ -19,7 +19,7 @@ import {
   needsWrittenSize,
   previewAttempts,
 } from "./plan/preview-plan.ts";
-import { previewKey, resultKey } from "./retention.ts";
+import { previewKey, resultKey } from "./results/retention.ts";
 import {
   type PlanInfo,
   type PlanJob,

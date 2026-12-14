@@ -10,7 +10,7 @@ import {
   planSteps,
 } from "./routing.ts";
 import { type Step } from "./types.ts";
-import type { InputKind } from "../sniff.ts";
+import type { InputKind } from "../uploads/sniff.ts";
 
 // Transparency. ctt turns the colour of fully transparent pixels black, and some formats
 // have no alpha to write. So before encoding, the encoder's input is decoded to float and

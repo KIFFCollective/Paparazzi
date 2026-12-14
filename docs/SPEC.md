@@ -527,7 +527,7 @@ Routing and argument building
   steps `{ tool, args: string[] }`. No I/O, unit tested against every row
   of the routing table.
 - Input type is sniffed from the first 256 bytes in R2 (a ranged `get`)
-  when the upload completes (`server/services/sniff.ts`), and stored on the
+  when the upload completes (`server/services/uploads/sniff.ts`), and stored on the
   upload row with its dynamic range and whether it may be animated.
 
 Options per sandbox [VOID]
@@ -676,7 +676,7 @@ uploads can be mistaken for an output.
   by inspect, preview, download and signed links even before the sweeper marks it
   `expired`. Previews are under `jobs/`, so they go with the results.
 - Retention periods decided 2026-11-07 and set in one place,
-  `server/services/retention.ts`. `scripts/r2-lifecycle.ts` writes the
+  `server/services/results/retention.ts`. `scripts/r2-lifecycle.ts` writes the
   rule files in `infra/r2/` from it, and a unit test fails while they
   differ. After changing a period, rerun the script and apply the files
   (`infra/r2/README.md`). Retention also becomes a product
@@ -809,7 +809,7 @@ Downloads [VOID]
 An MCP client signed in with OAuth keeps its token to itself, so its shell
 cannot send the `Authorization` header the part and result routes need. With
 `LINK_SIGNING_SECRET` set (at least 32 characters, used for nothing else),
-the MCP tools return signed URLs instead (`server/services/links.ts`):
+the MCP tools return signed URLs instead (`server/services/results/links.ts`):
 
 - `?expires=<unix seconds>&signature=<hex>`, an HMAC-SHA256 (WebCrypto) over
   the operation, the upload or job ID, its owner and the expiry. Compared
@@ -847,7 +847,7 @@ the MCP tools return signed URLs instead (`server/services/links.ts`):
 ### 7.3 Instant tools: inspect and preview
 
 **Inspect** (`inspect_upload { uploadId }`, `GET /api/uploads/:id/info`) answers for a
-complete upload without a sandbox (`server/services/inspect.ts`, `textures:read`):
+complete upload without a sandbox (`server/services/uploads/inspect.ts`, `textures:read`):
 file name, kind, dynamic range, size in bytes, `mayBeAnimated`, and `notes` naming
 whatever is missing.
 
@@ -1078,7 +1078,7 @@ Open decisions
   `docs/research/auth-with-bouncer.md` sections 6 and 9.
 - Retention periods: decided 2026-11-07 (6.1): uploads 2 days, unfinished
   uploads 1 day, results 7 days, configurable in
-  `server/services/retention.ts`.
+  `server/services/results/retention.ts`.
 
 To test in M0
 

@@ -7,7 +7,7 @@ import {
   signLink,
   usableLinkSecret,
   verifyLink,
-} from "../server/services/links.ts";
+} from "../server/services/results/links.ts";
 import { localFileName, shellQuote, uploadCommand } from "../server/services/commands.ts";
 import type { Sql } from "../server/services/ownership.ts";
 import { memoryBucket } from "./memory-bucket.ts";

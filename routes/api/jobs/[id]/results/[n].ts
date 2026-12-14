@@ -3,7 +3,7 @@ import { outputsBucket } from "../../../../../server/buckets.ts";
 import { requireCallerOrLink } from "../../../../../server/auth.ts";
 import { TEXTURES_READ } from "../../../../../server/permissions.ts";
 import { errorResponse } from "../../../../../server/http.ts";
-import { resultIndex, resultResponse } from "../../../../../server/services/download.ts";
+import { resultIndex, resultResponse } from "../../../../../server/services/results/download.ts";
 import { getOwnedJob } from "../../../../../server/services/jobs.ts";
 
 // GET /api/jobs/:id/results/:n   output number n (from 0) of a job, served like

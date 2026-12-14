@@ -14,7 +14,7 @@ import {
   planSteps,
 } from "../server/services/plan/routing.ts";
 import { THUMBNAIL_SCRIPT } from "../server/services/plan/prepare.ts";
-import type { InputKind } from "../server/services/sniff.ts";
+import type { InputKind } from "../server/services/uploads/sniff.ts";
 
 // One block per row of the routing table in docs/SPEC.md 3.3.
 

@@ -24,7 +24,7 @@ import {
   submitJobSchema,
 } from "../server/services/plan/options.ts";
 import { type PlanJob, planSteps } from "../server/services/plan/routing.ts";
-import type { InputKind } from "../server/services/sniff.ts";
+import type { InputKind } from "../server/services/uploads/sniff.ts";
 
 // Slice 2 of M4 (docs/roadmap/v2.md): swizzle, normalLayout and cubemapFaceSize.
 
