@@ -11,6 +11,7 @@ import {
   targetSizeProblem,
   wantsPrepare,
 } from "./prepare.ts";
+import { PREVIEW_TIMEOUT_MS } from "./preview-plan.ts";
 import type { InputKind } from "./sniff.ts";
 
 // The cost check (docs/SPEC.md 8): before encoding, estimate how long the encoder will
@@ -135,6 +136,32 @@ export const LZMA_MS_PER_MEBIBYTE = 900;
  * 150 MiB on Cloudflare (M1a probe run), rounded up.
  */
 export const COPY_OUT_MS_PER_MEBIBYTE = 120;
+
+/**
+ * The fixed part of a preview: a few tools started one after another, and basisu decoding a
+ * KTX2 of up to 2048 pixels. An estimate on the safe side, not measured on production: the
+ * one figure behind it is about 8 s on a desktop for a 4096 BC7 texture, four times that
+ * many pixels (DECISIONS 2026-12-13).
+ */
+export const PREVIEW_BASE_MS = 10_000;
+
+/**
+ * The most the preview of the first output can take. Where the texture is not decoded, the
+ * image given to the encoder is read again, so it grows with that image. A preview is
+ * stopped after PREVIEW_TIMEOUT_MS, so that is the ceiling.
+ */
+export function previewCostMs(
+  output: Pick<ResolvedOutput, keyof PrepareOptions>,
+  measured: Size,
+  layers: number,
+): number {
+  const { width, height } = preparedSize(measured, output);
+  const megapixels = (width * height * layers) / 1_000_000;
+  return Math.min(
+    PREVIEW_TIMEOUT_MS,
+    Math.round(PREVIEW_BASE_MS + megapixels * DECODE_RESIZE_MS_PER_MEGAPIXEL),
+  );
+}
 
 /** A full mip chain adds at most a third to the base level. */
 const MIP_CHAIN_FACTOR = 4 / 3;

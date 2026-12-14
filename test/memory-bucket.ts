@@ -22,7 +22,10 @@ export function memoryBucket() {
   return {
     objects,
     metadata,
-    put: async () => {},
+    put: async (key: string, value: unknown) => {
+      // Only text is kept: the one thing written this way that a test reads back.
+      if (typeof value === "string") objects.set(key, new TextEncoder().encode(value));
+    },
     createMultipartUpload: async (key: string) => resumeMultipartUpload(key),
     resumeMultipartUpload,
     head: async (key: string) => (objects.has(key) ? describe(objects.get(key)!) : null),
@@ -35,6 +38,7 @@ export function memoryBucket() {
         body: new Response(bytes).body,
         customMetadata: metadata.get(key),
         arrayBuffer: async () => bytes.buffer,
+        json: async () => JSON.parse(new TextDecoder().decode(bytes)),
       };
     },
     delete: async (key: string) => void objects.delete(key),

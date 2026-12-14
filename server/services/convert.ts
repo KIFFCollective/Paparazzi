@@ -1,9 +1,9 @@
 import { UsageLimit } from "void/limits";
 import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
-import { type ScanCache, losesAlpha, outputSteps } from "./alpha.ts";
+import { type ScanCache, losesAlpha, outputSteps, planScans } from "./alpha.ts";
 import { MAX_SCAN_PIXELS } from "./constants.ts";
-import { checkJobOutputs, resultSizeProblem } from "./cost.ts";
+import { ENCODE_TIME_LIMIT_MS, checkJobOutputs, previewCostMs, resultSizeProblem } from "./cost.ts";
 import { findFormat } from "./formats.ts";
 import type { StepResult, StoredResult } from "./jobs.ts";
 import type { ResolvedOutput, SourceInfo } from "./options.ts";
@@ -32,6 +32,7 @@ import {
   blockSizeWarning,
   isBcFormat,
   lostAlphaWarning,
+  noPreviewWarning,
   uncheckedAlphaWarning,
 } from "./warnings.ts";
 
@@ -173,27 +174,33 @@ async function runSteps(
     // that resizes also decodes the whole source, so that is limited and costed too, before
     // any decoding starts: a small file can hold a huge image.
     const jobs: PlanJob[] = plan.outputs.map((output) => ({ source: plan.source, output }));
-    const cost = checkJobOutputs(
-      plan.source.kind,
-      jobs.map((job) => ({
-        output: job.output,
-        layers: layersToEncode(job, measured.layers, frameCount),
-      })),
-      measured,
-    );
+    const items = jobs.map((job) => ({
+      output: job.output,
+      layers: layersToEncode(job, measured.layers, frameCount),
+    }));
+    const cost = checkJobOutputs(plan.source.kind, items, measured);
     if (!cost.ok) {
       return { result: { ok: false, error: cost.message, steps }, sandboxStartedAt };
     }
 
     // 3. One output at a time: its steps in order, then its file out to R2 before the next
     // output can reuse the same names. Any non-zero exit stops the job.
+    //
+    // Output 0 goes last. The preview shows it and reads its files, so the preview is then
+    // the last work of the job and takes no time from any output.
+    const order = [...jobs.keys()].slice(1).concat(0);
+    const ordered = order.map((index) => jobs[index]);
+    const plannedScans = planScans(plan.source.kind, items, measured);
     const results: StoredResult[] = [];
-    const warnings: string[] = [];
+    const warningsByOutput: string[][] = jobs.map(() => []);
     let outMs = 0;
     let totalBytes = 0;
     const scans: ScanCache = new Map();
-    for (const [index, job] of jobs.entries()) {
-      const commands = outputSteps(jobs, index, { frameCount, size: measured }, scans);
+    for (const [position, index] of order.entries()) {
+      const job = jobs[index];
+      const warnings = warningsByOutput[index];
+      const info = { frameCount, size: measured };
+      const commands = outputSteps(ordered, position, info, scans, plannedScans);
       let next = commands.next();
       while (!next.done) {
         stage = `running ${next.value.tool}`;
@@ -240,14 +247,22 @@ async function runSteps(
         httpMetadata: { contentType: "application/octet-stream" },
       });
       outMs += Date.now() - outStarted;
-      results.push({ key, bytes });
+      results[index] = { key, bytes };
+    }
 
-      // The preview shows the first output. It is made here, before a later output
-      // overwrites the files it reads.
-      if (index === 0) {
-        stage = "making the preview";
-        await makePreview(request, sandbox, job, { frameCount, size: measured });
-      }
+    // 4. The preview of output 0, whose files are still there. It is skipped when the job
+    // has already run so long that there is no comfortable room left for it. Running out of
+    // time during it does not fail the job: every result is stored by now.
+    stage = "making the preview";
+    const warnings = warningsByOutput.flat();
+    const elapsedMs = Date.now() - sandboxStartedAt;
+    if (
+      elapsedMs + previewCostMs(jobs[0].output, measured, items[0].layers) >
+      ENCODE_TIME_LIMIT_MS
+    ) {
+      warnings.push(noPreviewWarning("no time"));
+    } else if (!(await makePreview(request, sandbox, jobs[0], { frameCount, size: measured }))) {
+      warnings.push(noPreviewWarning("failed"));
     }
 
     return {
@@ -277,16 +292,20 @@ async function runSteps(
 }
 
 /**
- * Writes a small WebP of the job's first output next to its results. A preview is a
- * convenience, so no failure here fails the job: the job then simply has none. Its
- * commands are left out of the job's steps for the same reason.
+ * Writes a small WebP of the job's first output next to its results, and says whether it
+ * did. A preview is a convenience, so no failure here fails the job: it is logged, and the
+ * caller warns. Its commands are left out of the job's steps for the same reason.
  */
 async function makePreview(
   request: ConvertRequest,
   sandbox: Sandbox,
   job: PlanJob,
   info: PlanInfo,
-): Promise<void> {
+): Promise<boolean> {
+  const failed = (what: string, error: unknown) => {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.warn(`Preview of job ${request.jobId} ${what} failed: ${reason}`);
+  };
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(PREVIEW_TIMEOUT_MS)]);
   const run = (step: Step) => runStep(sandbox, step, [], signal);
   try {
@@ -307,14 +326,16 @@ async function makePreview(
             customMetadata: { of: attempt.of },
           },
         );
-        return;
-      } catch {
+        return true;
+      } catch (error) {
         // Try the next way of making it, if there is one.
+        failed(`from the ${attempt.of}`, error);
       }
     }
-  } catch {
-    // No preview.
+  } catch (error) {
+    failed("(reading the result's size)", error);
   }
+  return false;
 }
 
 /** Says which output a warning is about, keeping the prefix the job view looks for. */

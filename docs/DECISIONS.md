@@ -758,3 +758,13 @@ One short entry per non-obvious choice. Newest at the bottom.
   `format-r16unorm` differs only by rounding (one value, by one step; its colour under
   alpha 0 was already kept). `format-rgba32float` has the colour restored under alpha 0,
   and also differs by rounding elsewhere (at most 0.0000008).
+- 2026-12-13: `inspect_upload` stores what `.info()` answered next to the file in R2, so the
+  whole file is read once per upload. A failed read is retried after an hour. Rejected: new
+  D1 columns (a migration) and a per-caller rate limit (new machinery).
+- 2026-12-13: Output 0 is encoded last, so its preview is the job's final work and cannot
+  take time from another output. It is skipped when the elapsed time plus its estimate
+  passes the cost check's limit. Rejected: counting it in the up-front estimate, which would
+  refuse jobs that convert today or, used only to skip, miss a job that runs slower than
+  estimated.
+- 2026-12-13: An APNG is reported with its frame count, `mayBeAnimated` false and a note,
+  because jobs convert PNG as a still image. APNG input to jobs was not added.

@@ -125,12 +125,21 @@ async function upload(kind: string, bytes: Uint8Array, size = bytes.length) {
   return id;
 }
 
-/** The first 26 bytes of a PNG with the given colour type. */
-function png(colourType: number) {
-  const bytes = new Uint8Array(64);
-  bytes[25] = colourType;
-  return bytes;
+/** A PNG's signature, IHDR with the given colour type, then the named chunks. */
+function png(colourType: number, chunks: Array<[string, number[]]> = [["IDAT", [0]]]) {
+  const header = [0, 0, 0, 1, 0, 0, 0, 1, 8, colourType, 0, 0, 0];
+  const bytes = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  for (const [type, data] of [["IHDR", header], ...chunks] as Array<[string, number[]]>) {
+    const length = new Uint8Array(4);
+    new DataView(length.buffer).setUint32(0, data.length);
+    // The CRC is left zero: nothing here checks it.
+    bytes.push(...length, ...Buffer.from(type), ...data, 0, 0, 0, 0);
+  }
+  return new Uint8Array(bytes);
 }
+
+/** An APNG's animation control chunk: the frame count, then how often to play it. */
+const acTL = (frames: number): [string, number[]] => ["acTL", [0, 0, 0, frames, 0, 0, 0, 0]];
 
 const age = (table: "uploads" | "jobs", id: string, seconds: number) =>
   state.sql
@@ -146,7 +155,7 @@ describe("inspect_upload", () => {
       fileName: "in",
       kind: "png",
       dynamicRange: "sdr",
-      bytes: 64,
+      bytes: png(6).length,
       width: 1,
       height: 1,
       alpha: true,
@@ -187,6 +196,49 @@ describe("inspect_upload", () => {
     expect(calls).toBe(0);
   });
 
+  it("counts an APNG's frames, and leaves them out when the chunks do not settle it", async () => {
+    const animated = await upload("png", png(6, [acTL(12), ["IDAT", [0]]]));
+    const answer = await tool("inspect_upload", { uploadId: animated });
+    // The count is the file's; a job treats every PNG as a still image, and says so.
+    expect(answer.value).toMatchObject({ frames: 12, mayBeAnimated: false });
+    expect(answer.value.notes).toEqual([expect.stringContaining("only its default image")]);
+    // A colour profile larger than the old 256-byte read, then the image.
+    const profile: [string, number[]] = ["iCCP", Array.from({ length: 1000 }, () => 1)];
+    const still = await upload("png", png(6, [profile, ["IDAT", [0]]]));
+    expect((await tool("inspect_upload", { uploadId: still })).value.frames).toBe(1);
+    const unsettled = await upload(
+      "png",
+      png(6, [["iCCP", Array.from({ length: 70_000 }, () => 1)]]),
+    );
+    expect((await tool("inspect_upload", { uploadId: unsettled })).value.frames).toBeUndefined();
+  });
+
+  it("reads the whole file for dimensions once, not on every call", async () => {
+    let calls = 0;
+    info = async () => ({ width: ++calls, height: 1 });
+    const id = await upload("png", png(2));
+    for (let call = 0; call < 3; call++) {
+      expect((await tool("inspect_upload", { uploadId: id })).value.width).toBe(1);
+    }
+    expect(calls).toBe(1);
+  });
+
+  it("does not retry a failed read at once, only an hour later", async () => {
+    let calls = 0;
+    info = async () => {
+      calls++;
+      throw new Error("unreadable");
+    };
+    const id = await upload("png", png(2));
+    const first = (await tool("inspect_upload", { uploadId: id })).value;
+    expect((await tool("inspect_upload", { uploadId: id })).value).toEqual(first);
+    expect(calls).toBe(1);
+    vi.useFakeTimers({ now: Date.now() + 61 * 60 * 1000, toFake: ["Date"] });
+    info = async () => ({ width: 7, height: 7 });
+    expect((await tool("inspect_upload", { uploadId: id })).value.width).toBe(7);
+    vi.useRealTimers();
+  });
+
   it("is the owner's only, and refuses an expired upload even before the sweeper", async () => {
     const id = await upload("png", png(2));
     expect((await send(`/api/uploads/${id}/info`, "bob")).status).toBe(404);
@@ -194,6 +246,20 @@ describe("inspect_upload", () => {
     const response = await send(`/api/uploads/${id}/info`);
     expect(response.status).toBe(409);
     expect((await tool("inspect_upload", { uploadId: id })).isError).toBe(true);
+  });
+});
+
+describe("complete_upload", () => {
+  it("refuses an expired upload, even before the sweeper says so", async () => {
+    const id = await upload("png", png(2));
+    await state.sql.prepare("UPDATE uploads SET status = 'open' WHERE id = ?").bind(id).run();
+    await state.sql
+      .prepare("UPDATE uploads SET created_at = unixepoch() - ? WHERE id = ?")
+      .bind(RETENTION_DAYS.unfinishedUploads * SECONDS_PER_DAY, id)
+      .run();
+    const answer = await tool("complete_upload", { uploadId: id });
+    expect(answer.isError).toBe(true);
+    expect(JSON.stringify(answer.content)).toContain("has expired");
   });
 });
 

@@ -47,6 +47,8 @@ export function* outputSteps(
   index: number,
   info: { frameCount?: number; size: MeasuredSize },
   cache: ScanCache,
+  /** planScans() in the job's own order, where `jobs` is in another (convert.ts). */
+  plannedScans?: ReadonlyMap<string, number>,
 ): Generator<Step, AlphaReport, string> {
   const job = jobs[index];
   const steps = planSteps(job, info);
@@ -63,7 +65,7 @@ export function* outputSteps(
     layers: layersToEncode({ source, output }, info.size.layers, info.frameCount),
   }));
   const key = scanKey(job.output);
-  const planned = planScans(job.source.kind, items, info.size).has(key);
+  const planned = (plannedScans ?? planScans(job.source.kind, items, info.size)).has(key);
   report.unchecked = needsScan(job.source.kind, job.output) && !planned;
 
   if (needsScan(job.source.kind, job.output) && planned) {
