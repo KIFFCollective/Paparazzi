@@ -33,3 +33,12 @@ export function blockSizeWarning(
     "engine rejects it, resize the source and convert it again."
   );
 }
+
+/** The warning for a source with transparency written to a format without alpha. */
+export function lostAlphaWarning(format: string, range: "sdr" | "hdr" | "uncompressed"): string {
+  const keep = range === "hdr" ? "rgba16float" : "bc7 or bc3";
+  return (
+    `${WARNING_PREFIX}the source has pixels that are not opaque, and the ${format} output has ` +
+    `no alpha. Use ${keep} to keep it.`
+  );
+}

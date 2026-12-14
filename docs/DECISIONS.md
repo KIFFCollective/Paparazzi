@@ -714,3 +714,17 @@ One short entry per non-obvious choice. Newest at the bottom.
   5 GiB that one file had, and their copy-out time (120 ms per MiB) is added to the cost
   estimate. One-output jobs are costed as before.
 - 2026-12-12: The `web-ktx2` phone file never takes `compression: "lzma"`.
+- 2026-12-13: ctt blacks out the colour of fully transparent pixels in any conversion or
+  mipmap run. Before encoding, the encoder's input is now decoded to rgba32float and
+  scanned; where it holds alpha 0, ctt encodes that copy with alpha 1e-20 instead. Mip
+  filtering stays alpha-weighted, so transparent colour does not bleed into opaque edges,
+  and an area with no other alpha gets the unweighted average. rgba32float outputs keep
+  the 1e-20; every other format rounds it to 0. Other inputs are encoded from their own
+  file, byte for byte as before. Premultiplied sources and outputs are left alone. The
+  scan adds about 1 s for an opaque 4096x4096 PNG.
+- 2026-12-13: An output that cannot hold alpha (bc1, the one to three channel formats,
+  the basisu HDR formats) gets a warning when the source is not opaque. Not with
+  `alpha: "opaque"` or a swizzle, where the caller has already said what alpha is for.
+- 2026-12-13: The golden manifest was updated only for the cases this changed (42 cases
+  made from color.png and its copies, which have pixels with alpha 0, plus 3 new ones).
+  Their CPU variants were dropped and have to be recorded again.

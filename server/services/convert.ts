@@ -1,7 +1,9 @@
 import { UsageLimit } from "void/limits";
 import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
+import { losesAlpha, outputSteps } from "./alpha.ts";
 import { checkJobOutputs, resultSizeProblem } from "./cost.ts";
+import { findFormat } from "./formats.ts";
 import type { StepResult, StoredResult } from "./jobs.ts";
 import type { ResolvedOutput, SourceInfo } from "./options.ts";
 import { resultKey } from "./retention.ts";
@@ -15,9 +17,8 @@ import {
   outputFileName,
   parseFrameCount,
   parseImageSize,
-  planSteps,
 } from "./routing.ts";
-import { WARNING_PREFIX, blockSizeWarning, isBcFormat } from "./warnings.ts";
+import { WARNING_PREFIX, blockSizeWarning, isBcFormat, lostAlphaWarning } from "./warnings.ts";
 
 // Runs one job in its own sandbox: copy the input in from R2, then for each output run
 // its steps and copy the file back to R2, then destroy the sandbox. See docs/SPEC.md 5.
@@ -175,9 +176,16 @@ async function runSteps(
     let outMs = 0;
     let totalBytes = 0;
     for (const [index, job] of jobs.entries()) {
-      for (const step of planSteps(job, { frameCount, size: measured })) {
-        stage = `running ${step.tool}`;
-        await runStep(sandbox, step, steps, signal);
+      const commands = outputSteps(job, { frameCount, size: measured });
+      let next = commands.next();
+      while (!next.done) {
+        stage = `running ${next.value.tool}`;
+        next = commands.next(await runStep(sandbox, next.value, steps, signal));
+      }
+      if (next.value.hasTransparency && losesAlpha(job.output)) {
+        const format = findFormat(job.output.format);
+        const warning = lostAlphaWarning(job.output.format, format?.range ?? "sdr");
+        warnings.push(jobs.length > 1 ? labelWarning(warning, index) : warning);
       }
 
       // Block compressed outputs of an odd size are legal but not usable everywhere.
