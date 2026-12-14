@@ -53,6 +53,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "a4e601a84382a0b7f8028530c54dce5fad3084df19de1c8ad202363d042fb37e"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "e4a75ec2511b8dd5711e40f44d06ec641b56c7722075d678e1ea73d99987661b"
+          ]
+        }
       ]
     },
     "format-bc6h": {
@@ -323,12 +331,28 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=56 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "96ae51af87516af4d73b3fdbb2009ba01f96ac3860bc5a85a9badcf3788fe88b"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "8ea16014156c64708bdd1b8d5d2b3a97450c8ac82479308499e574588358d017"
+          ]
+        }
       ]
     },
     "format-rgba16unorm": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=11 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "edb879699b30968ee30ec8770effc7242bf34b01f22490df3d4bf1feae82a6c2"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "b49fd8c7deb1c009e132867d3a7db70f9d1b7dcd31fcfbc559a75aed3d7ba3b9"
+          ]
+        }
       ]
     },
     "format-r16float": {
@@ -361,6 +385,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=2 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "0c42e109ce3b2ee6efeefb9d009c895d20f99cf54ea7c7d8a0d7585f91ea51c0"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "54618ca504a092c6a6520cc8b4a502edd0c67d5cda868da934428aef242a106c"
+          ]
+        }
       ]
     },
     "format-rg11b10ufloat": {
@@ -416,6 +448,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "c48da10d90765a0526acbb946f5af2b7695e683244fa115a4d230c916839bbed"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "11d6b4295cefe3ab20b498a33e42710580ca60553a17b48d1bcf69c5d3b774ba"
+          ]
+        }
       ]
     },
     "quality-bc7-high": {
@@ -628,6 +668,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "04a62326841778056fae86ffc2329ba635935e2eb47eed6e499b32aa7b4a85c9"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "c52ac068918badaf1d59dccef5344c063d6db249a7e9abd052b424b617541e31"
+          ]
+        }
       ]
     },
     "mip-basisu-catmull-rom": {
@@ -646,6 +694,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "58fa0e95b621361e9b54feaf1a3286f7fcc519d4fa2b2e1c43644fa219252d6a"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "87c44773419b024d202d344dd62021b51c3b421d3996e4e0b5fc59d1abb10763"
+          ]
+        }
       ]
     },
     "mip-basisu-gaussian": {
@@ -664,6 +720,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "68404f3f69c0d8d9dd3a7f1b8a7717257b6751b52844fa85bb8b4a8c5f05dfd2"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "837916e1a41a73f07c5ee6309b5247c393718278c6d1f068435a5137df680e14"
+          ]
+        }
       ]
     },
     "mip-basisu-lanczos3": {
@@ -682,6 +746,14 @@
       "header": "dds 64x64 mips=1 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "cb30b3fd5b514683e88545eb6ce58aa7e6823a0336977462dc65db6051378a4e"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "353cd05c627212bfc95db832e2f0f49d89d53a88236140c6758eac247c66ff7c"
+          ]
+        }
       ]
     },
     "odd-bc7": {
@@ -712,6 +784,14 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=98 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "5e695633a39d537668fd6be724be6dc6d3041a29ecac7012a95317ec0ca04210"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "5168f7ae627c1f917b78bbfedee7cfe3fe6e575b1d9af89b25e281e407005a51"
+          ]
+        }
       ]
     },
     "premultiplied": {
@@ -744,6 +824,20 @@
         "0022445ed8e7f002b24042f4385303f6f51a9768d9bb72bb233b1684d65a152e",
         "12b03cf5252b334eec558b108501d2486af7ce6e7ebc1463fac13d5b7b117a4d",
         "2d103de736039f4429d38cf01c4a3cfc567f5dc21b0f8aec63299ae9b492a65f"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "353cd05c627212bfc95db832e2f0f49d89d53a88236140c6758eac247c66ff7c",
+            "beff0d1452206c795d91c815dbdc8545b46e6acaf81f110e09fc09688c436c8f",
+            "917f6f34dfca9d38921f7b7d3295427120e55e56345d5c372db358f47aaa90cc",
+            "24b319563ad6a3a0f780ccac07a59d7743e7e7afc90033749974b581e0485404",
+            "0022445ed8e7f002b24042f4385303f6f51a9768d9bb72bb233b1684d65a152e",
+            "12b03cf5252b334eec558b108501d2486af7ce6e7ebc1463fac13d5b7b117a4d",
+            "2d103de736039f4429d38cf01c4a3cfc567f5dc21b0f8aec63299ae9b492a65f"
+          ]
+        }
       ]
     },
     "ktx2-zlib": {
@@ -756,6 +850,20 @@
         "0022445ed8e7f002b24042f4385303f6f51a9768d9bb72bb233b1684d65a152e",
         "12b03cf5252b334eec558b108501d2486af7ce6e7ebc1463fac13d5b7b117a4d",
         "2d103de736039f4429d38cf01c4a3cfc567f5dc21b0f8aec63299ae9b492a65f"
+      ],
+      "variants": [
+        {
+          "cpu": "AMD EPYC 7763 64-Core Processor",
+          "data": [
+            "353cd05c627212bfc95db832e2f0f49d89d53a88236140c6758eac247c66ff7c",
+            "beff0d1452206c795d91c815dbdc8545b46e6acaf81f110e09fc09688c436c8f",
+            "917f6f34dfca9d38921f7b7d3295427120e55e56345d5c372db358f47aaa90cc",
+            "24b319563ad6a3a0f780ccac07a59d7743e7e7afc90033749974b581e0485404",
+            "0022445ed8e7f002b24042f4385303f6f51a9768d9bb72bb233b1684d65a152e",
+            "12b03cf5252b334eec558b108501d2486af7ce6e7ebc1463fac13d5b7b117a4d",
+            "2d103de736039f4429d38cf01c4a3cfc567f5dc21b0f8aec63299ae9b492a65f"
+          ]
+        }
       ]
     },
     "ktx2-basisu-zstd": {
