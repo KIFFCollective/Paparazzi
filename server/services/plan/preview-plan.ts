@@ -1,4 +1,4 @@
-import type { ResolvedOutput } from "./options.ts";
+import type { ResolvedOutput } from "./resolve.ts";
 import { type PlanInfo, type PlanJob, encoderInputFiles, textureFileName } from "./routing.ts";
 import { type Step } from "./types.ts";
 

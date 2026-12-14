@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ENCODE_TIME_LIMIT_MS, checkCost, estimateEncodeMs } from "../server/services/plan/cost.ts";
+import { ENCODE_TIME_LIMIT_MS } from "../server/services/plan/limits.ts";
+import { checkCost, estimateEncodeMs } from "../server/services/plan/cost.ts";
 import {
   type PrepareOptions,
   preparedSize,

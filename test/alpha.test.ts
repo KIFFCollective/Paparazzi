@@ -8,7 +8,7 @@ import {
 } from "../server/services/plan/alpha.ts";
 import { FORMATS } from "../server/services/plan/formats.ts";
 import { type OutputSpec } from "../server/services/plan/schema.ts";
-import { resolveOutput } from "../server/services/plan/options.ts";
+import { resolveOutput } from "../server/services/plan/resolve.ts";
 import type { Step } from "../server/services/plan/types.ts";
 import { sniffInput } from "../server/services/uploads/sniff.ts";
 

@@ -18,11 +18,8 @@ import {
 } from "../server/services/plan/cost.ts";
 import { ApiError, fromZodError } from "../server/services/data/errors.ts";
 import { type OutputSpec } from "../server/services/plan/schema.ts";
-import {
-  type SourceInfo,
-  resolveOutput,
-  submitJobSchema,
-} from "../server/services/plan/options.ts";
+import { type SourceInfo, resolveOutput } from "../server/services/plan/resolve.ts";
+import { submitJobSchema } from "../server/services/plan/schema.ts";
 import { type PlanJob, planSteps } from "../server/services/plan/routing.ts";
 import type { InputKind } from "../server/services/uploads/sniff.ts";
 

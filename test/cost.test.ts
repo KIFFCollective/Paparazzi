@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
+import { ENCODE_TIME_LIMIT_MS } from "../server/services/plan/limits.ts";
 import {
-  ENCODE_TIME_LIMIT_MS,
   MS_PER_MEGAPIXEL,
   checkCost,
   costGroup,

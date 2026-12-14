@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  PART_SIZE,
-  expectedPartLength,
-  partCountFor,
-} from "../server/services/uploads/multipart.ts";
+import { PART_SIZE } from "../server/services/plan/limits.ts";
+import { expectedPartLength, partCountFor } from "../server/services/uploads/multipart.ts";
 import { parseRange } from "../server/services/results/ranges.ts";
 
 describe("multipart part sizes", () => {

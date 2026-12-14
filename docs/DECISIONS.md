@@ -803,3 +803,6 @@ One short entry per non-obvious choice. Newest at the bottom.
   facing a request in `server/edge/`. Lint keeps services from importing either, except
   `edge/buckets.ts`: `jobs/run.ts` uses it, and passing the buckets in would be a code change.
 - 2026-12-13: `jobs/jobs.ts` is split into `submit.ts`, `lifecycle.ts` and `views.ts`, with no barrel file, so each import names the part it uses.
+- 2026-12-13: `options.ts` is split into `plan/schema.ts` (request shapes and value lists)
+  and `plan/resolve.ts` (the rules). The limits on uploads, parts, frames and job time
+  moved into `plan/limits.ts`, so they are all in one place.

@@ -1,6 +1,6 @@
 import { MAX_SCAN_PIXELS } from "./limits.ts";
 import { findFormat, isSignedFormat, storedChannels } from "./formats.ts";
-import type { ResolvedOutput } from "./options.ts";
+import type { ResolvedOutput } from "./resolve.ts";
 import { type Size, keepsHiddenColor, preparedSize, wantsPrepare } from "./prepare.ts";
 import {
   type MeasuredSize,

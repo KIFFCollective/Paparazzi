@@ -4,7 +4,7 @@ import { requireCaller } from "../../../server/edge/auth.ts";
 import { TEXTURES_CONVERT } from "../../../server/edge/permissions.ts";
 import { errorResponse, readJson } from "../../../server/edge/http.ts";
 import { fromZodError } from "../../../server/services/data/errors.ts";
-import { createUploadSchema } from "../../../server/services/plan/options.ts";
+import { createUploadSchema } from "../../../server/services/plan/schema.ts";
 import { createUpload, toUploadView } from "../../../server/services/uploads/uploads.ts";
 
 // POST /api/uploads  { fileName, size }
