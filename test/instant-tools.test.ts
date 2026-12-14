@@ -45,7 +45,7 @@ import * as infoRoute from "../routes/api/uploads/[id]/info.ts";
 import * as previewRoute from "../routes/api/jobs/[id]/preview.ts";
 import * as resultRoute from "../routes/api/jobs/[id]/result.ts";
 import * as mcp from "../routes/api/mcp.ts";
-import { claimJob, finishJob } from "../server/services/jobs/jobs.ts";
+import { claimJob, finishJob } from "../server/services/jobs/lifecycle.ts";
 
 let uploads = memoryBucket();
 let outputs = memoryBucket();

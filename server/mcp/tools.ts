@@ -8,13 +8,8 @@ import { downloadCommand, localFileName, uploadCommand } from "./commands.ts";
 import { requireReadableResult, resultDeadline } from "../services/results/download.ts";
 import { ApiError } from "../services/data/errors.ts";
 import { inspectUpload } from "../services/uploads/inspect.ts";
-import {
-  type JobView,
-  getOwnedJob,
-  resultViews,
-  submitJob,
-  toJobView,
-} from "../services/jobs/jobs.ts";
+import { type JobView, getOwnedJob, resultViews, toJobView } from "../services/jobs/views.ts";
+import { submitJob } from "../services/jobs/submit.ts";
 import { LINK_TTL_SECONDS, resultLinkId, signLink } from "../services/results/links.ts";
 import {
   createUploadSchema,

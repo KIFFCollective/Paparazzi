@@ -1,14 +1,9 @@
 import { UsageLimit } from "void/limits";
 import { outputsBucket, uploadsBucket } from "../../edge/buckets.ts";
 import { convert, readSandboxSeconds } from "./sandbox.ts";
-import {
-  type StoredResult,
-  claimJob,
-  finishJob,
-  getJobForConsumer,
-  jobPlan,
-  releaseJob,
-} from "./jobs.ts";
+import { type StoredResult } from "../data/ownership.ts";
+import { claimJob, finishJob, getJobForConsumer, releaseJob } from "./lifecycle.ts";
+import { jobPlan } from "./views.ts";
 
 // The one place that takes a queued job to a finished one. Called by the queue
 // consumer (queues/jobs.ts).

@@ -261,7 +261,7 @@ function toJob(row: JobRow): Job {
 // --- Finishing a job (testable) --------------------------------------------------
 
 /**
- * The implementation behind `finishJob` in jobs.ts, taking its database as a parameter
+ * The implementation behind `finishJob` in jobs/lifecycle.ts, taking its database as a parameter
  * so unit tests can run it against an in-memory SQLite (test/ownership.test.ts). The
  * conditional UPDATE is the same one the queue consumer relies on: a duplicate finish
  * finds the row already past `running` and changes nothing.

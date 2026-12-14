@@ -4,7 +4,7 @@ import { requireCallerOrLink } from "../../../../../server/edge/auth.ts";
 import { TEXTURES_READ } from "../../../../../server/edge/permissions.ts";
 import { errorResponse } from "../../../../../server/edge/http.ts";
 import { resultIndex, resultResponse } from "../../../../../server/services/results/download.ts";
-import { getOwnedJob } from "../../../../../server/services/jobs/jobs.ts";
+import { getOwnedJob } from "../../../../../server/services/jobs/views.ts";
 
 // GET /api/jobs/:id/results/:n   output number n (from 0) of a job, served like
 // /api/jobs/:id/result, which is output 0. Same access rules, and 404 once expired.

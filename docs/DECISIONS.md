@@ -802,3 +802,4 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-13: The MCP tools are in `server/mcp/` (`mcp.ts` is now `tools.ts`) and the files
   facing a request in `server/edge/`. Lint keeps services from importing either, except
   `edge/buckets.ts`: `jobs/run.ts` uses it, and passing the buckets in would be a code change.
+- 2026-12-13: `jobs/jobs.ts` is split into `submit.ts`, `lifecycle.ts` and `views.ts`, with no barrel file, so each import names the part it uses.

@@ -7,7 +7,7 @@ New service files go in the folder for their flow.
 | `plan/`    | Checking a request and deciding what to run: schemas, presets, formats, limits, commands, cost, warnings. No I/O. |
 | `uploads/` | Taking a file in: multipart upload, sniffing its bytes, answering what is in it.                                  |
 | `results/` | Giving a file back: downloads, byte ranges, previews, signed links, how long files are kept.                      |
-| `jobs/`    | Running a job: submit, queue lifecycle, the sandbox run, the sweeper.                                             |
+| `jobs/`    | Running a job: submit, status changes, views, the sandbox run, the sweeper.                                       |
 | `data/`    | Rows, owners, the primary database, IDs and the error shape.                                                      |
 | `probes/`  | The M0 foundation probes, kept as a regression check.                                                             |
 
