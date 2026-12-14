@@ -319,7 +319,7 @@ flowchart LR
   `flipY`, and the prepare options below. The live list is `GET /api/formats`.
 - Prepare options (M4, decided 2026-12-11). Sizes are whole numbers from 1 to
   16384 (`MAX_TARGET_DIMENSION`), and the prepared image may have at most
-  8192 x 8192 pixels (`MAX_TARGET_PIXELS`), both in `server/services/constants.ts`.
+  8192 x 8192 pixels (`MAX_TARGET_PIXELS`), both in `server/services/plan/limits.ts`.
   - `maxSize`: the longest side. It only shrinks. Not with `width` or `height`.
   - `width` and `height`, always together, with `fit`: `contain` (default,
     keeps the shape, so a side may come out smaller), `cover` (keeps the
@@ -364,7 +364,7 @@ flowchart LR
   - Resize options on EXR and Radiance sources stay rejected: ctt has no way
     to start a texture at a lower mip level (DECISIONS 2026-12-11).
 - `compression` (M5): `none` (default) or `lzma` (section 3.2).
-- Presets (M5, `server/services/presets.ts`, `GET /api/presets`): `preset` on
+- Presets (M5, `server/services/plan/presets.ts`, `GET /api/presets`): `preset` on
   an output fills in fields the caller left out. An explicit option always
   wins, and a value that cannot apply to the source or format is left out, so
   a preset does not turn a valid request into an error. All three use BC7
@@ -469,7 +469,7 @@ flowchart LR
   use the AMD encoder, costed at 300 ms per megapixel from a desktop measurement.
 
   Cost per megapixel is about the same at 4k and 8k, so the cost check
-  (section 8, `server/services/cost.ts`) multiplies pixels by these figures
+  (section 8, `server/services/plan/cost.ts`) multiplies pixels by these figures
   (slowest case per group plus about 10%). The slowest case, `high` ASTC HDR
   4x4 on the 8k EXR, took 347 s of basisu time. With 10 minutes allowed for
   encoding, that format and level fits up to about 52 megapixels (for example
@@ -523,7 +523,7 @@ The `@cloudflare/sandbox` SDK and image are Apache-2.0. [OK]
 
 Routing and argument building
 
-- A plain function (`server/services/routing.ts`) turns a resolved job into
+- A plain function (`server/services/plan/routing.ts`) turns a resolved job into
   steps `{ tool, args: string[] }`. No I/O, unit tested against every row
   of the routing table.
 - Input type is sniffed from the first 256 bytes in R2 (a ranged `get`)
@@ -634,7 +634,7 @@ Errors
   a source that is not opaque succeeds with a warning.
 - Colour under alpha 0 is kept in every mip level and through resizing.
   ctt would black it out, so where the source has such pixels ctt encodes a
-  float copy with a tiny alpha in their place (`server/services/alpha.ts`).
+  float copy with a tiny alpha in their place (`server/services/plan/alpha.ts`).
   `alpha` `opaque` and `premultiplied` outputs multiply colour by alpha instead.
 
 ## 6. Cloudflare infrastructure
@@ -744,7 +744,7 @@ MCP tools
   zod schema per operation.
 - zod checks each request's shape (unknown fields rejected). Impossible
   combinations are checked in one function, `resolveOutput` in
-  `server/services/options.ts`, because most need the source's kind and
+  `server/services/plan/options.ts`, because most need the source's kind and
   dynamic range: KTX2-only formats into explicit DDS, HDR outputs from SDR
   sources, SDR compression of HDR images, basisu formats from non-EXR/HDR
   sources, alpha or colorSpace on basisu formats, supercompression outside
@@ -924,7 +924,7 @@ Job time limit
   (decided 2026-11-07): a measuring step reads the input's width, height and
   layers inside the sandbox (`vipsheader` for PNG, JPEG, TIFF, GIF, WebP and
   AVIF; `jxlinfo` for JPEG XL; our `image-size.ts` header reader for BMP,
-  EXR, Radiance, DDS and KTX2), and `server/services/cost.ts` multiplies the
+  EXR, Radiance, DDS and KTX2), and `server/services/plan/cost.ts` multiplies the
   pixel count by the measured cost of the format and quality (3.4). The pixel
   count is that of the prepared image (3.4, prepare options), so a shrunk
   input is cheap and an enlarged one is checked at its new size; a prepared

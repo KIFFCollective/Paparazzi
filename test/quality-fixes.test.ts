@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import { hasNegative, remapToSigned } from "../container/tools/alpha-pixels.ts";
-import { type ScanCache, outputSteps } from "../server/services/alpha.ts";
-import { MAX_SCAN_PIXELS } from "../server/services/constants.ts";
-import { checkJobOutputs } from "../server/services/cost.ts";
-import { type OutputSpec } from "../server/services/schema.ts";
-import { resolveOutput } from "../server/services/options.ts";
-import { type Step } from "../server/services/types.ts";
-import { parseImageSize, planSteps } from "../server/services/routing.ts";
+import { type ScanCache, outputSteps } from "../server/services/plan/alpha.ts";
+import { MAX_SCAN_PIXELS } from "../server/services/plan/limits.ts";
+import { checkJobOutputs } from "../server/services/plan/cost.ts";
+import { type OutputSpec } from "../server/services/plan/schema.ts";
+import { resolveOutput } from "../server/services/plan/options.ts";
+import { type Step } from "../server/services/plan/types.ts";
+import { parseImageSize, planSteps } from "../server/services/plan/routing.ts";
 import { sniffInput } from "../server/services/sniff.ts";
-import { qualityWarning, signedHdrWarning } from "../server/services/warnings.ts";
+import { qualityWarning, signedHdrWarning } from "../server/services/plan/warnings.ts";
 
 const PNG = Buffer.from("\x89PNG\r\n\x1a\n\0\0\0\rIHDR", "latin1");
 const sniffed = sniffInput(PNG, "in.png", 1000);

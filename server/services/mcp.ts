@@ -3,17 +3,22 @@ import type { Permission, Principal } from "@kiffcollective/bouncer-core";
 import type { Upload } from "../../db/schema.ts";
 import { type CallerSource, callerCan, missingPermission } from "../auth.ts";
 import { TEXTURES_READ, TEXTURES_CONVERT } from "../permissions.ts";
-import { listFormats } from "./catalog.ts";
+import { listFormats } from "./plan/catalog.ts";
 import { downloadCommand, localFileName, uploadCommand } from "./commands.ts";
 import { requireReadableResult, resultDeadline } from "./download.ts";
 import { ApiError } from "./errors.ts";
 import { inspectUpload } from "./inspect.ts";
 import { type JobView, getOwnedJob, resultViews, submitJob, toJobView } from "./jobs.ts";
 import { LINK_TTL_SECONDS, resultLinkId, signLink } from "./links.ts";
-import { createUploadSchema, jobIdSchema, submitJobSchema, uploadIdSchema } from "./options.ts";
+import {
+  createUploadSchema,
+  jobIdSchema,
+  submitJobSchema,
+  uploadIdSchema,
+} from "./plan/options.ts";
 import type { Caller } from "./ownership.ts";
-import { MAX_OUTPUTS } from "./constants.ts";
-import { listPresets } from "./presets.ts";
+import { MAX_OUTPUTS } from "./plan/limits.ts";
+import { listPresets } from "./plan/presets.ts";
 import { PREVIEW_OF_NOTES, readPreview } from "./preview.ts";
 import { readPartsFromPrimary } from "./primary.ts";
 import {

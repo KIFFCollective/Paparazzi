@@ -1,5 +1,5 @@
 import { planScans, scanKey } from "./alpha.ts";
-import { CUBEMAP_FACES, MAX_CUBEMAP_FACE_SIZE, MAX_JOB_OUTPUT_BYTES } from "./constants.ts";
+import { CUBEMAP_FACES, MAX_CUBEMAP_FACE_SIZE, MAX_JOB_OUTPUT_BYTES } from "./limits.ts";
 import { bytesPerPixel, isSignedFormat } from "./formats.ts";
 import type { Quality } from "./schema.ts";
 import type { ResolvedOutput } from "./options.ts";
@@ -15,7 +15,7 @@ import {
   wantsPrepare,
 } from "./prepare.ts";
 import { PREVIEW_TIMEOUT_MS } from "./preview-plan.ts";
-import type { InputKind } from "./sniff.ts";
+import type { InputKind } from "../sniff.ts";
 
 // The cost check (docs/SPEC.md 8): before encoding, estimate how long the encoder will
 // take from the input's pixel count, and fail the job at once if it clearly cannot

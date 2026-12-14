@@ -3,7 +3,7 @@ import type { Usage } from "./types.ts";
 import { findFormat, supercompressionChoices } from "./formats.ts";
 import { RESIZABLE_SOURCES } from "./prepare.ts";
 import { EXPOSED_PRESET_NAMES, PRESETS, type Preset, type PresetName } from "./preset-table.ts";
-import type { DynamicRange, InputKind } from "./sniff.ts";
+import type { DynamicRange, InputKind } from "../sniff.ts";
 
 // Presets: named sets of defaults for one consumer (docs/SPEC.md 3.4). A preset only
 // fills fields the caller left out, and only where the value can be used for this

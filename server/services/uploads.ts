@@ -3,7 +3,7 @@ import { type Upload, uploadParts, uploads } from "../../db/schema.ts";
 import { ApiError, invalidField } from "./errors.ts";
 import { newId } from "./ids.ts";
 import { PART_SIZE, expectedPartLength, partCountFor } from "./multipart.ts";
-import type { CreateUploadRequest } from "./options.ts";
+import type { CreateUploadRequest } from "./plan/options.ts";
 import { type Caller, ownedUpload } from "./ownership.ts";
 import { primarySql, readPartsFromPrimary } from "./primary.ts";
 import { isPast, retainedUntil, retentionSeconds } from "./retention.ts";

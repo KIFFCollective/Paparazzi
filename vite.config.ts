@@ -21,7 +21,25 @@ export default defineConfig({
       "import/no-cycle": ["error", { ignoreTypes: false }],
     },
     // Void's generated `void/db` types import the schema, a cycle we cannot remove.
-    overrides: [{ files: ["db/schema.ts"], rules: { "import/no-cycle": "off" } }],
+    overrides: [
+      { files: ["db/schema.ts"], rules: { "import/no-cycle": "off" } },
+      {
+        files: ["server/services/plan/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: ["void", "void/**", "cloudflare:workers"],
+                  message: "server/services/plan/ has no I/O: take data as arguments instead.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
     options: {
       typeAware: true,
       typeCheck: true,

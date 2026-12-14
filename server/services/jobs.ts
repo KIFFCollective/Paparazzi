@@ -10,7 +10,7 @@ import {
   type SubmitJobRequest,
   resolveOutputs,
   submitJobSchema,
-} from "./options.ts";
+} from "./plan/options.ts";
 import {
   type Caller,
   type StepResult,
@@ -23,7 +23,7 @@ import {
 import { primarySql } from "./primary.ts";
 import { retentionSeconds } from "./retention.ts";
 import type { InputKind } from "./sniff.ts";
-import { WARNING_PREFIX } from "./warnings.ts";
+import { WARNING_PREFIX } from "./plan/warnings.ts";
 
 export { type StepResult, type StoredResult } from "./ownership.ts";
 

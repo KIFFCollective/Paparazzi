@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { BC3NM_SWIZZLE, MAX_OUTPUTS, SWIZZLE_LENGTH } from "./constants.ts";
-import { invalidField } from "./errors.ts";
+import { BC3NM_SWIZZLE, MAX_OUTPUTS, SWIZZLE_LENGTH } from "./limits.ts";
+import { invalidField } from "../errors.ts";
 import {
   type Container,
   FORMAT_IDS,
@@ -33,7 +33,7 @@ import {
   outputSpecSchema,
 } from "./schema.ts";
 import { applyPreset, phoneSpec } from "./presets.ts";
-import type { DynamicRange, InputKind } from "./sniff.ts";
+import type { DynamicRange, InputKind } from "../sniff.ts";
 import { USAGES, type Usage } from "./types.ts";
 
 // Upload and job request schemas, and the rules that decide whether a requested output can be made

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { type OutputSpec } from "../server/services/schema.ts";
-import { type SourceInfo, resolveOutput } from "../server/services/options.ts";
+import { type OutputSpec } from "../server/services/plan/schema.ts";
+import { type SourceInfo, resolveOutput } from "../server/services/plan/options.ts";
 import {
   type PlanJob,
   IMAGE_SIZE_SCRIPT,
@@ -12,8 +12,8 @@ import {
   parseFrameCount,
   parseImageSize,
   planSteps,
-} from "../server/services/routing.ts";
-import { THUMBNAIL_SCRIPT } from "../server/services/prepare.ts";
+} from "../server/services/plan/routing.ts";
+import { THUMBNAIL_SCRIPT } from "../server/services/plan/prepare.ts";
 import type { InputKind } from "../server/services/sniff.ts";
 
 // One block per row of the routing table in docs/SPEC.md 3.3.

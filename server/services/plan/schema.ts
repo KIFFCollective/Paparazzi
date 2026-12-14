@@ -4,7 +4,7 @@ import {
   MAX_TARGET_DIMENSION,
   SWIZZLE_CHARACTERS,
   SWIZZLE_LENGTH,
-} from "./constants.ts";
+} from "./limits.ts";
 import { FITS, POWER_OF_TWO_METHODS, POWER_OF_TWO_MODES } from "./prepare.ts";
 import { EXPOSED_PRESET_NAMES } from "./preset-table.ts";
 import { USAGES } from "./types.ts";

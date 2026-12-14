@@ -1,19 +1,24 @@
 import { UsageLimit } from "void/limits";
 import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
-import { type ScanCache, losesAlpha, outputSteps, planScans } from "./alpha.ts";
-import { MAX_SCAN_PIXELS } from "./constants.ts";
-import { ENCODE_TIME_LIMIT_MS, checkJobOutputs, previewCostMs, resultSizeProblem } from "./cost.ts";
-import { findFormat } from "./formats.ts";
+import { type ScanCache, losesAlpha, outputSteps, planScans } from "./plan/alpha.ts";
+import { MAX_SCAN_PIXELS } from "./plan/limits.ts";
+import {
+  ENCODE_TIME_LIMIT_MS,
+  checkJobOutputs,
+  previewCostMs,
+  resultSizeProblem,
+} from "./plan/cost.ts";
+import { findFormat } from "./plan/formats.ts";
 import { sandboxIdFor } from "./ids.ts";
 import type { StepResult, StoredResult } from "./jobs.ts";
-import type { ResolvedOutput, SourceInfo } from "./options.ts";
+import type { ResolvedOutput, SourceInfo } from "./plan/options.ts";
 import {
   PREVIEW_FILE,
   PREVIEW_TIMEOUT_MS,
   needsWrittenSize,
   previewAttempts,
-} from "./preview-plan.ts";
+} from "./plan/preview-plan.ts";
 import { previewKey, resultKey } from "./retention.ts";
 import {
   type PlanInfo,
@@ -26,8 +31,8 @@ import {
   outputFileName,
   parseFrameCount,
   parseImageSize,
-} from "./routing.ts";
-import { type Step } from "./types.ts";
+} from "./plan/routing.ts";
+import { type Step } from "./plan/types.ts";
 import {
   WARNING_PREFIX,
   blockSizeWarning,
@@ -37,7 +42,7 @@ import {
   qualityWarning,
   signedHdrWarning,
   uncheckedAlphaWarning,
-} from "./warnings.ts";
+} from "./plan/warnings.ts";
 
 // Runs one job in its own sandbox: copy the input in from R2, then for each output run
 // its steps and copy the file back to R2, then destroy the sandbox. See docs/SPEC.md 5.
@@ -63,7 +68,7 @@ export type ConvertResult =
       /** One per output, in the job's order. */
       results: StoredResult[];
       steps: StepResult[];
-      /** Notes the caller should act on (services/warnings.ts). */
+      /** Notes the caller should act on (services/plan/warnings.ts). */
       warnings: string[];
       transferMs: { in: number; out: number };
     }
