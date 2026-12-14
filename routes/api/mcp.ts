@@ -2,7 +2,7 @@ import { createMcpHandler, originValidationResponse } from "@modelcontextprotoco
 import { defineHandler } from "void";
 import { env } from "void/env";
 import { requireMcpCaller } from "../../server/auth.ts";
-import { uploadsBucket } from "../../server/buckets.ts";
+import { outputsBucket, uploadsBucket } from "../../server/buckets.ts";
 import { usableLinkSecret } from "../../server/services/links.ts";
 import { buildMcpServer } from "../../server/services/mcp.ts";
 
@@ -34,6 +34,9 @@ const handle = defineHandler(requireMcpCaller(), async (c) => {
     origin,
     linkSecret: usableLinkSecret(env.LINK_SIGNING_SECRET),
     uploads: uploadsBucket(c.env.UPLOADS),
+    // Looked up only when get_preview runs, so other tools do not depend on it.
+    outputs: () => outputsBucket(c.env.OUTPUTS),
+    images: (c.env as { IMAGES?: unknown }).IMAGES,
   };
   const handler = createMcpHandler(() => buildMcpServer(context));
   return handler.fetch(request);

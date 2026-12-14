@@ -6,7 +6,7 @@ import { PART_SIZE, expectedPartLength, partCountFor } from "./multipart.ts";
 import type { CreateUploadRequest } from "./options.ts";
 import { type Caller, ownedUpload } from "./ownership.ts";
 import { primarySql, readPartsFromPrimary } from "./primary.ts";
-import { retentionSeconds } from "./retention.ts";
+import { isPast, retainedUntil, retentionSeconds } from "./retention.ts";
 import { SNIFF_BYTES, sniffInput } from "./sniff.ts";
 
 // Multipart uploads through the Worker (docs/SPEC.md 7.1). The client asks for an
@@ -81,6 +81,22 @@ export async function getOwnedUpload(id: string, caller: Caller): Promise<Upload
   return ownedUpload(primarySql(), id, caller);
 }
 
+/** When R2 drops what an upload holds: its parts while open, its file once complete. */
+export function uploadDeadline(upload: Upload): number {
+  // updatedAt is the completion time of a complete upload (see expireUploads below).
+  return upload.status === "complete"
+    ? retainedUntil("uploads", upload.updatedAt)
+    : retainedUntil("unfinishedUploads", upload.createdAt);
+}
+
+/** Refuses an upload that expired, including one the sweeper has not marked yet. */
+export function refuseExpiredUpload(upload: Upload): void {
+  const live = upload.status === "open" || upload.status === "complete";
+  if (upload.status === "expired" || (live && isPast(uploadDeadline(upload)))) {
+    throw new ApiError("conflict", `Upload ${upload.id} has expired. Create a new upload.`);
+  }
+}
+
 /**
  * Stores one part. `contentLength` must match the part's expected size exactly: R2
  * needs every part but the last to be the same size, and a stream of known length.
@@ -94,6 +110,7 @@ export async function uploadPart(
   bucket: Bucket,
 ): Promise<{ partNumber: number }> {
   const upload = await getOwnedUpload(id, caller);
+  refuseExpiredUpload(upload);
   if (upload.status !== "open") {
     throw new ApiError(
       "conflict",

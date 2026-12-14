@@ -61,6 +61,23 @@ export const CASES: SmokeCase[] = [
   },
   { name: "avif-bc7-dds", fixture: "fox.avif", output: { format: "bc7" } },
   { name: "jxl-bc7-dds", fixture: "brick_2k.jxl", output: { format: "bc7" } },
+  // Previews (M6): every case makes one; these add decoding paths the others miss.
+  { name: "png-bc3-dds", fixture: "brick_512.png", output: { format: "bc3" } },
+  {
+    name: "png-astc4x4-zstd-ktx2",
+    fixture: "brick_512.png",
+    output: { format: "astc_4x4", supercompression: "zstd" },
+  },
+  {
+    name: "png-astc6x6-zlib-ktx2",
+    fixture: "brick_512.png",
+    output: { format: "astc_6x6", supercompression: "zlib" },
+  },
+  {
+    name: "png4k-bc7-nomips-dds",
+    fixture: "brick_4k.png",
+    output: { format: "bc7", mipmaps: false },
+  },
   // HDR sources.
   { name: "exr-bc6h-dds", fixture: "sky_2k.exr", output: { usage: "hdr" } },
   { name: "exr-astchdr4x4-ktx2", fixture: "sky_2k.exr", output: { format: "astc_hdr_4x4" } },

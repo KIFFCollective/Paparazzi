@@ -2,7 +2,7 @@ import type { Job } from "../../db/schema.ts";
 import { ApiError } from "./errors.ts";
 import { resultFileName, storedResults } from "./jobs.ts";
 import { parseRange } from "./ranges.ts";
-import { RETENTION_DAYS } from "./retention.ts";
+import { RETENTION_DAYS, isPast, retainedUntil } from "./retention.ts";
 
 // Serving a finished output (docs/SPEC.md 7.1, Downloads). Outputs are untrusted bytes
 // from the client's point of view, so they always go out as attachments with `nosniff`.
@@ -15,6 +15,23 @@ export function resultExpiredError(jobId: string): ApiError {
     `The result of job ${jobId} has expired: results are kept for ` +
       `${RETENTION_DAYS.results} days. Submit the job again to get a new one.`,
   );
+}
+
+/**
+ * Throws unless the job's files may be read: it succeeded and they are still kept. A
+ * succeeded job past its retention period counts as expired before the sweeper says so.
+ */
+export function requireReadableResult(job: Job): void {
+  if (job.status === "expired") throw resultExpiredError(job.id);
+  if (job.status !== "succeeded") {
+    throw new ApiError("conflict", `Job ${job.id} is ${job.status}; it has no result.`);
+  }
+  if (isPast(resultDeadline(job))) throw resultExpiredError(job.id);
+}
+
+/** When a succeeded job's files go. `updatedAt` is the time it finished. */
+export function resultDeadline(job: Job): number {
+  return retainedUntil("results", job.updatedAt);
 }
 
 /** The output number in a results URL: a plain whole number, or a 404. */
@@ -32,13 +49,7 @@ export async function resultResponse(
   outputs: R2Bucket,
   index = 0,
 ): Promise<Response> {
-  if (job.status === "expired") throw resultExpiredError(job.id);
-  if (job.status !== "succeeded") {
-    throw new ApiError(
-      "conflict",
-      `Job ${job.id} is ${job.status}; there is no result to download.`,
-    );
-  }
+  requireReadableResult(job);
   const result = storedResults(job)[index];
   if (!result) throw new ApiError("not_found", `Job ${job.id} has no result ${index}.`);
   const head = await outputs.head(result.key);

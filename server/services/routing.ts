@@ -155,15 +155,24 @@ export function layersToEncode(plan: PlanJob, sourceLayers: number, frameCount?:
 
 /** The full command list for a job. `info` carries the probe result where one ran. */
 export function planSteps(job: PlanJob, info: PlanInfo = {}): Step[] {
+  const { steps, files } = beforeEncode(job, info);
+  const encode =
+    job.output.tool === "basisu" ? basisuSteps(files, job.output) : [cttStep(files, job.output)];
+  const wrap = job.output.compression === "lzma" ? [lzmaStep(job.output)] : [];
+  return [...steps, ...encode, ...wrap];
+}
+
+/** The files the encoder is given, after decoding, resizing and flipping. */
+export function encoderInputFiles(job: PlanJob, info: PlanInfo = {}): string[] {
+  return beforeEncode(job, info).files;
+}
+
+/** Everything up to the encoder: decode, resize, flip. */
+function beforeEncode(job: PlanJob, info: PlanInfo): Stage {
   const decode = decodeSteps(job, info);
   const prepare = prepareSteps(decode.files, job.output, info);
   const flip = job.output.flipY ? flipSteps(prepare.files) : { steps: [], files: prepare.files };
-  const encode =
-    job.output.tool === "basisu"
-      ? basisuSteps(flip.files, job.output)
-      : [cttStep(flip.files, job.output)];
-  const wrap = job.output.compression === "lzma" ? [lzmaStep(job.output)] : [];
-  return [...decode.steps, ...prepare.steps, ...flip.steps, ...encode, ...wrap];
+  return { steps: [...decode.steps, ...prepare.steps, ...flip.steps], files: flip.files };
 }
 
 // --- Stage 1: get the source into files the encoder reads ------------------------

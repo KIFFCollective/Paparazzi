@@ -1,24 +1,29 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import type { Permission, Principal } from "@kiffcollective/bouncer-core";
+import type { Upload } from "../../db/schema.ts";
 import { type CallerSource, callerCan, missingPermission } from "../auth.ts";
 import { TEXTURES_READ, TEXTURES_CONVERT } from "../permissions.ts";
 import { listFormats } from "./catalog.ts";
 import { downloadCommand, localFileName, uploadCommand } from "./commands.ts";
-import { resultExpiredError } from "./download.ts";
+import { requireReadableResult, resultDeadline } from "./download.ts";
 import { ApiError } from "./errors.ts";
+import { inspectUpload } from "./inspect.ts";
 import { type JobView, getOwnedJob, resultViews, submitJob, toJobView } from "./jobs.ts";
 import { LINK_TTL_SECONDS, resultLinkId, signLink } from "./links.ts";
 import { createUploadSchema, jobIdSchema, submitJobSchema, uploadIdSchema } from "./options.ts";
 import type { Caller } from "./ownership.ts";
 import { MAX_OUTPUTS } from "./constants.ts";
 import { listPresets } from "./presets.ts";
+import { PREVIEW_OF_NOTES, readPreview } from "./preview.ts";
 import { readPartsFromPrimary } from "./primary.ts";
 import {
   type UploadView,
   completeUpload,
   createUpload,
   getOwnedUpload,
+  refuseExpiredUpload,
   toUploadView,
+  uploadDeadline,
 } from "./uploads.ts";
 
 // The MCP tools (docs/SPEC.md 7). Each tool wraps the same service function and zod
@@ -56,6 +61,9 @@ export type McpContext = {
   /** The API's origin, for absolute part and result URLs, e.g. https://example.com */
   origin: string;
   uploads: R2Bucket;
+  outputs: () => R2Bucket;
+  /** The Cloudflare Images binding, used by inspect_upload. */
+  images: unknown;
   /** The signed-link secret. Undefined: URLs need the Authorization header. */
   linkSecret?: string;
 };
@@ -68,7 +76,8 @@ const INSTRUCTIONS =
   "MCP, using signed URLs that need no token or header: never ask the user for one. " +
   "1) create_upload with the file's name and exact size in bytes, then run the returned " +
   "command in a POSIX shell (copy the file to the name in the command if it differs). 2) complete_upload. 3) submit_job (list_formats shows the choices, list_presets the named defaults). " +
-  "4) Call get_job_status every few seconds until status is succeeded or failed. " +
+  "4) Call get_job_status every few seconds until status is succeeded or failed; " +
+  "get_preview then shows a small picture of the result. " +
   "5) get_result, then run the returned command. " +
   "If a job or result has warnings, tell the user each one. " +
   `Links expire after ${MINUTES} minutes: call refresh_upload_links (uploads) or get_result ` +
@@ -89,7 +98,9 @@ function requirePermission(context: McpContext, permission: Permission): void {
 }
 
 type ToolResult = {
-  content: Array<{ type: "text"; text: string }>;
+  content: Array<
+    { type: "text"; text: string } | { type: "image"; data: string; mimeType: string }
+  >;
   structuredContent?: Record<string, unknown>;
   isError?: boolean;
 };
@@ -104,8 +115,13 @@ function ok(value: object): ToolResult {
 
 /** Runs a tool body, turning an ApiError into a tool error with the HTTP error JSON. */
 async function answer(body: () => Promise<object>): Promise<ToolResult> {
+  return guard(async () => ok(await body()));
+}
+
+/** The error handling of `answer`, for a tool that builds its own content. */
+async function guard(body: () => Promise<ToolResult>): Promise<ToolResult> {
   try {
-    return ok(await body());
+    return await body();
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     const errorBody = error.toBody();
@@ -178,7 +194,7 @@ export function buildMcpServer(context: McpContext): McpServer {
         const upload = await createUpload(caller, request, uploads);
         const view = toUploadView(upload);
         if (!linkSecret) return { ...view, partUrlTemplate: `${origin}${view.partUrlTemplate}` };
-        return signedUpload(linkSecret, view, upload.owner, partNumbers(view.partCount));
+        return signedUpload(linkSecret, upload, partNumbers(view.partCount));
       }),
   );
 
@@ -197,6 +213,7 @@ export function buildMcpServer(context: McpContext): McpServer {
         answer(async () => {
           requirePermission(context, TEXTURES_CONVERT);
           const upload = await getOwnedUpload(uploadId, caller);
+          refuseExpiredUpload(upload);
           if (upload.status !== "open") {
             throw new ApiError(
               "conflict",
@@ -207,7 +224,7 @@ export function buildMcpServer(context: McpContext): McpServer {
             (await readPartsFromPrimary(uploadId)).map((part) => part.partNumber),
           );
           const missing = partNumbers(upload.partCount).filter((n) => !stored.has(n));
-          return signedUpload(linkSecret, toUploadView(upload), upload.owner, missing);
+          return signedUpload(linkSecret, upload, missing);
         }),
     );
   }
@@ -227,6 +244,24 @@ export function buildMcpServer(context: McpContext): McpServer {
         if (!linkSecret) return view;
         const { partUrlTemplate: _done, ...done } = view;
         return { ...done, nextStep: `Call submit_job with inputs ["${view.id}"].` };
+      }),
+  );
+
+  server.registerTool(
+    "inspect_upload",
+    {
+      description:
+        "What one of your complete uploads holds, at once and without converting it: file " +
+        "type, dynamic range, size in bytes and, for PNG, JPEG, GIF, WebP and AVIF files up to " +
+        "20 MB, width and height. alpha and frames appear only when the file's header says so. " +
+        "`notes` explains anything missing.",
+      inputSchema: uploadIdSchema,
+      annotations: { readOnlyHint: true },
+    },
+    ({ uploadId }) =>
+      answer(async () => {
+        requirePermission(context, TEXTURES_READ);
+        return inspectUpload(uploadId, caller, uploads, context.images);
       }),
   );
 
@@ -265,6 +300,34 @@ export function buildMcpServer(context: McpContext): McpServer {
   );
 
   server.registerTool(
+    "get_preview",
+    {
+      description:
+        "A small WebP picture of the first output of one of your succeeded jobs. `of` says what " +
+        'it shows: "texture" is the encoded texture, decoded (BC1, BC2, BC3, BC4, BC5, BC7 and ' +
+        "RGBA8 in DDS, and ASTC LDR in KTX2 up to 2048 pixels without zlib); " +
+        '"source" is the image given to the encoder (every other output), which shows no ' +
+        "compression artifacts. Tell the user which one it is.",
+      inputSchema: jobIdSchema,
+      annotations: { readOnlyHint: true },
+    },
+    ({ jobId }) =>
+      guard(async () => {
+        requirePermission(context, TEXTURES_READ);
+        const preview = await readPreview(await getOwnedJob(jobId, caller), context.outputs());
+        const answered = ok({
+          jobId,
+          of: preview.of,
+          note: PREVIEW_OF_NOTES[preview.of],
+          bytes: preview.bytes.byteLength,
+        });
+        const data = Buffer.from(preview.bytes).toString("base64");
+        answered.content.push({ type: "image", data, mimeType: "image/webp" });
+        return answered;
+      }),
+  );
+
+  server.registerTool(
     "get_result",
     {
       description: linkSecret
@@ -284,10 +347,7 @@ export function buildMcpServer(context: McpContext): McpServer {
       answer(async () => {
         requirePermission(context, TEXTURES_READ);
         const job = await getOwnedJob(jobId, caller);
-        if (job.status === "expired") throw resultExpiredError(jobId);
-        if (job.status !== "succeeded") {
-          throw new ApiError("conflict", `Job ${jobId} is ${job.status}; it has no result.`);
-        }
+        requireReadableResult(job);
         const files = resultViews(job);
         if (files.length === 0) {
           throw new ApiError("not_found", `The result of job ${jobId} is missing.`);
@@ -299,7 +359,14 @@ export function buildMcpServer(context: McpContext): McpServer {
             const downloadUrl = `${origin}${path}`;
             if (!linkSecret) return { ...file, downloadUrl };
             const signedId = resultLinkId(jobId, file.index === 0 ? undefined : file.index);
-            const link = await signLink(linkSecret, "get-result", signedId, job.owner);
+            const link = await signLink(
+              linkSecret,
+              "get-result",
+              signedId,
+              job.owner,
+              Date.now(),
+              resultDeadline(job),
+            );
             const signedUrl = `${downloadUrl}?${link.query}`;
             return {
               ...file,
@@ -325,8 +392,16 @@ export function buildMcpServer(context: McpContext): McpServer {
   /** The answer for create_upload and refresh_upload_links when links are signed. */
   // `owner` is the row's, not the caller's: in an organization they can differ, and the
   // link is verified against the row (server/auth.ts).
-  async function signedUpload(secret: string, view: UploadView, owner: string, parts: number[]) {
-    const link = await signLink(secret, "put-parts", view.id, owner);
+  async function signedUpload(secret: string, upload: Upload, parts: number[]) {
+    const view: UploadView = toUploadView(upload);
+    const link = await signLink(
+      secret,
+      "put-parts",
+      view.id,
+      upload.owner,
+      Date.now(),
+      uploadDeadline(upload),
+    );
     const urlTemplate = `${origin}${view.partUrlTemplate}?${link.query}`;
     const answered = { ...view, partUrlTemplate: urlTemplate, linksExpireAt: link.expiresAt };
     if (parts.length === 0) {

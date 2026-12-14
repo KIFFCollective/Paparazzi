@@ -91,9 +91,10 @@ items need a person (accounts, money, legal, decisions).
   (`docs/research/lzma-crunch-and-images-binding.md`). Later, as an opt-in for Unity
   users: ask the Operator to start Docker for a throwaway build trial of the Unity fork.
   Do not add it to the image before that.
-- **[Agent] Images binding: confirmed on Void 1.14.0** (2026-12-11, scratch test). In M6,
-  declare it in `void.config.ts` and re-run the `.info()` check after any Void upgrade;
-  test other formats and files near 20 MB. The key is not in Void's docs.
+- **[Agent] Images binding: re-run the `.info()` check after any Void upgrade** (the key
+  is not in Void's docs), and test files near 20 MB and AVIF on production.
+- **[Agent] Optional: texture previews for more outputs.** BC in KTX2 (the `web-ktx2`
+  desktop file), BC6H, ETC and HDR show the source (SPEC 7.3).
 - **[Agent] Check unverified items from the research report, section 9**, as each
   milestone needs them: Resonite's LZMA framing, the meaning of `HDRsRGB`, `LogLUV` and
   `RGBM`, licences of mesh tools (only if meshes are ever planned), basisu 3D ASTC.
@@ -108,8 +109,9 @@ items need a person (accounts, money, legal, decisions).
 
   `LZMA_MS_PER_MEBIBYTE` stays 900. Crunch speed waits until Crunch is revisited.
 
-- **[Operator] Deploy slice 2 of M5 and run the smoke cases on production.** The deploy
-  applies the new `jobs.results` migration.
+- **[Operator] Deploy M6 and run the smoke cases on production.** It adds the `images`
+  binding and needs the converter image rebuilt (new preview tool). There is no migration.
+  Check that `inspect_upload` returns width and height, and note how long previews take.
 - **[Operator] Check the presets in the engines.** None was tried in Unity, Godot or a web
   loader. In particular: does a `unity` BC7 DDS import the right way up, and does Unity
   flip the other BC formats itself, as the preset assumes?

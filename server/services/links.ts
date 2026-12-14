@@ -39,6 +39,7 @@ export function usableLinkSecret(value: string | undefined): string | undefined 
 /**
  * Signs one operation on one row. The caller must already have checked that `owner` owns
  * the row and may do the operation: a link grants exactly what was checked then.
+ * `notAfter` (Unix seconds) is when the file behind the link goes, so no link outlives it.
  */
 export async function signLink(
   secret: string,
@@ -46,8 +47,9 @@ export async function signLink(
   rowId: string,
   owner: string,
   now: number = Date.now(),
+  notAfter: number = Infinity,
 ): Promise<SignedQuery> {
-  const expires = Math.floor(now / 1000) + LINK_TTL_SECONDS;
+  const expires = Math.min(Math.floor(now / 1000) + LINK_TTL_SECONDS, notAfter);
   const key = await hmacKey(secret, "sign");
   const mac = await crypto.subtle.sign("HMAC", key, message(operation, rowId, owner, expires));
   // Hex on purpose: Cloudflare documents that Tail Workers see long hex runs in URLs as

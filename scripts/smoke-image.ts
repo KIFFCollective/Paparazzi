@@ -26,6 +26,11 @@ import {
   planSteps,
   textureFileName,
 } from "../server/services/routing.ts";
+import {
+  PREVIEW_FILE,
+  needsWrittenSize,
+  previewAttempts,
+} from "../server/services/preview-plan.ts";
 import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
 import { CASES, type SmokeCase } from "./cases.ts";
 
@@ -129,6 +134,18 @@ function runCase(smoke: SmokeCase, quality: Quality): string {
     for (const step of planSteps(job, { frameCount, size })) {
       exec(step.tool, step.args);
     }
+    // The preview is made right after the first output, as in a sandbox. The first way
+    // planned must work: falling back would hide a decoder that stopped reading a format.
+    const written = needsWrittenSize(output)
+      ? parseImageSize(exec(...stepArguments(measureOutputStep(output))))
+      : undefined;
+    const [preview] = previewAttempts(job, { frameCount, size }, written);
+    for (const step of preview.steps) exec(step.tool, step.args);
+    const shown = exec("vipsheader", [PREVIEW_FILE]).match(/(\d+)x(\d+)/);
+    if (!shown || Math.max(Number(shown[1]), Number(shown[2])) > 256) {
+      return `WRONG PREVIEW ${shown?.[0] ?? "missing"}`;
+    }
+    copyFileSync(resolve(work, PREVIEW_FILE), resolve(work, `${preview.of}.webp`));
     if (smoke.expectPixel) {
       const { x, y, min, max } = smoke.expectPixel;
       const value = Number(
@@ -181,7 +198,7 @@ function runCase(smoke: SmokeCase, quality: Quality): string {
       }
     }
     const kib = stored.map((file) => Math.round(statSync(file).size / 1024)).join(" + ");
-    return `ok ${kib} KiB | ${timings.join(" ")}`;
+    return `ok ${kib} KiB | preview ${preview.of} ${shown[0]} | ${timings.join(" ")}`;
   } catch (error) {
     const stderr = (error as { stderr?: string }).stderr ?? String(error);
     const lastLines = stderr.trim().split("\n").slice(-3).join(" / ");

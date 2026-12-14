@@ -69,6 +69,12 @@ const completed = await step("complete_upload", () =>
 if (completed.isError) throw new Error(completed.text);
 console.log(`      kind: ${completed.value.kind}`);
 
+const inspected = await step("inspect_upload", () =>
+  callTool<{ width?: number; notes: string[] }>("inspect_upload", { uploadId: created.value.id }),
+);
+if (inspected.isError) throw new Error(inspected.text);
+console.log(`      width ${inspected.value.width ?? "unknown"}`);
+
 // A business-rule error must come back in the HTTP error shape.
 const badFormat = await step("submit_job with an HDR format from an SDR source", () =>
   callTool<{ error?: { code: string; message: string } }>("submit_job", {
@@ -103,6 +109,12 @@ const finished = await step("get_job_status until done", async () => {
   }
 });
 if (finished.status !== "succeeded") throw new Error(`job failed: ${finished.error}`);
+
+const preview = await step("get_preview", () =>
+  callTool<{ of: string; bytes: number }>("get_preview", { jobId: submitted.value.id }),
+);
+if (preview.isError) throw new Error(preview.text);
+console.log(`      shows the ${preview.value.of}, ${preview.value.bytes} bytes`);
 
 const result = await step("get_result", () =>
   callTool<{ downloadUrl: string; fileName: string; bytes: number }>("get_result", {
