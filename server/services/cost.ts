@@ -1,8 +1,9 @@
 import { planScans, scanKey } from "./alpha.ts";
 import { CUBEMAP_FACES, MAX_CUBEMAP_FACE_SIZE, MAX_JOB_OUTPUT_BYTES } from "./constants.ts";
 import { bytesPerPixel, isSignedFormat } from "./formats.ts";
-import type { Quality, ResolvedOutput } from "./options.ts";
-import { QUALITIES } from "./options.ts";
+import type { Quality } from "./schema.ts";
+import type { ResolvedOutput } from "./options.ts";
+import { QUALITIES } from "./schema.ts";
 import {
   type PrepareOptions,
   type Size,

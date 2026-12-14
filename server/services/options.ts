@@ -1,12 +1,5 @@
 import { z } from "zod";
-import {
-  BC3NM_SWIZZLE,
-  MAX_CUBEMAP_FACE_SIZE,
-  MAX_OUTPUTS,
-  MAX_TARGET_DIMENSION,
-  SWIZZLE_CHARACTERS,
-  SWIZZLE_LENGTH,
-} from "./constants.ts";
+import { BC3NM_SWIZZLE, MAX_OUTPUTS, SWIZZLE_LENGTH } from "./constants.ts";
 import { invalidField } from "./errors.ts";
 import {
   type Container,
@@ -21,46 +14,34 @@ import {
   supercompressionChoices,
 } from "./formats.ts";
 import {
-  FITS,
-  POWER_OF_TWO_METHODS,
-  POWER_OF_TWO_MODES,
   type Fit,
   type PowerOfTwoMethod,
   RESIZABLE_SOURCES,
   preparedSize,
   targetSizeProblem,
 } from "./prepare.ts";
-import { EXPOSED_PRESET_NAMES, applyPreset, phoneSpec } from "./presets.ts";
+import {
+  type AlphaMode,
+  type ColorSpace,
+  type CubemapLayout,
+  type FrameMode,
+  type MipFilter,
+  type NormalLayout,
+  type OutputSpec,
+  type Quality,
+  type Supercompression,
+  outputSpecSchema,
+} from "./schema.ts";
+import { applyPreset, phoneSpec } from "./presets.ts";
 import type { DynamicRange, InputKind } from "./sniff.ts";
+import { USAGES, type Usage } from "./types.ts";
 
-// Request schemas and the rules that decide whether a requested output can be made
+// Upload and job request schemas, and the rules that decide whether a requested output can be made
 // from a given source (docs/SPEC.md 3.2 to 3.4 and 7).
 //
 // zod checks the shape of each request. Rules that depend on the source file (its kind
 // and dynamic range) or on several fields at once live in resolveOutput below, in one
 // readable list, so every rule is in one place and unit tested (test/options.test.ts).
-
-export const QUALITIES = ["fast", "normal", "high"] as const;
-export const USAGES = ["color", "normal", "mask", "hdr"] as const;
-export const MIP_FILTERS = ["triangle", "catmull-rom", "gaussian", "lanczos3"] as const;
-export const COLOR_SPACES = ["srgb", "linear"] as const;
-export const ALPHA_MODES = ["straight", "premultiplied", "opaque"] as const;
-export const SUPERCOMPRESSIONS = ["none", "zstd", "zlib"] as const;
-export const FRAME_MODES = ["array", "first"] as const;
-export const CUBEMAP_LAYOUTS = ["cross", "strip", "panorama"] as const;
-export const NORMAL_LAYOUTS = ["rg", "bc3nm"] as const;
-export const COMPRESSIONS = ["none", "lzma"] as const;
-
-export type Quality = (typeof QUALITIES)[number];
-export type Usage = (typeof USAGES)[number];
-export type MipFilter = (typeof MIP_FILTERS)[number];
-export type ColorSpace = (typeof COLOR_SPACES)[number];
-export type AlphaMode = (typeof ALPHA_MODES)[number];
-export type Supercompression = (typeof SUPERCOMPRESSIONS)[number];
-export type FrameMode = (typeof FRAME_MODES)[number];
-export type CubemapLayout = (typeof CUBEMAP_LAYOUTS)[number];
-export type NormalLayout = (typeof NORMAL_LAYOUTS)[number];
-export type Compression = (typeof COMPRESSIONS)[number];
 
 /** Animated inputs become a texture array with at most this many layers (SPEC 3.3). */
 export const MAX_FRAMES = 256;
@@ -72,69 +53,6 @@ export const MAX_FRAMES = 256;
 export const MAX_UPLOAD_BYTES = 1024 * 1024 * 1024;
 
 // --- Request shapes -------------------------------------------------------------
-
-export const outputSpecSchema = z.strictObject({
-  // Named defaults (presets.ts). Every other field overrides what the preset would fill in.
-  preset: z.enum(EXPOSED_PRESET_NAMES).optional(),
-  // A plain string here, checked against the catalog in resolveOutput, so that formats
-  // v1 does not write get their specific reason instead of a generic enum error.
-  format: z.string().optional(),
-  usage: z.enum(USAGES).optional(),
-  container: z.enum(["dds", "ktx2"]).optional(),
-  quality: z.enum(QUALITIES).optional(),
-  mipmaps: z.boolean().optional(),
-  mipFilter: z.enum(MIP_FILTERS).optional(),
-  colorSpace: z.enum(COLOR_SPACES).optional(),
-  alpha: z.enum(ALPHA_MODES).optional(),
-  supercompression: z.enum(SUPERCOMPRESSIONS).optional(),
-  frames: z.enum(FRAME_MODES).optional(),
-  cubemap: z.enum(CUBEMAP_LAYOUTS).optional(),
-  flipY: z.boolean().optional(),
-  // The prepare step (SPEC 3.4). Whole numbers from 1 up to the largest texture side.
-  maxSize: targetSide().optional(),
-  width: targetSide().optional(),
-  height: targetSide().optional(),
-  fit: z.enum(FITS).optional(),
-  powerOfTwo: z.enum(POWER_OF_TWO_MODES).optional(),
-  powerOfTwoMethod: z.enum(POWER_OF_TWO_METHODS).optional(),
-  // Channels and cubemap size (SPEC 3.4). Checked against the other fields in resolveOutput.
-  swizzle: swizzleString().optional(),
-  normalLayout: z.enum(NORMAL_LAYOUTS).optional(),
-  cubemapFaceSize: z
-    .int("cubemapFaceSize must be a whole number.")
-    .min(1, "cubemapFaceSize must be at least 1.")
-    .max(
-      MAX_CUBEMAP_FACE_SIZE,
-      `cubemapFaceSize is limited to ${MAX_CUBEMAP_FACE_SIZE} pixels, so the float projection stays within memory limits.`,
-    )
-    .optional(),
-  // A last step on the finished file: a plain .lzma around the DDS or KTX2 (SPEC 3.2).
-  compression: z.enum(COMPRESSIONS).optional(),
-});
-
-/**
- * Exactly four characters, each one of `rgba01`. Checked here so nothing else reaches
- * the ctt command line (AGENTS.md).
- */
-function swizzleString() {
-  const allowed = new RegExp(`^[${SWIZZLE_CHARACTERS}]{${SWIZZLE_LENGTH}}$`);
-  return z
-    .string()
-    .regex(
-      allowed,
-      `swizzle must be exactly ${SWIZZLE_LENGTH} characters, each one of "${SWIZZLE_CHARACTERS}" (lower case).`,
-    );
-}
-
-/** A side length: a whole number, at least 1, at most the largest texture side. */
-function targetSide() {
-  return z
-    .int("Sizes must be whole numbers.")
-    .min(1, "Sizes must be at least 1.")
-    .max(MAX_TARGET_DIMENSION, `Sizes are limited to ${MAX_TARGET_DIMENSION} pixels.`);
-}
-
-export type OutputSpec = z.infer<typeof outputSpecSchema>;
 
 export const submitJobSchema = z.strictObject({
   // Lists from the start so batches and multi-file inputs can be added later without

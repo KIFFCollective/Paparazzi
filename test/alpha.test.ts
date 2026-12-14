@@ -2,8 +2,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { TINY_ALPHA, isPremultiplied, nudgeZeroAlpha } from "../container/tools/alpha-pixels.ts";
 import { type ScanCache, dropsAlpha, losesAlpha, outputSteps } from "../server/services/alpha.ts";
 import { FORMATS } from "../server/services/formats.ts";
-import { type OutputSpec, resolveOutput } from "../server/services/options.ts";
-import type { Step } from "../server/services/routing.ts";
+import { type OutputSpec } from "../server/services/schema.ts";
+import { resolveOutput } from "../server/services/options.ts";
+import type { Step } from "../server/services/types.ts";
 import { sniffInput } from "../server/services/sniff.ts";
 
 const PNG = Buffer.from("\x89PNG\r\n\x1a\n\0\0\0\rIHDR", "latin1");

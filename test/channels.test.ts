@@ -17,12 +17,8 @@ import {
   estimateEncodeMs,
 } from "../server/services/cost.ts";
 import { ApiError, fromZodError } from "../server/services/errors.ts";
-import {
-  type OutputSpec,
-  type SourceInfo,
-  resolveOutput,
-  submitJobSchema,
-} from "../server/services/options.ts";
+import { type OutputSpec } from "../server/services/schema.ts";
+import { type SourceInfo, resolveOutput, submitJobSchema } from "../server/services/options.ts";
 import { type PlanJob, planSteps } from "../server/services/routing.ts";
 import type { InputKind } from "../server/services/sniff.ts";
 

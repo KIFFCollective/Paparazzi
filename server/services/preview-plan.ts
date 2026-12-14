@@ -1,11 +1,6 @@
 import type { ResolvedOutput } from "./options.ts";
-import {
-  type PlanInfo,
-  type PlanJob,
-  type Step,
-  encoderInputFiles,
-  textureFileName,
-} from "./routing.ts";
+import { type PlanInfo, type PlanJob, encoderInputFiles, textureFileName } from "./routing.ts";
+import { type Step } from "./types.ts";
 
 // The commands that make a job's preview (docs/SPEC.md 7.3), as plain functions with no
 // I/O, unit tested in test/preview.test.ts.

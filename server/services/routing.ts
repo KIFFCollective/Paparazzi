@@ -1,27 +1,16 @@
 import { CUBEMAP_FACES } from "./constants.ts";
-import type { CubemapLayout, MipFilter, Quality, ResolvedOutput, SourceInfo } from "./options.ts";
+import type { CubemapLayout, MipFilter, Quality } from "./schema.ts";
+import type { ResolvedOutput, SourceInfo } from "./options.ts";
 import { MAX_FRAMES } from "./options.ts";
 import { type Size, mayHideColor, prepareFileSteps, wantsPrepare } from "./prepare.ts";
 import type { InputKind } from "./sniff.ts";
+import type { Step } from "./types.ts";
 
 // Turns a resolved job into the commands to run inside the sandbox: the routing table
 // in docs/SPEC.md 3.3 as code. Plain functions with no I/O, unit tested against every
 // row of the table (test/routing.test.ts).
 //
 // Every command is an argument array, never a shell string (AGENTS.md).
-
-export type StepTool =
-  | "ctt"
-  | "basisu"
-  | "vips"
-  | "vipsheader"
-  | "djxl"
-  | "jxlinfo"
-  | "node"
-  | "xz"
-  | "rm";
-
-export type Step = { tool: StepTool; args: string[] };
 
 /** Our cubemap splitter, copied into the image from container/tools/. */
 export const SPLIT_CUBEMAP_SCRIPT = "/opt/paparazzi/tools/split-cubemap-dds.ts";

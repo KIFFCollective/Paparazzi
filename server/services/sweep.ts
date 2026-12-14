@@ -1,5 +1,5 @@
 import { getSandbox } from "void/sandbox";
-import { sandboxIdFor } from "./convert.ts";
+import { sandboxIdFor } from "./ids.ts";
 import { expireOldResults, failStuckJobs } from "./jobs.ts";
 import { expireOldUploads } from "./uploads.ts";
 

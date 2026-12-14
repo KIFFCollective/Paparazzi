@@ -5,11 +5,11 @@ import { type Size, keepsHiddenColor, preparedSize, wantsPrepare } from "./prepa
 import {
   type MeasuredSize,
   type PlanJob,
-  type Step,
   inputFileName,
   layersToEncode,
   planSteps,
 } from "./routing.ts";
+import { type Step } from "./types.ts";
 import type { InputKind } from "./sniff.ts";
 
 // Transparency. ctt turns the colour of fully transparent pixels black, and some formats

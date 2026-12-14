@@ -5,6 +5,7 @@ import { type ScanCache, losesAlpha, outputSteps, planScans } from "./alpha.ts";
 import { MAX_SCAN_PIXELS } from "./constants.ts";
 import { ENCODE_TIME_LIMIT_MS, checkJobOutputs, previewCostMs, resultSizeProblem } from "./cost.ts";
 import { findFormat } from "./formats.ts";
+import { sandboxIdFor } from "./ids.ts";
 import type { StepResult, StoredResult } from "./jobs.ts";
 import type { ResolvedOutput, SourceInfo } from "./options.ts";
 import {
@@ -17,7 +18,6 @@ import { previewKey, resultKey } from "./retention.ts";
 import {
   type PlanInfo,
   type PlanJob,
-  type Step,
   frameProbeStep,
   inputFileName,
   layersToEncode,
@@ -27,6 +27,7 @@ import {
   parseFrameCount,
   parseImageSize,
 } from "./routing.ts";
+import { type Step } from "./types.ts";
 import {
   WARNING_PREFIX,
   blockSizeWarning,
@@ -87,11 +88,6 @@ export class StepFailedError extends Error {
     super(message);
     this.name = "StepFailedError";
   }
-}
-
-/** One sandbox per job, named after it, so the sweeper can find and destroy it. */
-export function sandboxIdFor(jobId: string): string {
-  return `job-${jobId}`;
 }
 
 export async function convert(request: ConvertRequest): Promise<ConvertOutcome> {
