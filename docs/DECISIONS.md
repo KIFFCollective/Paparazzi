@@ -806,3 +806,6 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-13: `options.ts` is split into `plan/schema.ts` (request shapes and value lists)
   and `plan/resolve.ts` (the rules). The limits on uploads, parts, frames and job time
   moved into `plan/limits.ts`, so they are all in one place.
+- 2026-12-14: vite-plus 1.10.0 and @modelcontextprotocol/server 2.5.0 (Dependabot). The `vite`
+  alias and override move to vite-plus-core 8.4.2000, which vite-plus requires. Dependabot
+  does not update the alias, so a vite-plus bump needs it changed by hand.
