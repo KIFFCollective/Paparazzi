@@ -1,6 +1,6 @@
 import type { InputKind } from "./sniff.ts";
 import { MAX_SOURCE_PIXELS, MAX_TARGET_DIMENSION, MAX_TARGET_PIXELS } from "./constants.ts";
-import type { Step } from "./routing.ts";
+import type { Step } from "./types.ts";
 
 // The prepare step (docs/SPEC.md 3.3 and 3.4): resize, then round up or down to a power
 // of two, both done by libvips before the encoder runs. Plain functions with no I/O,

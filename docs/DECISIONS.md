@@ -787,3 +787,8 @@ One short entry per non-obvious choice. Newest at the bottom.
   and gamma decoding the source before the remap would give values nobody asked for.
 - 2026-12-13: Whether a source is already signed is decided from its visible pixels, not
   its type. Skipping every float source left unsigned-only float textures unremapped.
+- 2026-12-13: `import/no-cycle` is on, and counts type-only imports (`ignoreTypes: false`),
+  because a type cycle still means the files can only be read together. To break the one
+  cycle, the output request shape went to `schema.ts`, the preset data to
+  `preset-table.ts`, and the shared types to `types.ts`. `db/schema.ts` is exempt: Void's
+  generated `void/db` types import it.

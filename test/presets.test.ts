@@ -6,13 +6,10 @@ import {
   estimateEncodeMs,
 } from "../server/services/cost.ts";
 import { FORMATS, bytesPerPixel } from "../server/services/formats.ts";
-import {
-  type OutputSpec,
-  type SourceInfo,
-  outputSpecSchema,
-  resolveOutput,
-} from "../server/services/options.ts";
-import { PRESETS, applyPreset, listPresets } from "../server/services/presets.ts";
+import { type OutputSpec, outputSpecSchema } from "../server/services/schema.ts";
+import { type SourceInfo, resolveOutput } from "../server/services/options.ts";
+import { PRESETS } from "../server/services/preset-table.ts";
+import { applyPreset, listPresets } from "../server/services/presets.ts";
 import {
   measureOutputStep,
   outputFileName,

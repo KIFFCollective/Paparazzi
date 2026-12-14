@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { type OutputSpec, type SourceInfo, resolveOutput } from "../server/services/options.ts";
+import { type OutputSpec } from "../server/services/schema.ts";
+import { type SourceInfo, resolveOutput } from "../server/services/options.ts";
 import {
   type PlanJob,
   IMAGE_SIZE_SCRIPT,

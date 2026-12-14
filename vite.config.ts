@@ -14,6 +14,14 @@ export default defineConfig({
   },
   // `vp check` type-checks .ts files only when both options are on (Vite+ docs).
   lint: {
+    // Naming the plugins replaces Oxlint's default list, so the defaults are repeated here.
+    plugins: ["typescript", "unicorn", "oxc", "import"],
+    rules: {
+      // Type-only imports count too: a type cycle still means the files can only be read together.
+      "import/no-cycle": ["error", { ignoreTypes: false }],
+    },
+    // Void's generated `void/db` types import the schema, a cycle we cannot remove.
+    overrides: [{ files: ["db/schema.ts"], rules: { "import/no-cycle": "off" } }],
     options: {
       typeAware: true,
       typeCheck: true,

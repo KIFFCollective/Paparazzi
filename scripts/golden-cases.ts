@@ -3,7 +3,7 @@
 // test/golden/inputs/. Names must be unique; they are the keys of the manifest.
 
 import { FORMATS } from "../server/services/formats.ts";
-import { type OutputSpec, QUALITIES } from "../server/services/options.ts";
+import { type OutputSpec, QUALITIES } from "../server/services/schema.ts";
 
 export type GoldenCase = { name: string; input: string; output: OutputSpec };
 

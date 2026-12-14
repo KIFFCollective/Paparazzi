@@ -12,7 +12,8 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { type Quality, type ResolvedOutput, resolveOutputs } from "../server/services/options.ts";
+import { type Quality } from "../server/services/schema.ts";
+import { type ResolvedOutput, resolveOutputs } from "../server/services/options.ts";
 import {
   frameProbeStep,
   inputFileName,

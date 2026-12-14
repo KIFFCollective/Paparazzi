@@ -3,8 +3,10 @@ import { hasNegative, remapToSigned } from "../container/tools/alpha-pixels.ts";
 import { type ScanCache, outputSteps } from "../server/services/alpha.ts";
 import { MAX_SCAN_PIXELS } from "../server/services/constants.ts";
 import { checkJobOutputs } from "../server/services/cost.ts";
-import { type OutputSpec, resolveOutput } from "../server/services/options.ts";
-import { type Step, parseImageSize, planSteps } from "../server/services/routing.ts";
+import { type OutputSpec } from "../server/services/schema.ts";
+import { resolveOutput } from "../server/services/options.ts";
+import { type Step } from "../server/services/types.ts";
+import { parseImageSize, planSteps } from "../server/services/routing.ts";
 import { sniffInput } from "../server/services/sniff.ts";
 import { qualityWarning, signedHdrWarning } from "../server/services/warnings.ts";
 

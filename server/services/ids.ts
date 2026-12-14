@@ -7,3 +7,8 @@ import { v7 } from "uuid";
 export function newId(): string {
   return v7();
 }
+
+/** One sandbox per job, named after it, so the sweeper can find and destroy it. */
+export function sandboxIdFor(jobId: string): string {
+  return `job-${jobId}`;
+}

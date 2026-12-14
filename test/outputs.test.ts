@@ -9,7 +9,8 @@ import {
   checkJobSize,
   resultSizeProblem,
 } from "../server/services/cost.ts";
-import { type OutputSpec, type SourceInfo, resolveOutputs } from "../server/services/options.ts";
+import { type OutputSpec } from "../server/services/schema.ts";
+import { type SourceInfo, resolveOutputs } from "../server/services/options.ts";
 import { outputFileName } from "../server/services/routing.ts";
 import type { InputKind } from "../server/services/sniff.ts";
 
