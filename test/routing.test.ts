@@ -12,6 +12,7 @@ import {
   parseImageSize,
   planSteps,
 } from "../server/services/routing.ts";
+import { THUMBNAIL_SCRIPT } from "../server/services/prepare.ts";
 import type { InputKind } from "../server/services/sniff.ts";
 
 // One block per row of the routing table in docs/SPEC.md 3.3.
@@ -343,12 +344,22 @@ describe("parseImageSize", () => {
 describe("resize and power of two before the encoder", () => {
   const size = { width: 2000, height: 1000 };
 
+  it("uses plain vips where there is no colour under alpha 0 to keep", () => {
+    for (const planned of [
+      job("jpeg", { maxSize: 512 }),
+      job("png", { maxSize: 512, alpha: "opaque" }),
+      job("png", { maxSize: 512, alpha: "premultiplied" }),
+    ]) {
+      expect(planSteps(planned, { size })[0].tool).toBe("vips");
+    }
+  });
+
   it("resizes, then encodes the resized file, in linear light for colour", () => {
     expect(planSteps(job("png", { format: "bc7", maxSize: 512 }), { size })).toEqual([
       {
-        tool: "vips",
+        tool: "node",
         args: [
-          "thumbnail",
+          "/opt/paparazzi/tools/thumbnail.ts",
           "in.png",
           "resized_0.png",
           "512",
@@ -381,7 +392,7 @@ describe("resize and power of two before the encoder", () => {
     const steps = planSteps(job("avif", { maxSize: 512, flipY: true }), { size });
     expect(steps.map((step) => `${step.tool} ${step.args[0]}`)).toEqual([
       "vips copy",
-      "vips thumbnail",
+      "node /opt/paparazzi/tools/thumbnail.ts",
       "vips flip",
       "ctt flipped_0.png",
     ]);
@@ -391,7 +402,7 @@ describe("resize and power of two before the encoder", () => {
 
   it("resizes every frame of an animation to the same size", () => {
     const steps = planSteps(job("webp", { maxSize: 100 }, true), { frameCount: 2, size });
-    const thumbnails = steps.filter((step) => step.args[0] === "thumbnail");
+    const thumbnails = steps.filter((step) => step.args[0] === THUMBNAIL_SCRIPT);
     expect(thumbnails.map((step) => step.args.slice(1, 3))).toEqual([
       ["frame_0.png", "resized_0.png"],
       ["frame_1.png", "resized_1.png"],

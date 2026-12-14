@@ -1,7 +1,7 @@
 import { CUBEMAP_FACES } from "./constants.ts";
 import type { CubemapLayout, MipFilter, Quality, ResolvedOutput, SourceInfo } from "./options.ts";
 import { MAX_FRAMES } from "./options.ts";
-import { type Size, prepareFileSteps, wantsPrepare } from "./prepare.ts";
+import { type Size, keepsHiddenColor, prepareFileSteps, wantsPrepare } from "./prepare.ts";
 import type { InputKind } from "./sniff.ts";
 
 // Turns a resolved job into the commands to run inside the sandbox: the routing table
@@ -170,7 +170,7 @@ export function encoderInputFiles(job: PlanJob, info: PlanInfo = {}): string[] {
 /** Everything up to the encoder: decode, resize, flip. */
 function beforeEncode(job: PlanJob, info: PlanInfo): Stage {
   const decode = decodeSteps(job, info);
-  const prepare = prepareSteps(decode.files, job.output, info);
+  const prepare = prepareSteps(decode.files, job, info);
   const flip = job.output.flipY ? flipSteps(prepare.files) : { steps: [], files: prepare.files };
   return { steps: [...decode.steps, ...prepare.steps, ...flip.steps], files: flip.files };
 }
@@ -221,13 +221,17 @@ function frameSteps(job: PlanJob, input: string, info: PlanInfo): Stage {
  * libvips resizes each file. Colour is shrunk in linear light unless the output is read
  * as linear already (normal maps and masks are data, not colour, SPEC 3.4).
  */
-function prepareSteps(files: string[], output: ResolvedOutput, info: PlanInfo): Stage {
+function prepareSteps(files: string[], job: PlanJob, info: PlanInfo): Stage {
+  const { output } = job;
+  const { kind } = job.source;
   if (!wantsPrepare(output)) return { steps: [], files };
   if (!info.size) throw new Error("Resizing needs the input's size from the measuring step.");
   const linearLight = output.colorSpace !== "linear";
   const steps: Step[] = [];
   const prepared = files.map((file, i) => {
-    const result = prepareFileSteps(file, i, info.size as Size, output, linearLight);
+    const keepColor = kind !== "jpeg" && keepsHiddenColor(output);
+    const size = info.size as Size;
+    const result = prepareFileSteps(file, i, size, output, linearLight, keepColor);
     steps.push(...result.steps);
     return result.file;
   });
@@ -257,7 +261,7 @@ const CTT_LAYOUT: Record<CubemapLayout, string> = {
  * per file (animation frames).
  */
 function cttStep(files: string[], output: ResolvedOutput): Step {
-  const args = [...files, "-o", textureFileName(output), "-f", output.format];
+  const args = [...files, "-o", textureFileName(output), "-f", cttFormat(output)];
   args.push("--quality", CTT_QUALITY[output.quality]);
   if (output.mipmaps) {
     args.push("--mipmap");
@@ -275,6 +279,17 @@ function cttStep(files: string[], output: ResolvedOutput): Step {
   if (output.supercompression === "zstd") args.push("--zstd");
   if (output.supercompression === "zlib") args.push("--zlib");
   return { tool: "ctt", args };
+}
+
+/**
+ * The format as ctt is asked for it. ctt's default encoder for bc1, bc4 and bc5 (Intel)
+ * writes the same bytes at every quality, so "high" names the AMD encoder, which searches
+ * longer: about 0.3 to 12 dB closer on colour, mask and normal test images.
+ */
+function cttFormat(output: ResolvedOutput): string {
+  const { format, quality } = output;
+  const slower = quality === "high" && ["bc1", "bc4", "bc5"].includes(format);
+  return slower ? `amd_${format}` : format;
 }
 
 /** The cubemap flags, shared by the ctt encode step and the float cubemap before basisu. */

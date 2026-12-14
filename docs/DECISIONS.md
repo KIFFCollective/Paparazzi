@@ -758,3 +758,18 @@ One short entry per non-obvious choice. Newest at the bottom.
   `format-r16unorm` differs only by rounding (one value, by one step; its colour under
   alpha 0 was already kept). `format-rgba32float` has the colour restored under alpha 0,
   and also differs by rounding elsewhere (at most 0.0000008).
+- 2026-12-13: bc4s and bc5s store a 0..1 source as -1..1. This changes their output:
+  before, the value was stored as is, which a shader reading signed data got wrong. The
+  remap uses the float copy of the alpha scan, so a job too large to scan is refused for
+  these two formats instead of writing unremapped values.
+- 2026-12-13: `bc6hsf` was checked with a second, hardware decoder and is really poor
+  (draft in `docs/ISSUES.md`). Nothing in our arguments helps, so every job warns.
+- 2026-12-13: At `high`, bc1, bc4 and bc5 use the AMD encoder (up to about 1 dB closer on
+  photo, mask and normal test images, more on flat art and gradients). bc3 keeps Intel,
+  because AMD was worse on several. Levels that still change nothing get a job warning.
+- 2026-12-13: `vips thumbnail` blacks out colour under alpha 0. Our `thumbnail.ts` runs it,
+  and only where the result is fully transparent and black takes the colour from a second,
+  unweighted resize. Every other pixel is thumbnail's own, so no colour bleeds into them.
+- 2026-12-13: Golden manifest: `format-bc4s` and `format-bc5s` changed (the remap), and
+  `transparent-maxsize`, `transparent-stretch` and `signed-bc4s` are new. Other entries
+  and their CPU variants are untouched.

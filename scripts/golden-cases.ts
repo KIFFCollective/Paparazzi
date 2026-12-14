@@ -68,6 +68,19 @@ const options: GoldenCase[] = [
     output: { format: "rgba8unorm", alpha: "opaque" },
   },
   { name: "transparent-bc7", input: "transparent.png", output: { format: "bc7" } },
+  // Resizing must keep the colour under alpha 0 too, by both ways of naming a size.
+  {
+    name: "transparent-maxsize",
+    input: "transparent.png",
+    output: { format: "rgba8unorm", maxSize: 16, mipmaps: false },
+  },
+  {
+    name: "transparent-stretch",
+    input: "transparent.png",
+    output: { format: "rgba8unorm", width: 16, height: 16, fit: "fill", mipmaps: false },
+  },
+  // Signed formats store a 0..1 source as -1..1.
+  { name: "signed-bc4s", input: "transparent.png", output: { format: "bc4s", mipmaps: false } },
   // Usage presets.
   { name: "usage-normal", input: "normal.png", output: { usage: "normal" } },
   { name: "usage-mask", input: "color.png", output: { usage: "mask" } },

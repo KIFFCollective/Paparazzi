@@ -271,7 +271,8 @@ export function buildMcpServer(context: McpContext): McpServer {
       description:
         `Convert a complete upload into GPU textures. inputs is [uploadId]; outputs is 1 to ${MAX_OUTPUTS} ` +
         "output specs (format or usage, plus options from list_formats, or a preset from " +
-        "list_presets), each giving one file; web-ktx2 with no format gives two. Returns the " +
+        "list_presets), each giving one file; web-ktx2 with no format gives two. quality " +
+        "changes nothing for some formats (list_formats says which; the job warns). Returns the " +
         "job; poll get_job_status until status is succeeded or failed.",
       inputSchema: submitJobSchema,
     },

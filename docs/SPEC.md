@@ -410,6 +410,16 @@ flowchart LR
   | `normal` | `basic`         | 3                    | 2                       | 1                     |
   | `high`   | `slow`          | 6                    | 5                       | 3                     |
 
+  Not every ctt encoder has levels (checked 2026-12-13, ctt 0.6.1). At `high`,
+  bc1, bc4 and bc5 are asked for as `amd_bc1`, `amd_bc4` and `amd_bc5`, because the
+  default Intel encoder writes the same bytes at every level. bc3, bc4s, bc5s,
+  etc2_rgba, eac_r, eac_rg and uncompressed formats ignore `fast` and `high`, and
+  bc1, bc2, bc4 and bc5 ignore `fast`; those jobs get a warning.
+
+- Signed formats (bc4s, bc5s): the source's 0..1 is stored as -1..1. The encoder's
+  input is decoded to rgba32float, red and green become value * 2 - 1, and ctt encodes
+  that copy. Float sources and sources with negative values are stored as they are.
+
   Measured 2026-11-05 with `scripts/smoke-image.ts` on a 16-CPU desktop
   (milliseconds per tool step; a `standard-4` sandbox has 4 vCPUs, so expect
   up to about 4x longer):
@@ -618,7 +628,7 @@ Errors
   the written file; nothing is padded or resized.
 - An output without alpha (bc1, one to three channel formats, basisu HDR) from
   a source that is not opaque succeeds with a warning.
-- Colour under alpha 0 is kept in every mip level (not by the resize step yet).
+- Colour under alpha 0 is kept in every mip level and through resizing.
   ctt would black it out, so where the source has such pixels ctt encodes a
   float copy with a tiny alpha in their place (`server/services/alpha.ts`).
   `alpha` `opaque` and `premultiplied` outputs multiply colour by alpha instead.

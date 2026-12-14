@@ -36,9 +36,10 @@ items need a person (accounts, money, legal, decisions).
 
 ## Later
 
-- **[Agent] Resizing still blacks out colour under alpha 0.** `vips thumbnail`
-  premultiplies, so a job with `maxSize`, `width`, `height` or a stretched `powerOfTwo`
-  loses it before the encoder runs. Default jobs do not resize.
+- **[Operator] Record CPU variants for `format-bc4s`, `format-bc5s`,
+  `transparent-maxsize`, `transparent-stretch` and `signed-bc4s`** by running the
+  golden-corpus workflow with `add_variant`. Only the desktop CPU's data is recorded.
+- **[Operator] File the `bc6hsf` draft** in `docs/ISSUES.md`.
 - **[Agent] `etc1` and `etc2_rgb` outputs are not deterministic.** The same ctt command on
   the same input gives different level 0 bytes about one run in ten, so those two golden
   cases fail now and then.

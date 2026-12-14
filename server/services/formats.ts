@@ -72,12 +72,22 @@ export const FORMATS: readonly FormatInfo[] = [
   ctt("bc2", "sdr", BOTH, "BC2 (DXT3): RGB plus explicit 4-bit alpha, 8 bpp"),
   ctt("bc3", "sdr", BOTH, "BC3 (DXT5): RGBA, 8 bpp"),
   ctt("bc4", "sdr", BOTH, "BC4 unsigned: one channel, 4 bpp (masks)"),
-  ctt("bc4s", "sdr", BOTH, "BC4 signed: one channel, 4 bpp"),
+  ctt("bc4s", "sdr", BOTH, "BC4 signed: one channel, 4 bpp (a 0..1 source is stored as -1..1)"),
   ctt("bc5", "sdr", BOTH, "BC5 unsigned: two channels, 8 bpp (normal maps)"),
-  ctt("bc5s", "sdr", BOTH, "BC5 signed: two channels, 8 bpp"),
+  ctt(
+    "bc5s",
+    "sdr",
+    BOTH,
+    "BC5 signed: two channels, 8 bpp (signed normal maps; a 0..1 source is stored as -1..1)",
+  ),
   ctt("bc7", "sdr", BOTH, "BC7: high-quality RGBA, 8 bpp"),
   ctt("bc6h", "hdr", BOTH, "BC6H unsigned float: HDR RGB, 8 bpp"),
-  ctt("bc6hsf", "hdr", BOTH, "BC6H signed float: HDR RGB, 8 bpp (AMD encoder)"),
+  ctt(
+    "bc6hsf",
+    "hdr",
+    BOTH,
+    "BC6H signed float: HDR RGB, 8 bpp (AMD encoder, much less accurate than bc6h; only for negative values)",
+  ),
   ctt("etc1", "sdr", KTX2_ONLY, "ETC1: RGB, 4 bpp"),
   ctt("etc2_rgb", "sdr", KTX2_ONLY, "ETC2 RGB, 4 bpp"),
   ctt("etc2_rgba", "sdr", KTX2_ONLY, "ETC2 RGBA, 8 bpp"),
@@ -121,6 +131,11 @@ export const UNAVAILABLE_FORMATS: Readonly<Record<string, string>> = {
   uastc_ldr: "Basis Universal outputs are planned for a later release (M2).",
   xuastc: "Basis Universal outputs are planned for a later release (M2).",
 };
+
+/** Formats that hold values from -1 to 1, read from a 0..1 source as value * 2 - 1. */
+export function isSignedFormat(id: string): boolean {
+  return id === "bc4s" || id === "bc5s";
+}
 
 export function findFormat(id: string): FormatInfo | undefined {
   return FORMATS.find((format) => format.id === id);

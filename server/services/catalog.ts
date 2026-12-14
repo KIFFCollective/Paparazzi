@@ -100,6 +100,14 @@ export function listFormats() {
         "Default: a quarter of the panorama's width; if that is over the limit the job fails, so set this or use maxSize.",
     },
     rules: [
+      'quality "normal" is the default. "high" searches longer where the encoder can. The file is the same as at ' +
+        '"normal" for bc3, bc4s, bc5s, etc2_rgba, eac_r, eac_rg and uncompressed formats at any quality, and for bc1, bc2, ' +
+        'bc4 and bc5 at "fast"; such a request gets a warning. For etc1 and etc2_rgb it depends on the image.',
+      "bc4s and bc5s store a 0..1 source as -1..1 (value * 2 - 1), the form shaders read signed normal maps in, and " +
+        "treat it as data, so colorSpace srgb is refused. Float DDS and KTX2 sources, and sources that already " +
+        "hold negative values, are stored as they are.",
+      "bc6hsf is much less accurate than bc6h with this encoder (about 5% against 0.2% typical error). Use bc6h unless you need negative values.",
+      "Fully transparent pixels keep their colour, through resizing too, unless alpha is opaque or premultiplied.",
       "A job takes one input and writes 1 to limits.maxOutputs files, one per output (web-ktx2 with no format writes two). Their estimated times are added together.",
       "swizzle needs exactly four characters from rgba01, and cannot be combined with alpha or normalLayout bc3nm.",
       'normalLayout works with usage "normal" only; cubemapFaceSize works with cubemap "panorama" only.',

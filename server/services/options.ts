@@ -16,6 +16,7 @@ import {
   type Tool,
   UNAVAILABLE_FORMATS,
   findFormat,
+  isSignedFormat,
   storedChannels,
   supercompressionChoices,
 } from "./formats.ts";
@@ -354,9 +355,17 @@ export function resolveOutput(request: OutputSpec, source: SourceInfo, path: str
     );
   }
 
-  // 9. Normal maps and masks hold data, not colors, so they are read as linear.
-  const colorSpace =
-    spec.colorSpace ?? (usage === "normal" || usage === "mask" ? "linear" : undefined);
+  // 9. Normal maps and masks hold data, not colors, so they are read as linear. So do the
+  //    signed formats, whose values are remapped as they are stored.
+  if (isSignedFormat(format.id) && spec.colorSpace === "srgb") {
+    throw invalidField(
+      field("colorSpace"),
+      `${format.id} holds signed data, not colour; leave colorSpace out.`,
+      ["linear"],
+    );
+  }
+  const holdsData = usage === "normal" || usage === "mask" || isSignedFormat(format.id);
+  const colorSpace = spec.colorSpace ?? (holdsData ? "linear" : undefined);
 
   const output: ResolvedOutput = {
     format: format.id,
