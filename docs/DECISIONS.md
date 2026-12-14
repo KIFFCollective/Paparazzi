@@ -768,3 +768,6 @@ One short entry per non-obvious choice. Newest at the bottom.
   estimated.
 - 2026-12-13: An APNG is reported with its frame count, `mayBeAnimated` false and a note,
   because jobs convert PNG as a still image. APNG input to jobs was not added.
+- 2026-12-14: vite-plus 1.10.0 and @modelcontextprotocol/server 2.5.0 (Dependabot). The `vite`
+  alias and override move to vite-plus-core 8.4.2000, which vite-plus requires. Dependabot
+  does not update the alias, so a vite-plus bump needs it changed by hand.
