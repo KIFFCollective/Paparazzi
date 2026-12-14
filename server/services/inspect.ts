@@ -44,7 +44,7 @@ export type UploadInfo = {
   /** Present only when the file's first bytes settle it. */
   alpha?: boolean;
   frames?: number;
-  /** True when the file may hold several frames. */
+  /** True when a job may treat the file as an animation: GIF and animated WebP. */
   mayBeAnimated: boolean;
   /** Why something is missing. */
   notes: string[];
@@ -80,8 +80,14 @@ export async function inspectUpload(
     ...headerFacts(upload.kind, new Uint8Array(await head.arrayBuffer()), upload.mayBeAnimated),
     notes: [],
   };
-  // The sniffer does not look for APNG, so the frame count found here settles it.
-  if ((info.frames ?? 1) > 1) info.mayBeAnimated = true;
+  // Jobs treat every PNG as a still image, so an APNG stays mayBeAnimated false, as
+  // submit_job sees it. Its frame count alone would suggest otherwise.
+  if (info.kind === "png" && (info.frames ?? 1) > 1) {
+    info.notes.push(
+      `This is an APNG with ${info.frames} frames. A job treats it as a still image and ` +
+        "converts only its default image. For all frames, upload a GIF or animated WebP.",
+    );
+  }
   await addDimensions(info, upload, bucket, images);
   return info;
 }

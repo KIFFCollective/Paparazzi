@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   commands: [] as string[][],
   fails: (_command: string[]): boolean => false,
   size: "64x64 uchar",
+  onRun: (_command: string[]): void => {},
 }));
 
 vi.mock("void/limits", () => ({ UsageLimit: class extends Error {} }));
@@ -16,6 +17,7 @@ vi.mock("void/sandbox", () => ({
   getSandbox: async () => ({
     run: async (command: string[]) => {
       state.commands.push(command);
+      state.onRun(command);
       // Every command answers with a size, except the transparency scan (alpha.ts).
       const scanning = command[1]?.endsWith("scan-alpha.ts");
       const stdout = new TextEncoder().encode(
@@ -52,12 +54,13 @@ beforeEach(() => {
   state.commands = [];
   state.fails = () => false;
   state.size = "64x64 uchar";
+  state.onRun = () => {};
   stored.clear();
 });
 
-async function run(kind: "png" | "jpeg" = "png", spec: OutputSpec = { format: "bc7" }) {
-  const source = { kind, dynamicRange: "sdr", mayBeAnimated: false } as const;
-  const { outputs } = resolveOutputs([spec], source);
+async function run(specs: OutputSpec[] = [{ format: "bc7" }], signal?: AbortSignal) {
+  const source = { kind: "png", dynamicRange: "sdr", mayBeAnimated: false } as const;
+  const { outputs } = resolveOutputs(specs, source);
   const { result } = await convert({
     jobId: "job",
     plan: { source, outputs },
@@ -66,7 +69,7 @@ async function run(kind: "png" | "jpeg" = "png", spec: OutputSpec = { format: "b
     outputs: {
       put: async (key: string, _body: unknown, options: unknown) => stored.set(key, options),
     } as never,
-    signal: new AbortController().signal,
+    signal: signal ?? new AbortController().signal,
   });
   return result;
 }
@@ -100,15 +103,48 @@ describe("the preview of a job", () => {
     log.mockRestore();
   });
 
-  it("is skipped, with a warning, when the job's time estimate leaves no room for it", async () => {
-    // About 570 s of encoding: inside the 600 s limit, but not with a preview on top.
-    state.size = "19500x19500 uchar";
-    const result = await run("jpeg", { format: "astc_6x6", quality: "high" });
+  it("is made after every output, so it takes no time from one", async () => {
+    const result = await run([{ format: "bc7" }, { format: "bc1" }]);
+    expect(result.ok && result.results.map((file) => file.key)).toEqual([
+      "jobs/job/out.dds",
+      "jobs/job/1/out.dds",
+    ]);
+    const tools = state.commands.map((command) => command.join(" "));
+    const lastEncode = tools.reduce(
+      (found, command, i) => (/^ctt .*-f bc/.test(command) ? i : found),
+      -1,
+    );
+    expect(tools[lastEncode]).toContain("-f bc7");
+    expect(tools.findIndex((command) => command.startsWith("basisu"))).toBeGreaterThan(lastEncode);
+  });
+
+  it("is skipped, with a warning, when the job has already run too long", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // A slow encode: nearly all of the ten minutes are gone when it ends.
+    state.onRun = (command) => {
+      if (command[0] === "ctt") vi.setSystemTime(Date.now() + 9.9 * 60 * 1000);
+    };
+    const result = await run();
+    vi.useRealTimers();
     expect(result).toMatchObject({
       ok: true,
       warnings: [expect.stringMatching(/^Warning: no preview.*time/)],
     });
     expect(state.commands.map((command) => command[1])).not.toContain("thumbnail");
     expect(stored.has(previewKey("job"))).toBe(false);
+  });
+
+  it("does not fail a job that runs out of time while making it", async () => {
+    const deadline = new AbortController();
+    state.onRun = (command) => {
+      if (command[0] !== "basisu") return;
+      deadline.abort();
+      throw new Error("aborted");
+    };
+    state.fails = (command) => command[1] === "thumbnail";
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await run([{ format: "bc7" }, { format: "bc1" }], deadline.signal);
+    log.mockRestore();
+    expect(result.ok && result.results).toHaveLength(2);
   });
 });

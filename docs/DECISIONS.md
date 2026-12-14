@@ -761,6 +761,10 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-13: `inspect_upload` stores what `.info()` answered next to the file in R2, so the
   whole file is read once per upload. A failed read is retried after an hour. Rejected: new
   D1 columns (a migration) and a per-caller rate limit (new machinery).
-- 2026-12-13: The preview is counted in the cost check, but never refuses a job: where the
-  estimate leaves no room for it, the job runs without one and says so. Adding it to the
-  estimate would have failed jobs that convert today, for an optional picture.
+- 2026-12-13: Output 0 is encoded last, so its preview is the job's final work and cannot
+  take time from another output. It is skipped when the elapsed time plus its estimate
+  passes the cost check's limit. Rejected: counting it in the up-front estimate, which would
+  refuse jobs that convert today or, used only to skip, miss a job that runs slower than
+  estimated.
+- 2026-12-13: An APNG is reported with its frame count, `mayBeAnimated` false and a note,
+  because jobs convert PNG as a still image. APNG input to jobs was not added.

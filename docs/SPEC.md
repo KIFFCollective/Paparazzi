@@ -845,7 +845,8 @@ whatever is missing.
 - `.info()` reports neither alpha nor frames. `alpha` and `frames` are filled in only
   where the first bytes settle them. For a PNG the first 64 KiB are read: an APNG's `acTL`
   chunk gives its frame count, and `frames` is left out when neither it nor the image data
-  is reached.
+  is reached. A job treats every PNG as a still image, so an APNG has `mayBeAnimated`
+  false and a note that only its default image is converted.
 - Any error from the binding, error 9422 (free limit reached) included, gives the same
   answer without dimensions.
 
@@ -880,10 +881,11 @@ flowchart LR
 ```
 
 A preview never fails its job: after 60 s or any error the job has none, `get_preview`
-answers 404, the job carries a warning and the error is logged. The cost check (section 8)
-counts the preview too: where the estimate leaves no room for it (10 s plus 800 ms per
-megapixel of the image given to the encoder, at most 60 s), it is skipped with a warning
-and the job runs as before. Previews are read under the result's rules (owner, expiry,
+answers 404, the job carries a warning and the error is logged. It is the last work of a
+job: output 0, which it shows, is encoded after the others. It is skipped, with a warning,
+when the time the job has already run plus the preview's estimate (10 s plus 800 ms per
+megapixel of the image given to the encoder, at most 60 s) passes the 10 minutes of the
+cost check (section 8). Previews are read under the result's rules (owner, expiry,
 attachment, `nosniff`) and have no signed link; the MCP tool returns the picture itself.
 
 ## 8. Job lifecycle

@@ -57,6 +57,6 @@ export function noPreviewWarning(reason: "failed" | "no time"): string {
   const why =
     reason === "failed"
       ? "because making it failed"
-      : "to leave the job enough time: it is close to the limit";
+      : "because the job had already run close to its time limit";
   return `${WARNING_PREFIX}no preview was made, ${why}. The results are not affected.`;
 }

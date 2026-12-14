@@ -199,7 +199,9 @@ describe("inspect_upload", () => {
   it("counts an APNG's frames, and leaves them out when the chunks do not settle it", async () => {
     const animated = await upload("png", png(6, [acTL(12), ["IDAT", [0]]]));
     const answer = await tool("inspect_upload", { uploadId: animated });
-    expect(answer.value).toMatchObject({ frames: 12, mayBeAnimated: true });
+    // The count is the file's; a job treats every PNG as a still image, and says so.
+    expect(answer.value).toMatchObject({ frames: 12, mayBeAnimated: false });
+    expect(answer.value.notes).toEqual([expect.stringContaining("only its default image")]);
     // A colour profile larger than the old 256-byte read, then the image.
     const profile: [string, number[]] = ["iCCP", Array.from({ length: 1000 }, () => 1)];
     const still = await upload("png", png(6, [profile, ["IDAT", [0]]]));
