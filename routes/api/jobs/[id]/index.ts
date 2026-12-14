@@ -2,7 +2,7 @@ import { defineHandler } from "void";
 import { requireCaller } from "../../../../server/auth.ts";
 import { TEXTURES_READ } from "../../../../server/permissions.ts";
 import { errorResponse } from "../../../../server/http.ts";
-import { getOwnedJob, toJobView } from "../../../../server/services/jobs.ts";
+import { getOwnedJob, toJobView } from "../../../../server/services/jobs/jobs.ts";
 
 // GET /api/jobs/:id   status, step results and, once succeeded, the result URL.
 // The caller's jobs only: a missing job and another owner's answer the same 404

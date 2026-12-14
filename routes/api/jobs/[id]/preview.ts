@@ -3,7 +3,7 @@ import { outputsBucket } from "../../../../server/buckets.ts";
 import { requireCaller } from "../../../../server/auth.ts";
 import { TEXTURES_READ } from "../../../../server/permissions.ts";
 import { errorResponse } from "../../../../server/http.ts";
-import { getOwnedJob } from "../../../../server/services/jobs.ts";
+import { getOwnedJob } from "../../../../server/services/jobs/jobs.ts";
 import { previewResponse } from "../../../../server/services/results/preview.ts";
 
 // GET /api/jobs/:id/preview   a small WebP of the job's first output, as an attachment.

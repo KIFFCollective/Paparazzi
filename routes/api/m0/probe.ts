@@ -1,7 +1,7 @@
 import { defineHandler } from "void";
 import { env } from "void/env";
-import { PROBES, isProbe, tokensMatch } from "../../../server/services/probe-checks.ts";
-import { runProbe } from "../../../server/services/probes.ts";
+import { PROBES, isProbe, tokensMatch } from "../../../server/services/probes/probe-checks.ts";
+import { runProbe } from "../../../server/services/probes/probes.ts";
 
 // Probe route for checks on a deployed container (DECISIONS 2026-11-06). Built in M0 and
 // kept as a regression check while features are added. Remove it, with probes.ts,

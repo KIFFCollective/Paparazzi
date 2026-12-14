@@ -47,7 +47,7 @@ vi.stubGlobal(
   },
 );
 
-import { convert } from "../server/services/convert.ts";
+import { convert } from "../server/services/jobs/sandbox.ts";
 
 const stored = new Map<string, unknown>();
 

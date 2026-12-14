@@ -1,6 +1,6 @@
 import type { Job } from "../../../db/schema.ts";
-import { ApiError } from "../errors.ts";
-import { resultFileName, storedResults } from "../jobs.ts";
+import { ApiError } from "../data/errors.ts";
+import { resultFileName, storedResults } from "../jobs/jobs.ts";
 import { parseRange } from "./ranges.ts";
 import { RETENTION_DAYS, isPast, retainedUntil } from "./retention.ts";
 

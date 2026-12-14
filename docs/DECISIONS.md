@@ -797,3 +797,5 @@ One short entry per non-obvious choice. Newest at the bottom.
   `void` imports there. Entries above keep the paths they were written with.
 - 2026-12-13: `uploads/` and `results/` hold the files for taking a file in and giving one
   back.
+- 2026-12-13: `jobs/`, `data/` and `probes/` complete the grouping; `run-job.ts` is now
+  `jobs/run.ts` and `convert.ts` is `jobs/sandbox.ts`. The M0 probes are kept.

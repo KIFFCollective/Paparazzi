@@ -1,6 +1,6 @@
 import { UsageLimit } from "void/limits";
-import { outputsBucket, uploadsBucket } from "../buckets.ts";
-import { convert, readSandboxSeconds } from "./convert.ts";
+import { outputsBucket, uploadsBucket } from "../../buckets.ts";
+import { convert, readSandboxSeconds } from "./sandbox.ts";
 import {
   type StoredResult,
   claimJob,

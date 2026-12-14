@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { sign } from "hono/jwt";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { LINK_TTL_SECONDS } from "../server/services/results/links.ts";
-import type { Sql } from "../server/services/ownership.ts";
+import type { Sql } from "../server/services/data/ownership.ts";
 import {
   RETENTION_DAYS,
   SECONDS_PER_DAY,
@@ -36,7 +36,7 @@ vi.mock("void/db", async () => {
   );
   return { db, and, eq, lt, sql };
 });
-vi.mock("../server/services/primary.ts", () => ({
+vi.mock("../server/services/data/primary.ts", () => ({
   primarySql: () => state.sql,
   readPartsFromPrimary: async () => [{ partNumber: 1, etag: "etag-1" }],
 }));
@@ -45,7 +45,7 @@ import * as infoRoute from "../routes/api/uploads/[id]/info.ts";
 import * as previewRoute from "../routes/api/jobs/[id]/preview.ts";
 import * as resultRoute from "../routes/api/jobs/[id]/result.ts";
 import * as mcp from "../routes/api/mcp.ts";
-import { claimJob, finishJob } from "../server/services/jobs.ts";
+import { claimJob, finishJob } from "../server/services/jobs/jobs.ts";
 
 let uploads = memoryBucket();
 let outputs = memoryBucket();

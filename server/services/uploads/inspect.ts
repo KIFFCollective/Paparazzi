@@ -1,6 +1,6 @@
 import type { Upload } from "../../../db/schema.ts";
-import { ApiError } from "../errors.ts";
-import type { Caller } from "../ownership.ts";
+import { ApiError } from "../data/errors.ts";
+import type { Caller } from "../data/ownership.ts";
 import { SNIFF_BYTES } from "./sniff.ts";
 import { getOwnedUpload, refuseExpiredUpload } from "./uploads.ts";
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BC3NM_SWIZZLE, MAX_OUTPUTS, SWIZZLE_LENGTH } from "./limits.ts";
-import { invalidField } from "../errors.ts";
+import { invalidField } from "../data/errors.ts";
 import {
   type Container,
   FORMAT_IDS,

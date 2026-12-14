@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
-import type { ApiError } from "../server/services/errors.ts";
+import type { ApiError } from "../server/services/data/errors.ts";
 import { memorySql, seedUpload } from "./memory-sql.ts";
 import {
   type NewJob,
@@ -11,12 +11,12 @@ import {
   ownedJob,
   ownedUpload,
   readUploadOwnedBy,
-} from "../server/services/ownership.ts";
-import { finishJobOn } from "../server/services/ownership.ts";
+} from "../server/services/data/ownership.ts";
+import { finishJobOn } from "../server/services/data/ownership.ts";
 
 // Ownership and the submit cap (docs/SPEC.md 9), tested against the real SQL.
 //
-// services/ownership.ts takes its database as a parameter and imports nothing from
+// services/data/ownership.ts takes its database as a parameter and imports nothing from
 // Void, so a plain Node test can run its queries against node:sqlite (a Node built-in,
 // no dependency to add) loaded with the committed D1 migrations: the same schema D1
 // gets, and the same single-statement cap check the Worker runs. What is left untested

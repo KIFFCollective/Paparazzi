@@ -1,4 +1,4 @@
-import type { Job, Upload } from "../../db/schema.ts";
+import type { Job, Upload } from "../../../db/schema.ts";
 import { ApiError } from "./errors.ts";
 
 // Who may see and create rows (docs/SPEC.md 9). A row made with an organization's

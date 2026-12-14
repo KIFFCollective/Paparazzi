@@ -1,6 +1,6 @@
 import type { Job } from "../../../db/schema.ts";
 import { requireReadableResult } from "./download.ts";
-import { ApiError } from "../errors.ts";
+import { ApiError } from "../data/errors.ts";
 import type { PreviewOf } from "../plan/preview-plan.ts";
 import { previewKey } from "./retention.ts";
 
