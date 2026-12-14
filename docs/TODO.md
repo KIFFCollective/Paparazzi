@@ -110,9 +110,9 @@ items need a person (accounts, money, legal, decisions).
 
   `LZMA_MS_PER_MEBIBYTE` stays 900. Crunch speed waits until Crunch is revisited.
 
-- **[Operator] Deploy M6 and run the smoke cases on production.** It adds the `images`
-  binding and needs the converter image rebuilt (new preview tool). There is no migration.
-  Check that `inspect_upload` returns width and height, and note how long previews take.
+- **[Operator] Time previews on production.** M6 was deployed and smoke tested on 2026-12-14
+  (API 59 of 59, and MCP). The preview estimate in `cost.ts` (`PREVIEW_BASE_MS`) is not
+  from a production figure.
 - **[Operator] Check the presets in the engines.** None was tried in Unity, Godot or a web
   loader. In particular: does a `unity` BC7 DDS import the right way up, and does Unity
   flip the other BC formats itself, as the preset assumes?

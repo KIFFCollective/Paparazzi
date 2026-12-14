@@ -88,3 +88,12 @@ export function uncheckedAlphaWarning(limit: number): string {
     "colour, and lost alpha is not reported."
   );
 }
+
+/** The warning for a succeeded job that has no preview. */
+export function noPreviewWarning(reason: "failed" | "no time"): string {
+  const why =
+    reason === "failed"
+      ? "because making it failed"
+      : "because the job had already run close to its time limit";
+  return `${WARNING_PREFIX}no preview was made, ${why}. The results are not affected.`;
+}
