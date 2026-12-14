@@ -11,7 +11,7 @@ import {
 } from "../plan/cost.ts";
 import { findFormat } from "../plan/formats.ts";
 import { sandboxIdFor } from "../data/ids.ts";
-import type { StepResult, StoredResult } from "./jobs.ts";
+import type { StepResult, StoredResult } from "../data/ownership.ts";
 import type { ResolvedOutput, SourceInfo } from "../plan/options.ts";
 import {
   PREVIEW_FILE,

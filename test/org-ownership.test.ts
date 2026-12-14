@@ -53,7 +53,7 @@ import * as jobsIndex from "../routes/api/jobs/index.ts";
 import * as jobsId from "../routes/api/jobs/[id]/index.ts";
 import * as result from "../routes/api/jobs/[id]/result.ts";
 import * as mcp from "../routes/api/mcp.ts";
-import { claimJob, finishJob } from "../server/services/jobs/jobs.ts";
+import { claimJob, finishJob } from "../server/services/jobs/lifecycle.ts";
 
 // --- Who is calling -----------------------------------------------------------------
 
