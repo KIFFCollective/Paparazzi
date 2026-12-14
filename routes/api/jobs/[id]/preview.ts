@@ -1,8 +1,8 @@
 import { defineHandler } from "void";
-import { outputsBucket } from "../../../../server/buckets.ts";
-import { requireCaller } from "../../../../server/auth.ts";
-import { TEXTURES_READ } from "../../../../server/permissions.ts";
-import { errorResponse } from "../../../../server/http.ts";
+import { outputsBucket } from "../../../../server/edge/buckets.ts";
+import { requireCaller } from "../../../../server/edge/auth.ts";
+import { TEXTURES_READ } from "../../../../server/edge/permissions.ts";
+import { errorResponse } from "../../../../server/edge/http.ts";
 import { getOwnedJob } from "../../../../server/services/jobs/jobs.ts";
 import { previewResponse } from "../../../../server/services/results/preview.ts";
 

@@ -5,6 +5,17 @@ import { voidPlugin } from "void";
 // plugin under Vitest starts a second dev server and fails, so skip it there.
 const isUnitTest = process.env.VITEST === "true";
 
+// The layout rules of server/services/README.md.
+const noEdges = {
+  // The buckets are only typed R2 bindings, and the job consumer needs them.
+  group: ["**/edge/*", "!**/edge/buckets.ts", "**/mcp/*", "**/routes/**"],
+  message: "Services do not import from server/edge/, server/mcp/ or routes/.",
+};
+const noIO = {
+  group: ["void", "void/**", "cloudflare:workers"],
+  message: "server/services/plan/ has no I/O: take data as arguments instead.",
+};
+
 export default defineConfig({
   // No Svelte plugin yet: M0 has no pages. Add `voidSvelte()` when the dashboard starts.
   plugins: isUnitTest ? [] : [voidPlugin()],
@@ -24,20 +35,13 @@ export default defineConfig({
     overrides: [
       { files: ["db/schema.ts"], rules: { "import/no-cycle": "off" } },
       {
+        files: ["server/services/**"],
+        rules: { "no-restricted-imports": ["error", { patterns: [noEdges] }] },
+      },
+      // A later override replaces the rule's options, so plan/ repeats the one above.
+      {
         files: ["server/services/plan/**"],
-        rules: {
-          "no-restricted-imports": [
-            "error",
-            {
-              patterns: [
-                {
-                  group: ["void", "void/**", "cloudflare:workers"],
-                  message: "server/services/plan/ has no I/O: take data as arguments instead.",
-                },
-              ],
-            },
-          ],
-        },
+        rules: { "no-restricted-imports": ["error", { patterns: [noEdges, noIO] }] },
       },
     ],
     options: {

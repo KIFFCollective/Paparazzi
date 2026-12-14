@@ -11,9 +11,12 @@ New service files go in the folder for their flow.
 | `data/`    | Rows, owners, the primary database, IDs and the error shape.                                                      |
 | `probes/`  | The M0 foundation probes, kept as a regression check.                                                             |
 
-`mcp.ts` and `commands.ts` are the MCP tools and are still directly in this folder.
+Outside this folder: `server/mcp/` holds the MCP tools and `server/edge/` the parts that face
+a request (the auth gate, error responses, bindings, permission names).
 
 `vp check` enforces the layout (the `lint` block in `vite.config.ts`):
 
 - No import cycles, type-only imports included.
+- Services import nothing from `server/edge/`, `server/mcp/` or `routes/`. The one exception
+  is `edge/buckets.ts`, which the job consumer uses to reach R2.
 - `plan/` imports nothing from `void` or `cloudflare:workers`.

@@ -242,7 +242,7 @@ describe("routes and MCP tools enforce the owner check", () => {
     // and MCP tools must not: they call getOwnedJob so a foreign row looks missing.
     // If a developer reverts get_result to use the unchecked getter, this test fails.
     const routeFiles = collectFiles(join(PROJECT_ROOT, "routes"), ".ts");
-    const mcpFile = join(PROJECT_ROOT, "server", "services", "mcp.ts");
+    const mcpFile = join(PROJECT_ROOT, "server", "mcp", "tools.ts");
     const filesToCheck = [...routeFiles, mcpFile];
 
     for (const file of filesToCheck) {
