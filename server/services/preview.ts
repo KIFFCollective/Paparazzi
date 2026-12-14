@@ -1,7 +1,7 @@
 import type { Job } from "../../db/schema.ts";
 import { requireReadableResult } from "./download.ts";
 import { ApiError } from "./errors.ts";
-import type { PreviewOf } from "./preview-plan.ts";
+import type { PreviewOf } from "./plan/preview-plan.ts";
 import { previewKey } from "./retention.ts";
 
 // Reading a job's preview (docs/SPEC.md 7.3), for the HTTP route and the get_preview

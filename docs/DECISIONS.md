@@ -792,3 +792,6 @@ One short entry per non-obvious choice. Newest at the bottom.
   cycle, the output request shape went to `schema.ts`, the preset data to
   `preset-table.ts`, and the shared types to `types.ts`. `db/schema.ts` is exempt: Void's
   generated `void/db` types import it.
+- 2026-12-13: Service files are grouped by flow (`server/services/README.md`). The request
+  and plan files are in `plan/`, `constants.ts` is now `plan/limits.ts`, and lint refuses
+  `void` imports there. Entries above keep the paths they were written with.

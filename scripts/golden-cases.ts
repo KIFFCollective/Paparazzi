@@ -2,8 +2,8 @@
 // routing step or option that changes pixels. Inputs are the committed files in
 // test/golden/inputs/. Names must be unique; they are the keys of the manifest.
 
-import { FORMATS } from "../server/services/formats.ts";
-import { type OutputSpec, QUALITIES } from "../server/services/schema.ts";
+import { FORMATS } from "../server/services/plan/formats.ts";
+import { type OutputSpec, QUALITIES } from "../server/services/plan/schema.ts";
 
 export type GoldenCase = { name: string; input: string; output: OutputSpec };
 

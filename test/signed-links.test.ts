@@ -67,7 +67,7 @@ import * as numbered from "../routes/api/jobs/[id]/results/[n].ts";
 import * as mcp from "../routes/api/mcp.ts";
 import * as presets from "../routes/api/presets.ts";
 import { claimJob, finishJob } from "../server/services/jobs.ts";
-import { blockSizeWarning } from "../server/services/warnings.ts";
+import { blockSizeWarning } from "../server/services/plan/warnings.ts";
 
 let uploads = memoryBucket();
 let outputs = memoryBucket();

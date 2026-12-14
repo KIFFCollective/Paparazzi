@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { resolveOutput } from "../server/services/options.ts";
-import { measureOutputStep } from "../server/services/routing.ts";
-import { WARNING_PREFIX, blockSizeWarning } from "../server/services/warnings.ts";
+import { resolveOutput } from "../server/services/plan/options.ts";
+import { measureOutputStep } from "../server/services/plan/routing.ts";
+import { WARNING_PREFIX, blockSizeWarning } from "../server/services/plan/warnings.ts";
 
 const BC = ["bc1", "bc2", "bc3", "bc4", "bc4s", "bc5", "bc5s", "bc6h", "bc6hsf", "bc7"];
 

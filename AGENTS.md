@@ -43,7 +43,8 @@ milestone the maintainer names, read its section in `docs/roadmap/v1.md` and beg
   small functions, clear names, comments that explain why. No jokes in comments.
 - Paparazzi theming lives in UI copy and docs only. Code uses plain names (see the
   vocabulary table in SPEC 1.1).
-- TypeScript everywhere. Business logic only in `server/services/`.
+- TypeScript everywhere. Business logic only in `server/services/`. Read
+  `server/services/README.md` before adding a file there.
 - When simplicity and correctness conflict, flag the tradeoff in a comment and in your
   reply. Never silently pick either side. No lock-free or clever concurrency.
 

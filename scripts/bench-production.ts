@@ -1,4 +1,4 @@
-// Times conversions on a deployed Worker, for the cost table in server/services/cost.ts
+// Times conversions on a deployed Worker, for the cost table in server/services/plan/cost.ts
 // (SPEC 3.4, 8). Uploads one fixture once, then runs every format x quality pair on it,
 // a few jobs at a time, and prints the encoder time per megapixel. Manual script.
 //

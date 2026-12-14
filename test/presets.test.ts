@@ -4,18 +4,18 @@ import {
   checkJobSize,
   encodedSize,
   estimateEncodeMs,
-} from "../server/services/cost.ts";
-import { FORMATS, bytesPerPixel } from "../server/services/formats.ts";
-import { type OutputSpec, outputSpecSchema } from "../server/services/schema.ts";
-import { type SourceInfo, resolveOutput } from "../server/services/options.ts";
-import { PRESETS } from "../server/services/preset-table.ts";
-import { applyPreset, listPresets } from "../server/services/presets.ts";
+} from "../server/services/plan/cost.ts";
+import { FORMATS, bytesPerPixel } from "../server/services/plan/formats.ts";
+import { type OutputSpec, outputSpecSchema } from "../server/services/plan/schema.ts";
+import { type SourceInfo, resolveOutput } from "../server/services/plan/options.ts";
+import { PRESETS } from "../server/services/plan/preset-table.ts";
+import { applyPreset, listPresets } from "../server/services/plan/presets.ts";
 import {
   measureOutputStep,
   outputFileName,
   planSteps,
   textureFileName,
-} from "../server/services/routing.ts";
+} from "../server/services/plan/routing.ts";
 import type { InputKind } from "../server/services/sniff.ts";
 
 // The .lzma wrapper and the presets (M5).

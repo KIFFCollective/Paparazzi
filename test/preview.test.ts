@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ddsPreviewLevel } from "../container/tools/dds-level.ts";
-import { type OutputSpec } from "../server/services/schema.ts";
-import { type SourceInfo, resolveOutputs } from "../server/services/options.ts";
-import { previewAttempts, previewsTexture } from "../server/services/preview-plan.ts";
+import { type OutputSpec } from "../server/services/plan/schema.ts";
+import { type SourceInfo, resolveOutputs } from "../server/services/plan/options.ts";
+import { previewAttempts, previewsTexture } from "../server/services/plan/preview-plan.ts";
 import type { InputKind } from "../server/services/sniff.ts";
 
 // Previews (docs/SPEC.md 7.3): which outputs can be shown as the encoded texture, the

@@ -5,8 +5,8 @@ import {
   checkCost,
   costGroup,
   estimateEncodeMs,
-} from "../server/services/cost.ts";
-import { FORMATS } from "../server/services/formats.ts";
+} from "../server/services/plan/cost.ts";
+import { FORMATS } from "../server/services/plan/formats.ts";
 
 describe("costGroup", () => {
   it("puts every format in a group", () => {

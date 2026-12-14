@@ -22,8 +22,8 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { outputSteps } from "../server/services/alpha.ts";
-import { resolveOutput } from "../server/services/options.ts";
+import { outputSteps } from "../server/services/plan/alpha.ts";
+import { resolveOutput } from "../server/services/plan/options.ts";
 import {
   frameProbeStep,
   inputFileName,
@@ -31,7 +31,7 @@ import {
   outputFileName,
   parseFrameCount,
   parseImageSize,
-} from "../server/services/routing.ts";
+} from "../server/services/plan/routing.ts";
 import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
 import { GOLDEN_CASES, type GoldenCase } from "./golden-cases.ts";
 import { PIXEL_CHECKS } from "./golden-transparent.ts";
