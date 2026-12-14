@@ -1,8 +1,8 @@
 import { defineHandler } from "void";
-import { uploadsBucket } from "../../../server/buckets.ts";
-import { requireCaller } from "../../../server/auth.ts";
-import { TEXTURES_CONVERT } from "../../../server/permissions.ts";
-import { errorResponse, readJson } from "../../../server/http.ts";
+import { uploadsBucket } from "../../../server/edge/buckets.ts";
+import { requireCaller } from "../../../server/edge/auth.ts";
+import { TEXTURES_CONVERT } from "../../../server/edge/permissions.ts";
+import { errorResponse, readJson } from "../../../server/edge/http.ts";
 import { fromZodError } from "../../../server/services/data/errors.ts";
 import { createUploadSchema } from "../../../server/services/plan/options.ts";
 import { createUpload, toUploadView } from "../../../server/services/uploads/uploads.ts";

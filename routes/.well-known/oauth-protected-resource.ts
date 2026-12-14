@@ -1,6 +1,6 @@
 import { defineHandler } from "void";
-import { protectedResourceMetadata } from "../../server/auth.ts";
-import { errorResponse } from "../../server/http.ts";
+import { protectedResourceMetadata } from "../../server/edge/auth.ts";
+import { errorResponse } from "../../server/edge/http.ts";
 import { ApiError } from "../../server/services/data/errors.ts";
 
 // GET /.well-known/oauth-protected-resource — the OAuth Protected Resource Metadata

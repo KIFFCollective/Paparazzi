@@ -2,11 +2,11 @@ import type { Permission, Principal } from "@kiffcollective/bouncer-core";
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { sign } from "hono/jwt";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { callerCan, requireCaller } from "../server/auth.ts";
+import { callerCan, requireCaller } from "../server/edge/auth.ts";
 import type { Caller } from "../server/services/data/ownership.ts";
-import { TEXTURES_READ, TEXTURES_CONVERT } from "../server/permissions.ts";
+import { TEXTURES_READ, TEXTURES_CONVERT } from "../server/edge/permissions.ts";
 
-// The one API gate (server/auth.ts), tested in both of its modes
+// The one API gate (server/edge/auth.ts), tested in both of its modes
 // (docs/research/auth-with-bouncer.md, plan stage P1).
 //
 // Bouncer mode is tested with the real published kit and a mocked `fetch`, exactly as

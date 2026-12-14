@@ -1,4 +1,4 @@
-// Mints an HS256 API token for the M1 gate (server/auth.ts, DECISIONS 2026-11-06).
+// Mints an HS256 API token for the M1 gate (server/edge/auth.ts, DECISIONS 2026-11-06).
 // Manual script. The secret comes from the environment, never from the command line,
 // so it stays out of shell history:
 //

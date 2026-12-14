@@ -11,16 +11,16 @@ import { verify } from "hono/jwt";
 import { defineMiddleware } from "void";
 import { env } from "void/env";
 import { ALL_PERMISSIONS } from "./permissions.ts";
-import { ApiError } from "./services/data/errors.ts";
+import { ApiError } from "../services/data/errors.ts";
 import { errorResponse } from "./http.ts";
 import {
   type LinkOperation,
   usableLinkSecret,
   resultLinkId,
   verifyLink,
-} from "./services/results/links.ts";
-import { type Caller, ownerOfRow } from "./services/data/ownership.ts";
-import { primarySql } from "./services/data/primary.ts";
+} from "../services/results/links.ts";
+import { type Caller, ownerOfRow } from "../services/data/ownership.ts";
+import { primarySql } from "../services/data/primary.ts";
 
 // One gate for every API route and MCP tool call (docs/research/auth-with-bouncer.md,
 // sections 3, 5 and 7). Two modes behind one `requireCaller`:
@@ -156,7 +156,7 @@ export function requireCallerOrLink(permission: Permission, operation: LinkOpera
  * grants everything (its M1 contract, and it has no principal); Bouncer mode asks the
  * principal's effective permissions, and a null principal is refused — in Bouncer mode
  * no principal means nobody was authenticated, never "grant". Both HTTP routes
- * (through `requireCaller`) and MCP tools (services/mcp.ts) decide through this one
+ * (through `requireCaller`) and MCP tools (mcp/tools.ts) decide through this one
  * function, so the two interfaces cannot drift.
  */
 export function callerCan(

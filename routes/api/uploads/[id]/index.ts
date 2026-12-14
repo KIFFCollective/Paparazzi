@@ -1,8 +1,8 @@
 import { defineHandler } from "void";
-import { uploadsBucket } from "../../../../server/buckets.ts";
-import { requireCaller } from "../../../../server/auth.ts";
-import { TEXTURES_READ, TEXTURES_CONVERT } from "../../../../server/permissions.ts";
-import { errorResponse } from "../../../../server/http.ts";
+import { uploadsBucket } from "../../../../server/edge/buckets.ts";
+import { requireCaller } from "../../../../server/edge/auth.ts";
+import { TEXTURES_READ, TEXTURES_CONVERT } from "../../../../server/edge/permissions.ts";
+import { errorResponse } from "../../../../server/edge/http.ts";
 import {
   abortUpload,
   getOwnedUpload,

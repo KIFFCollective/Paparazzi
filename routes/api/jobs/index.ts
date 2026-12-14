@@ -1,7 +1,7 @@
 import { defineHandler } from "void";
-import { requireCaller } from "../../../server/auth.ts";
-import { TEXTURES_CONVERT } from "../../../server/permissions.ts";
-import { errorResponse, readJson } from "../../../server/http.ts";
+import { requireCaller } from "../../../server/edge/auth.ts";
+import { TEXTURES_CONVERT } from "../../../server/edge/permissions.ts";
+import { errorResponse, readJson } from "../../../server/edge/http.ts";
 import { submitJob, toJobView } from "../../../server/services/jobs/jobs.ts";
 
 // POST /api/jobs  { inputs: [uploadId], outputs: [{ format?, usage?, container?, ... }] }

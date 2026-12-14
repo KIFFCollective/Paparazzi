@@ -695,7 +695,7 @@ Settings and conventions [STACK]
 ## 7. Interfaces
 
 HTTP API (built in M1a; every route but health and formats goes through the gate in
-`server/auth.ts` — Bouncer mode or the built-in token mode, section 9)
+`server/edge/auth.ts` — Bouncer mode or the built-in token mode, section 9)
 
 - `POST /api/uploads` `{ fileName, size }`, `GET /api/uploads/:id`,
   `PUT /api/uploads/:id/parts/:n`, `POST /api/uploads/:id/complete`,
@@ -729,7 +729,7 @@ MCP tools
 - Validation errors must be readable by an agent so it can self-correct.
 - Endpoint (built in M1b): `POST /api/mcp`, Streamable HTTP, stateless,
   `@modelcontextprotocol/server` 2.3.1 (`createMcpHandler`, web-standard
-  `fetch`). Same gate as the HTTP API (`server/auth.ts`), plus the MCP OAuth face
+  `fetch`). Same gate as the HTTP API (`server/edge/auth.ts`), plus the MCP OAuth face
   since stage P2: 401s carry `WWW-Authenticate` pointing at the metadata route
   above, and a caller holding neither scope gets 403 `error="insufficient_scope"`.
   `create_upload` and `get_result` return absolute URLs.
@@ -967,7 +967,7 @@ downloaded, and the lifecycle rule deletes them with the rest.
 
 - Auth (decided 2026-12-10, built 2026-12-11 for the HTTP API and the existing MCP
   route; research and stages in `docs/research/auth-with-bouncer.md`)
-  - One gate, `requireCaller` in `server/auth.ts`, in two modes. Bouncer mode
+  - One gate, `requireCaller` in `server/edge/auth.ts`, in two modes. Bouncer mode
     (`BOUNCER_AUTH_URL` and `BOUNCER_APP_URL` set): the published
     `@kiffcollective/bouncer-kit` turns a session cookie, a `bnc_` API key or an
     OAuth access token into one Principal; the owner of uploads and jobs is
@@ -1067,7 +1067,7 @@ Open decisions
   faces and multi-file arrays are enabled later.
 - Frame cap for animated inputs: 256 frames (decided 2026-11-06, 3.3).
 - Auth (decided 2026-12-10, HTTP API built 2026-12-11, MCP OAuth face 2026-12-11):
-  one gate in `server/auth.ts`
+  one gate in `server/edge/auth.ts`
   covers two modes. Bouncer mode (KIFF's sign-in service, `BOUNCER_AUTH_URL` +
   `BOUNCER_APP_URL`): API keys, session cookies and OAuth access tokens become one
   Principal; owner = `principal.id`; permissions come from

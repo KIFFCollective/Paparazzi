@@ -8,7 +8,7 @@ import {
   usableLinkSecret,
   verifyLink,
 } from "../server/services/results/links.ts";
-import { localFileName, shellQuote, uploadCommand } from "../server/services/commands.ts";
+import { localFileName, shellQuote, uploadCommand } from "../server/mcp/commands.ts";
 import type { Sql } from "../server/services/data/ownership.ts";
 import { memoryBucket } from "./memory-bucket.ts";
 import { memoryDrizzle, memorySql } from "./memory-sql.ts";

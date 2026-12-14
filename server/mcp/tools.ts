@@ -1,26 +1,32 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import type { Permission, Principal } from "@kiffcollective/bouncer-core";
 import type { Upload } from "../../db/schema.ts";
-import { type CallerSource, callerCan, missingPermission } from "../auth.ts";
-import { TEXTURES_READ, TEXTURES_CONVERT } from "../permissions.ts";
-import { listFormats } from "./plan/catalog.ts";
+import { type CallerSource, callerCan, missingPermission } from "../edge/auth.ts";
+import { TEXTURES_READ, TEXTURES_CONVERT } from "../edge/permissions.ts";
+import { listFormats } from "../services/plan/catalog.ts";
 import { downloadCommand, localFileName, uploadCommand } from "./commands.ts";
-import { requireReadableResult, resultDeadline } from "./results/download.ts";
-import { ApiError } from "./data/errors.ts";
-import { inspectUpload } from "./uploads/inspect.ts";
-import { type JobView, getOwnedJob, resultViews, submitJob, toJobView } from "./jobs/jobs.ts";
-import { LINK_TTL_SECONDS, resultLinkId, signLink } from "./results/links.ts";
+import { requireReadableResult, resultDeadline } from "../services/results/download.ts";
+import { ApiError } from "../services/data/errors.ts";
+import { inspectUpload } from "../services/uploads/inspect.ts";
+import {
+  type JobView,
+  getOwnedJob,
+  resultViews,
+  submitJob,
+  toJobView,
+} from "../services/jobs/jobs.ts";
+import { LINK_TTL_SECONDS, resultLinkId, signLink } from "../services/results/links.ts";
 import {
   createUploadSchema,
   jobIdSchema,
   submitJobSchema,
   uploadIdSchema,
-} from "./plan/options.ts";
-import type { Caller } from "./data/ownership.ts";
-import { MAX_OUTPUTS } from "./plan/limits.ts";
-import { listPresets } from "./plan/presets.ts";
-import { PREVIEW_OF_NOTES, readPreview } from "./results/preview.ts";
-import { readPartsFromPrimary } from "./data/primary.ts";
+} from "../services/plan/options.ts";
+import type { Caller } from "../services/data/ownership.ts";
+import { MAX_OUTPUTS } from "../services/plan/limits.ts";
+import { listPresets } from "../services/plan/presets.ts";
+import { PREVIEW_OF_NOTES, readPreview } from "../services/results/preview.ts";
+import { readPartsFromPrimary } from "../services/data/primary.ts";
 import {
   type UploadView,
   completeUpload,
@@ -29,7 +35,7 @@ import {
   refuseExpiredUpload,
   toUploadView,
   uploadDeadline,
-} from "./uploads/uploads.ts";
+} from "../services/uploads/uploads.ts";
 
 // The MCP tools (docs/SPEC.md 7). Each tool wraps the same service function and zod
 // schema as its HTTP route, so the two interfaces cannot drift apart — including who
@@ -37,7 +43,7 @@ import {
 // owner and organization, and a foreign row answers exactly like a missing one (services/data/ownership.ts).
 //
 // Each tool also checks the same permission its HTTP route requires, through the same
-// callerCan (server/auth.ts): create_upload, complete_upload and submit_job need
+// callerCan (server/edge/auth.ts): create_upload, complete_upload and submit_job need
 // textures:convert, the read tools need textures:read. The MCP route itself requires
 // no permission, so a read-only key can still call its read tools.
 //
@@ -397,7 +403,7 @@ export function buildMcpServer(context: McpContext): McpServer {
 
   /** The answer for create_upload and refresh_upload_links when links are signed. */
   // `owner` is the row's, not the caller's: in an organization they can differ, and the
-  // link is verified against the row (server/auth.ts).
+  // link is verified against the row (server/edge/auth.ts).
   async function signedUpload(secret: string, upload: Upload, parts: number[]) {
     const view: UploadView = toUploadView(upload);
     const link = await signLink(

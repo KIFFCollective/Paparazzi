@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { Principal } from "@kiffcollective/bouncer-core";
 import * as metadata from "../routes/.well-known/oauth-protected-resource.ts";
 import * as mcp from "../routes/api/mcp.ts";
-import { ALL_PERMISSIONS, TEXTURES_READ, TEXTURES_CONVERT } from "../server/permissions.ts";
+import { ALL_PERMISSIONS, TEXTURES_READ, TEXTURES_CONVERT } from "../server/edge/permissions.ts";
 
 // The MCP route's OAuth face (docs/research/auth-with-bouncer.md, plan stage P2),
 // driven through the real route files mounted on Hono, the way test/auth-routes.test.ts

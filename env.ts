@@ -2,7 +2,7 @@ import { defineEnv, string, url } from "void/env";
 
 // Server values. Set production values with `void secret put <NAME>`; local values go in .env.
 export default defineEnv({
-  // HMAC key for the HS256 tokens that gate the API in token mode (server/auth.ts).
+  // HMAC key for the HS256 tokens that gate the API in token mode (server/edge/auth.ts).
   // Optional so the app starts without it; API routes answer 503 until it is set. At
   // least 32 random bytes. Mint tokens with scripts/mint-token.ts.
   //
@@ -33,7 +33,7 @@ export default defineEnv({
   // and /api/mcp alike (plan decision 10.3), so an MCP client's token also works on
   // the part-upload routes. Must match the entry the auth server lists in
   // AUTH_OAUTH_RESOURCES. Must be a bare http(s) origin (a trailing slash is
-  // stripped); anything more answers 503 (server/auth.ts).
+  // stripped); anything more answers 503 (server/edge/auth.ts).
   BOUNCER_APP_URL: url().optional(),
 
   // How many jobs may be queued or running at once for one organization, or for one

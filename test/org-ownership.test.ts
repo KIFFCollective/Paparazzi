@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import type { Principal } from "@kiffcollective/bouncer-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { TEXTURES_CONVERT, TEXTURES_READ } from "../server/permissions.ts";
+import { TEXTURES_CONVERT, TEXTURES_READ } from "../server/edge/permissions.ts";
 import type { Sql } from "../server/services/data/ownership.ts";
 import { memoryBucket } from "./memory-bucket.ts";
 import { memoryDrizzle, memorySql } from "./memory-sql.ts";

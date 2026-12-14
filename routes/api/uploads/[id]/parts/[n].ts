@@ -1,8 +1,8 @@
 import { defineHandler } from "void";
-import { uploadsBucket } from "../../../../../server/buckets.ts";
-import { requireCallerOrLink } from "../../../../../server/auth.ts";
-import { TEXTURES_CONVERT } from "../../../../../server/permissions.ts";
-import { errorResponse } from "../../../../../server/http.ts";
+import { uploadsBucket } from "../../../../../server/edge/buckets.ts";
+import { requireCallerOrLink } from "../../../../../server/edge/auth.ts";
+import { TEXTURES_CONVERT } from "../../../../../server/edge/permissions.ts";
+import { errorResponse } from "../../../../../server/edge/http.ts";
 import { uploadPart } from "../../../../../server/services/uploads/uploads.ts";
 
 // PUT /api/uploads/:id/parts/:n   raw bytes, with Content-Length

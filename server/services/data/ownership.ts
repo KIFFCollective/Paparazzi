@@ -35,7 +35,7 @@ export type Sql = {
 /**
  * Who is asking: the caller's id and the organization its credential names right now
  * (null for none, and always in token mode). Permissions are checked before this
- * (server/auth.ts); this only decides which rows are theirs.
+ * (server/edge/auth.ts); this only decides which rows are theirs.
  */
 export type Caller = { id: string; orgId: string | null };
 

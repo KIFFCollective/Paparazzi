@@ -1,5 +1,5 @@
 import { UsageLimit } from "void/limits";
-import { outputsBucket, uploadsBucket } from "../../buckets.ts";
+import { outputsBucket, uploadsBucket } from "../../edge/buckets.ts";
 import { convert, readSandboxSeconds } from "./sandbox.ts";
 import {
   type StoredResult,

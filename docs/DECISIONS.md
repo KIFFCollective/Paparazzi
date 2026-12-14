@@ -799,3 +799,6 @@ One short entry per non-obvious choice. Newest at the bottom.
   back.
 - 2026-12-13: `jobs/`, `data/` and `probes/` complete the grouping; `run-job.ts` is now
   `jobs/run.ts` and `convert.ts` is `jobs/sandbox.ts`. The M0 probes are kept.
+- 2026-12-13: The MCP tools are in `server/mcp/` (`mcp.ts` is now `tools.ts`) and the files
+  facing a request in `server/edge/`. Lint keeps services from importing either, except
+  `edge/buckets.ts`: `jobs/run.ts` uses it, and passing the buckets in would be a code change.
