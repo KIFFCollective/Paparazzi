@@ -410,6 +410,17 @@ flowchart LR
   | `normal` | `basic`         | 3                    | 2                       | 1                     |
   | `high`   | `slow`          | 6                    | 5                       | 3                     |
 
+  Not every ctt encoder has levels (checked 2026-12-13, ctt 0.6.1). At `high`,
+  bc1, bc4 and bc5 are asked for as `amd_bc1`, `amd_bc4` and `amd_bc5`, because the
+  default Intel encoder writes the same bytes at every level. bc3, bc4s, bc5s,
+  etc2_rgba, eac_r, eac_rg and uncompressed formats ignore `fast` and `high`, and
+  bc1, bc2, bc4 and bc5 ignore `fast`; those jobs get a warning.
+
+- Signed formats (bc4s, bc5s): the source's 0..1 is stored as -1..1. The encoder's
+  input is decoded to rgba32float, red and green become value * 2 - 1, and ctt encodes
+  that copy. A source that already holds negative red or green in a pixel that is
+  not fully transparent is stored as it is; float sources follow the same rule.
+
   Measured 2026-11-05 with `scripts/smoke-image.ts` on a 16-CPU desktop
   (milliseconds per tool step; a `standard-4` sandbox has 4 vCPUs, so expect
   up to about 4x longer):
@@ -453,6 +464,9 @@ flowchart LR
   | RGBA8 unorm (ctt)      | PNG 4k | 101  |        |       |
   | RGBA16 float (ctt)     | PNG 4k | 148  |        |       |
   | RGBA32 float (ctt)     | PNG 4k | 205  |        |       |
+
+  The BC1 row above is the Intel encoder. Since 2026-12-13 `high` BC1, BC4 and BC5
+  use the AMD encoder, costed at 300 ms per megapixel from a desktop measurement.
 
   Cost per megapixel is about the same at 4k and 8k, so the cost check
   (section 8, `server/services/cost.ts`) multiplies pixels by these figures
@@ -618,7 +632,7 @@ Errors
   the written file; nothing is padded or resized.
 - An output without alpha (bc1, one to three channel formats, basisu HDR) from
   a source that is not opaque succeeds with a warning.
-- Colour under alpha 0 is kept in every mip level (not by the resize step yet).
+- Colour under alpha 0 is kept in every mip level and through resizing.
   ctt would black it out, so where the source has such pixels ctt encodes a
   float copy with a tiny alpha in their place (`server/services/alpha.ts`).
   `alpha` `opaque` and `premultiplied` outputs multiply colour by alpha instead.

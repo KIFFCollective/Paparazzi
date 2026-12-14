@@ -144,6 +144,44 @@ export function sourceSizeProblem(size: Size, layers: number): string | undefine
   );
 }
 
+/** Our resize that keeps the colour of fully transparent pixels (container/tools/). */
+export const THUMBNAIL_SCRIPT = "/opt/paparazzi/tools/thumbnail.ts";
+
+/**
+ * Whether a resize must keep the colour under alpha 0. "opaque" and "premultiplied"
+ * outputs multiply the colour by alpha, so black is what they ask for.
+ */
+export function keepsHiddenColor(output: { alpha?: string }): boolean {
+  return output.alpha !== "opaque" && output.alpha !== "premultiplied";
+}
+
+/** Whether a resize of this source for this output has colour under alpha 0 to keep. */
+export function mayHideColor(
+  kind: InputKind,
+  output: { alpha?: string },
+  measured: { alpha?: false },
+): boolean {
+  return kind !== "jpeg" && measured.alpha !== false && keepsHiddenColor(output);
+}
+
+/** The size going into and coming out of each resize that prepareFileSteps plans. */
+export function resizeSizes(input: Size, options: PrepareOptions): { from: Size; to: Size }[] {
+  const sizes: { from: Size; to: Size }[] = [];
+  let from = input;
+  for (const step of prepareFileSteps("in.png", 0, input, options, false).steps) {
+    const [command, , , width, , height] = step.args;
+    if (command !== "thumbnail") {
+      // embed: pads the canvas to args 5 and 6 without resampling.
+      from = { width: Number(step.args[5]), height: Number(step.args[6]) };
+      continue;
+    }
+    const to = { width: Number(width), height: Number(height) };
+    sizes.push({ from, to });
+    from = to;
+  }
+  return sizes;
+}
+
 // --- Steps -------------------------------------------------------------------------
 
 /**
@@ -157,7 +195,10 @@ export function prepareFileSteps(
   input: Size,
   options: PrepareOptions,
   linearLight: boolean,
+  keepColor = false,
 ): { steps: Step[]; file: string } {
+  const shrink = (from: string, to: string, target: Size, crop: boolean) =>
+    thumbnail(from, to, target, crop, linearLight, keepColor);
   const steps: Step[] = [];
   let current = file;
   let size = input;
@@ -166,7 +207,7 @@ export function prepareFileSteps(
   const resize = resizePlan(input, options);
   if (resize) {
     const out = next("resized");
-    steps.push(thumbnail(current, out, resize.size, resize.crop, linearLight));
+    steps.push(shrink(current, out, resize.size, resize.crop));
     current = out;
     size = resize.size;
   }
@@ -183,7 +224,7 @@ export function prepareFileSteps(
         const inside = shrinkToFit(size, target);
         if (inside.width !== size.width || inside.height !== size.height) {
           const out = next("fitted");
-          steps.push(thumbnail(current, out, inside, false, linearLight));
+          steps.push(shrink(current, out, inside, false));
           current = out;
         }
         const out = next("padded");
@@ -206,7 +247,7 @@ export function prepareFileSteps(
         current = out;
       } else {
         const out = next("stretched");
-        steps.push(thumbnail(current, out, target, false, linearLight));
+        steps.push(shrink(current, out, target, false));
         current = out;
       }
     }
@@ -224,6 +265,9 @@ function shrinkToFit(picture: Size, canvas: Size): Size {
  * One `vips thumbnail`. Given the exact size (`--size force`) it makes exactly that, and
  * it can shrink on load for large JPEGs. With `crop` it fills the size and cuts the
  * overflow from the centre. EXIF rotation is left alone, as it is without a resize.
+ *
+ * thumbnail multiplies the colour by alpha, which turns fully transparent pixels black.
+ * With `keepColor` our script runs the same resize and then puts their colour back.
  */
 function thumbnail(
   input: string,
@@ -231,11 +275,13 @@ function thumbnail(
   size: Size,
   crop: boolean,
   linearLight: boolean,
+  keepColor: boolean,
 ): Step {
-  const args = ["thumbnail", input, output, `${size.width}`, "--height", `${size.height}`];
+  const args = [input, output, `${size.width}`, "--height", `${size.height}`];
   args.push("--size", crop ? "both" : "force");
   if (crop) args.push("--crop", "centre");
   args.push("--no-rotate");
   if (linearLight) args.push("--linear");
-  return { tool: "vips", args };
+  if (keepColor) return { tool: "node", args: [THUMBNAIL_SCRIPT, ...args] };
+  return { tool: "vips", args: ["thumbnail", ...args] };
 }

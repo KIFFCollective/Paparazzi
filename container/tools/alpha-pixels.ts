@@ -35,6 +35,32 @@ export function nudgeZeroAlpha(pixels: Uint8Array): AlphaCounts {
 }
 
 /**
+ * Whether any red or green value of a pixel that shows is below 0: the source already
+ * holds signed data. What lies under alpha 0 does not say what the visible values mean.
+ */
+export function hasNegative(pixels: Uint8Array): boolean {
+  const view = new DataView(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+  for (let offset = 0; offset < pixels.byteLength; offset += PIXEL_BYTES) {
+    const negative = view.getFloat32(offset, true) < 0 || view.getFloat32(offset + 4, true) < 0;
+    if (negative && view.getFloat32(offset + 12, true) !== 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Stores red and green as value * 2 - 1, the way a signed format is read: 0 becomes -1
+ * and the middle of a normal map becomes 0. The signed formats keep no other channel.
+ */
+export function remapToSigned(pixels: Uint8Array): void {
+  const view = new DataView(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+  for (let offset = 0; offset < pixels.byteLength; offset += PIXEL_BYTES) {
+    for (const channel of [offset, offset + 4]) {
+      view.setFloat32(channel, view.getFloat32(channel, true) * 2 - 1, true);
+    }
+  }
+}
+
+/**
  * Whether a DDS or KTX2 header says the colour is already multiplied by alpha. Such a
  * source has no colour to keep where alpha is 0, and must not be weighted by it again.
  */

@@ -1,7 +1,7 @@
 import { MAX_SCAN_PIXELS } from "./constants.ts";
-import { findFormat, storedChannels } from "./formats.ts";
+import { findFormat, isSignedFormat, storedChannels } from "./formats.ts";
 import type { ResolvedOutput } from "./options.ts";
-import { type Size, preparedSize, wantsPrepare } from "./prepare.ts";
+import { type Size, keepsHiddenColor, preparedSize, wantsPrepare } from "./prepare.ts";
 import {
   type MeasuredSize,
   type PlanJob,
@@ -20,6 +20,9 @@ import type { InputKind } from "./sniff.ts";
 //
 // Outputs that give the encoder the same pixels share one scan, and a copy is deleted
 // after the last output that reads it.
+//
+// bc4s and bc5s use the same copy for another reason: an 8 bit source holds 0..1, and the
+// signed formats are read as -1..1, so the copy is remapped and always encoded from.
 
 export const SCAN_ALPHA_SCRIPT = "/opt/paparazzi/tools/scan-alpha.ts";
 
@@ -67,6 +70,10 @@ export function* outputSteps(
   const key = scanKey(job.output);
   const planned = (plannedScans ?? planScans(job.source.kind, items, info.size)).has(key);
   report.unchecked = needsScan(job.source.kind, job.output) && !planned;
+  // The scan itself leaves a source that already holds negative values as it is.
+  const remap = isSignedFormat(job.output.format);
+  // The cost check refuses such a job first (cost.ts); never write unremapped values.
+  if (remap && !planned) throw new Error(`Too many pixels to remap for ${job.output.format}.`);
 
   if (needsScan(job.source.kind, job.output) && planned) {
     // basisu takes EXR and Radiance only, which are never resized or flipped.
@@ -76,7 +83,7 @@ export function* outputSteps(
         : encode.args.slice(0, encode.args.indexOf("-o"));
     let scanned = cache.get(key);
     if (!scanned) {
-      scanned = yield* scanFiles(files, index);
+      scanned = yield* scanFiles(files, index, remap);
       cache.set(key, scanned);
     }
     const { scans, copies } = scanned;
@@ -85,15 +92,22 @@ export function* outputSteps(
     // by its alpha a second time.
     const hasColorToKeep =
       scans.some((scan) => scan.zero > 0) && !scans.some((scan) => scan.premultiplied);
-    if (hasColorToKeep && mayKeepColor(job.output)) {
+    if (remap) {
+      const premultiplied = scans.some((scan) => scan.premultiplied);
+      encode = encodeFromCopies(encode, copies, "linear", premultiplied);
+    } else if (hasColorToKeep && mayKeepColor(job.output)) {
       const colorSpace =
         job.output.colorSpace ?? (scanned.colorSpace ??= yield* sourceColorSpace(files[0]));
       encode = encodeFromCopies(encode, copies, colorSpace);
     }
     yield encode;
-    const neededAgain =
-      hasColorToKeep &&
-      jobs.slice(index + 1).some(({ output }) => scanKey(output) === key && mayKeepColor(output));
+    const neededAgain = jobs
+      .slice(index + 1)
+      .some(
+        ({ output }) =>
+          scanKey(output) === key &&
+          (isSignedFormat(output.format) || (hasColorToKeep && mayKeepColor(output))),
+      );
     if (!neededAgain && copies.length > 0) {
       yield { tool: "rm", args: ["-f", ...copies.splice(0)] };
     }
@@ -119,16 +133,21 @@ function mayKeepColor(output: ResolvedOutput): boolean {
  * given, and some sources cannot hold alpha at all.
  */
 function needsScan(kind: InputKind, output: ResolvedOutput): boolean {
+  if (isSignedFormat(output.format)) return true;
   if (output.swizzle !== undefined || kind === "jpeg" || kind === "radiance") return false;
   return mayKeepColor(output) || losesAlpha(output);
 }
 
 /** Outputs with the same key give the encoder the same pixels. */
-function scanKey(output: ResolvedOutput): string {
+export function scanKey(output: ResolvedOutput): string {
   const { maxSize, width, height, fit, powerOfTwo, powerOfTwoMethod, flipY, frames } = output;
   // Resizing is done in linear light unless the output is read as linear.
   const linear = wantsPrepare(output) && output.colorSpace === "linear";
-  const fields = [maxSize, width, height, fit, powerOfTwo, powerOfTwoMethod, flipY, frames, linear];
+  // A resize keeps or drops the colour under alpha 0, depending on the output.
+  const hidden = wantsPrepare(output) && keepsHiddenColor(output);
+  const fields = [maxSize, width, height, fit, powerOfTwo, powerOfTwoMethod, flipY, frames];
+  // Signed outputs encode a remapped copy, which no other output may read.
+  fields.push(linear, hidden, isSignedFormat(output.format));
   return JSON.stringify(fields);
 }
 
@@ -157,7 +176,11 @@ export function planScans(
 }
 
 /** Decodes each file to a float copy and scans it, which also nudges its zero alphas. */
-function* scanFiles(files: string[], index: number): Generator<Step, Scanned, string> {
+function* scanFiles(
+  files: string[],
+  index: number,
+  remap: boolean,
+): Generator<Step, Scanned, string> {
   const scans: Scan[] = [];
   const copies: string[] = [];
   for (const [i, file] of files.entries()) {
@@ -166,7 +189,8 @@ function* scanFiles(files: string[], index: number): Generator<Step, Scanned, st
     const args = [file, "-o", copy, "-f", "rgba32float"];
     args.push("--input-color-space", "linear", "--input-alpha", "opaque");
     yield { tool: "ctt", args };
-    scans.push(parseScan(yield { tool: "node", args: [SCAN_ALPHA_SCRIPT, copy, file] }));
+    const scanArgs = [SCAN_ALPHA_SCRIPT, copy, file, ...(remap ? ["--signed"] : [])];
+    scans.push(parseScan(yield { tool: "node", args: scanArgs }));
     copies.push(copy);
   }
   return { scans, copies };
@@ -190,12 +214,17 @@ function* sourceColorSpace(file: string): Generator<Step, "srgb" | "linear", str
 }
 
 /** The same encode command, reading the scanned copies with their tiny alpha. */
-function encodeFromCopies(encode: Step, copies: string[], colorSpace: string): Step {
+function encodeFromCopies(
+  encode: Step,
+  copies: string[],
+  colorSpace: string,
+  premultiplied = false,
+): Step {
   const options = encode.args.slice(copies.length);
   if (!options.includes("--input-color-space")) {
     options.push("--input-color-space", colorSpace);
   }
-  options.push("--input-alpha", "straight");
+  options.push("--input-alpha", premultiplied ? "premultiplied" : "straight");
   return { tool: encode.tool, args: [...copies, ...options] };
 }
 

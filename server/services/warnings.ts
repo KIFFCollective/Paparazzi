@@ -34,6 +34,43 @@ export function blockSizeWarning(
   );
 }
 
+/** ctt's encoders for these write the same file at "fast", "normal" and "high". */
+const ONE_QUALITY = ["bc3", "bc4s", "bc5s", "etc2_rgba", "eac_r", "eac_rg"];
+
+/** For these only "high" differs from "normal". */
+const NO_FAST = ["bc1", "bc2", "bc4", "bc5"];
+
+/**
+ * The warning for a quality the caller asked for that changes nothing, or undefined.
+ * "normal" is the default, so it never warns. etc1 and etc2_rgb are left out: whether
+ * their levels differ depends on the image.
+ */
+export function qualityWarning(
+  format: string,
+  quality: string,
+  range: "sdr" | "hdr" | "uncompressed",
+): string | undefined {
+  if (quality === "normal") return undefined;
+  const ignored =
+    range === "uncompressed" ||
+    ONE_QUALITY.includes(format) ||
+    (quality === "fast" && NO_FAST.includes(format));
+  if (!ignored) return undefined;
+  return (
+    `${WARNING_PREFIX}quality "${quality}" does nothing for ${format}: the file is the same ` +
+    'as at "normal".'
+  );
+}
+
+/** The warning every bc6hsf output carries, or undefined for other formats. */
+export function signedHdrWarning(format: string): string | undefined {
+  if (format !== "bc6hsf") return undefined;
+  return (
+    `${WARNING_PREFIX}the bc6hsf encoder is much less accurate than bc6h (about 5% against ` +
+    "0.2% typical error in our test). Use bc6h unless the texture needs negative values."
+  );
+}
+
 /** The warning for a source with transparency written to a format without alpha. */
 export function lostAlphaWarning(format: string, range: "sdr" | "hdr" | "uncompressed"): string {
   const keep = range === "hdr" ? "rgba16float" : "bc7 or bc3";

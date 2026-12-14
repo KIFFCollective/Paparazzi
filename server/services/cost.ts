@@ -1,12 +1,14 @@
-import { planScans } from "./alpha.ts";
+import { planScans, scanKey } from "./alpha.ts";
 import { CUBEMAP_FACES, MAX_CUBEMAP_FACE_SIZE, MAX_JOB_OUTPUT_BYTES } from "./constants.ts";
-import { bytesPerPixel } from "./formats.ts";
+import { bytesPerPixel, isSignedFormat } from "./formats.ts";
 import type { Quality, ResolvedOutput } from "./options.ts";
 import { QUALITIES } from "./options.ts";
 import {
   type PrepareOptions,
   type Size,
+  mayHideColor,
   preparedSize,
+  resizeSizes,
   sourceSizeProblem,
   targetSizeProblem,
   wantsPrepare,
@@ -78,7 +80,9 @@ export function costGroup(output: Pick<ResolvedOutput, "tool" | "format">): Cost
  */
 export const MS_PER_MEGAPIXEL: Record<CostGroup, Record<Quality, number>> = {
   // bc1 measured; bc2 to bc5 use the same simple encoders.
-  ctt_bc_simple: { fast: 100, normal: 100, high: 100 },
+  // High uses the AMD encoder for bc1, bc4 and bc5 (routing.ts): at most 100 ms per
+  // megapixel on 4 cores of a Ryzen 7 9800X3D (bc1, 2026-12-13), taken 2.5 times.
+  ctt_bc_simple: { fast: 100, normal: 100, high: 300 },
   ctt_bc7: { fast: 170, normal: 120, high: 220 },
   ctt_bc6h: { fast: 260, normal: 350, high: 700 },
   // etc2_rgba measured; etcpak ignores the quality level.
@@ -106,6 +110,35 @@ export const MS_PER_MEGAPIXEL: Record<CostGroup, Record<Quality, number>> = {
  * after the first M4 production smoke run (docs/TODO.md).
  */
 export const DECODE_RESIZE_MS_PER_MEGAPIXEL = 800;
+
+/**
+ * The extra time of a resize that keeps the colour under alpha 0 (container/tools/
+ * thumbnail.ts), which runs about a dozen programs and resizes twice. Measured 2026-12-13
+ * in the converter image on a Ryzen 7 9800X3D, each taken 2.5 times for production and
+ * rounded up:
+ * - per resize, whatever the size: 0.6 s against 0.05 s for plain vips (64x64);
+ * - per megapixel going in and again coming out, on 4 cores: at most 92 ms (8192x8192,
+ *   up and down, 16 bit).
+ * Both count for every frame of an animation.
+ */
+export const KEEP_COLOR_MS_PER_RESIZE = 1500;
+export const KEEP_COLOR_MS_PER_MEGAPIXEL = 250;
+
+/** The extra time of those resizes for one output; 0 when its resizes are plain ones. */
+function keepColorMs(
+  source: InputKind,
+  output: ResolvedOutput,
+  measured: Size & { alpha?: false },
+  layers: number,
+): number {
+  if (!mayHideColor(source, output, measured)) return 0;
+  let ms = 0;
+  for (const { from, to } of resizeSizes(measured, output)) {
+    const megapixels = (from.width * from.height + to.width * to.height) / 1_000_000;
+    ms += KEEP_COLOR_MS_PER_RESIZE + megapixels * KEEP_COLOR_MS_PER_MEGAPIXEL;
+  }
+  return Math.round(ms * layers);
+}
 
 /**
  * Milliseconds per megapixel to project a panorama onto float faces. ctt writes them as
@@ -312,7 +345,7 @@ export function checkJobSize(output: ResolvedOutput, measured: Size, layers: num
 export function checkJobOutputs(
   source: InputKind,
   items: ReadonlyArray<{ output: ResolvedOutput; layers: number }>,
-  measured: Size,
+  measured: Size & { alpha?: false },
 ): CostCheck {
   const several = items.length > 1;
   let estimateMs = 0;
@@ -323,19 +356,32 @@ export function checkJobOutputs(
       const label = several ? `Output ${index} (${output.format}): ` : "";
       return { ok: false, message: label + check.message };
     }
-    estimateMs += check.estimateMs;
+    estimateMs += check.estimateMs + keepColorMs(source, output, measured, layers);
     mebibytes += textureMebibytes(output, encodedSize(measured, output, layers));
   }
   let scanPixels = 0;
-  for (const pixels of planScans(source, items, measured).values()) scanPixels += pixels;
+  const scans = planScans(source, items, measured);
+  for (const pixels of scans.values()) scanPixels += pixels;
+  // Other outputs can go without their scan; a signed one cannot be remapped without it.
+  const unmapped = items.find(
+    ({ output }) => isSignedFormat(output.format) && !scans.has(scanKey(output)),
+  );
+  if (unmapped) {
+    return {
+      ok: false,
+      message:
+        `Too many pixels for ${unmapped.output.format}: it decodes the source to float to store ` +
+        "it as -1..1. Use a smaller image, fewer frames, or split the outputs over several jobs.",
+    };
+  }
   estimateMs += Math.round((scanPixels / 1_000_000) * SCAN_MS_PER_MEGAPIXEL);
   if (!several) {
     if (estimateMs <= ENCODE_TIME_LIMIT_MS) return { ok: true, estimateMs };
     return {
       ok: false,
       message:
-        `Too large to convert in time: encoding and checking the source for transparency ` +
-        `need about ${minutes(estimateMs)} of work, and the limit is ` +
+        `Too large to convert in time: encoding, resizing and checking the source for ` +
+        `transparency need about ${minutes(estimateMs)} of work, and the limit is ` +
         `${minutes(ENCODE_TIME_LIMIT_MS)}; use a smaller image or a faster format.`,
     };
   }

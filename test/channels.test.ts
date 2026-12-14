@@ -286,7 +286,7 @@ describe("routing: new ctt flags", () => {
     const steps = planSteps(job("png", { maxSize: 64, swizzle: "bgra" }), {
       size: { width: 128, height: 128 },
     });
-    expect(steps.map((step) => step.tool)).toEqual(["vips", "ctt"]);
+    expect(steps.map((step) => step.tool)).toEqual(["node", "ctt"]);
     expect(steps[1].args.slice(0, 1)).toEqual(["resized_0.png"]);
     expect(steps[1].args).toContain("--swizzle");
   });

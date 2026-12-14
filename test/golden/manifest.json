@@ -34,7 +34,7 @@
     "format-bc4s": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=81 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "36c8dd2a6a056db1face82f3be8dbe69986b15873ec676e35ef9721f30ec109d"
+        "56fc68ce3df6564a9490dc32562a52579da3e897a9d2355e891de1d5b50b10e0"
       ]
     },
     "format-bc5": {
@@ -46,7 +46,7 @@
     "format-bc5s": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=84 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "d94a5884348ee5603f0b094cc2ac84244aa26c69a2cff34253fab072ea6de0c7"
+        "4c82028bbd116f32566a55b771cc4e1a77cee1064d38366a9b712120ef07668b"
       ]
     },
     "format-bc7": {
@@ -650,6 +650,60 @@
       "header": "dds 32x32 mips=6 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "b6ea2be1eb06d1e62a291b09a45b461941458af656e7497f9569ada9dd61ff54"
+      ]
+    },
+    "transparent-maxsize": {
+      "header": "dds 16x16 mips=1 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "5733f532158e703d05d9d4f537abe1722d34aea7fec5ab29cdb6893b4894f272"
+      ]
+    },
+    "transparent-stretch": {
+      "header": "dds 16x16 mips=1 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "5733f532158e703d05d9d4f537abe1722d34aea7fec5ab29cdb6893b4894f272"
+      ]
+    },
+    "resize-cmyk": {
+      "header": "dds 32x32 mips=6 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "b8c5bd5594d45635d667ae5fa80ab57dd27821deb13a498235bfc24fdbbcecb8"
+      ]
+    },
+    "resize-animation": {
+      "header": "dds 32x8 mips=6 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=4 alpha=0",
+      "data": [
+        "a2f1763727cb3060d9d84aad1fd32541acd15b2f455fcb687cb1abafb6151d3a"
+      ]
+    },
+    "quality-bc1-high": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=72 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "e3e9627593ab1abfc9e233d71fd54f6b171a648278e7c2c5108ffafcbb39cf98"
+      ]
+    },
+    "quality-bc4-high": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=80 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "414d7905d4a0051a856c2d7ffb74b5ca4677bdf4d4b668501e34ca7ff2213df5"
+      ]
+    },
+    "quality-bc5-high": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=83 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "9d7c3ecd1519005f0a9d1be5bebc0b439a95dfef50bb3c650b079b526fed80ce"
+      ]
+    },
+    "signed-float-bc5s": {
+      "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=84 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "528d825a241916ce2edb30192465cb596eec54f5d0dd298d1b00b59fb5eea663"
+      ]
+    },
+    "signed-bc4s": {
+      "header": "dds 32x32 mips=1 caps2=0 fourcc=DX10 dxgi=81 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "2c601eb12021d198e04f9e83a2a636163f2d1b77c622f688f9f899dafb4554e4"
       ]
     },
     "usage-normal": {

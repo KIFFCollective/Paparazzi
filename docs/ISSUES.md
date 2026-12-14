@@ -148,3 +148,14 @@ error, and adding `--mipmap` gives `cannot swizzle or mipmap a compressed input;
 it to an uncompressed format first`. There seems to be no way to decode a compressed
 input. Request: decode BC (and ETC/ASTC where an encoder's decoder exists) inputs to an
 uncompressed intermediate so they can be re-encoded or mipmapped.
+
+## Draft: signed BC6H (`bc6hsf`) is much less accurate than unsigned
+
+- **Goes to:** ctt (the encoder is AMD Compressonator)
+- **Status:** not filed
+- **Version:** ctt-cli 0.6.1
+
+A constant 4x4 block of linear 0.1 encoded with `-f bc6hsf` decodes to 0.0713 (GPU
+decode); `bc6h` decodes to 0.0999. On a 1k sky panorama the median relative error is 5.6%
+for `bc6hsf` and 0.2% for `bc6h`. `--quality slow` and `bc6h-mode-mask` change nothing
+measurable.

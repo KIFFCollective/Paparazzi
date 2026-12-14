@@ -33,6 +33,8 @@ import {
   isBcFormat,
   lostAlphaWarning,
   noPreviewWarning,
+  qualityWarning,
+  signedHdrWarning,
   uncheckedAlphaWarning,
 } from "./warnings.ts";
 
@@ -207,13 +209,20 @@ async function runSteps(
         next = commands.next(await runStep(sandbox, next.value, steps, signal));
       }
       const { hasTransparency, unchecked } = next.value;
-      const alphaWarnings: string[] = [];
-      if (unchecked) alphaWarnings.push(uncheckedAlphaWarning(MAX_SCAN_PIXELS));
+      const outputWarnings: string[] = [];
+      if (unchecked) outputWarnings.push(uncheckedAlphaWarning(MAX_SCAN_PIXELS));
       if (hasTransparency && losesAlpha(job.output)) {
         const format = findFormat(job.output.format);
-        alphaWarnings.push(lostAlphaWarning(job.output.format, format?.range ?? "sdr"));
+        outputWarnings.push(lostAlphaWarning(job.output.format, format?.range ?? "sdr"));
       }
-      for (const warning of alphaWarnings) {
+      const { format, quality } = job.output;
+      for (const warning of [
+        qualityWarning(format, quality, findFormat(format)?.range ?? "sdr"),
+        signedHdrWarning(format),
+      ]) {
+        if (warning) outputWarnings.push(warning);
+      }
+      for (const warning of outputWarnings) {
         warnings.push(jobs.length > 1 ? labelWarning(warning, index) : warning);
       }
 
