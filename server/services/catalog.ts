@@ -104,8 +104,8 @@ export function listFormats() {
         '"normal" for bc3, bc4s, bc5s, etc2_rgba, eac_r, eac_rg and uncompressed formats at any quality, and for bc1, bc2, ' +
         'bc4 and bc5 at "fast"; such a request gets a warning. For etc1 and etc2_rgb it depends on the image.',
       "bc4s and bc5s store a 0..1 source as -1..1 (value * 2 - 1), the form shaders read signed normal maps in, and " +
-        "treat it as data, so colorSpace srgb is refused. Float DDS and KTX2 sources, and sources that already " +
-        "hold negative values, are stored as they are.",
+        "treat it as data, so colorSpace srgb is refused. A source that already holds negative red or green values " +
+        "where it is not fully transparent (a signed float or snorm texture) is stored as it is.",
       "bc6hsf is much less accurate than bc6h with this encoder (about 5% against 0.2% typical error). Use bc6h unless you need negative values.",
       "Fully transparent pixels keep their colour, through resizing too, unless alpha is opaque or premultiplied.",
       "A job takes one input and writes 1 to limits.maxOutputs files, one per output (web-ktx2 with no format writes two). Their estimated times are added together.",

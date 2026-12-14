@@ -4,7 +4,7 @@ import { type ScanCache, outputSteps } from "../server/services/alpha.ts";
 import { MAX_SCAN_PIXELS } from "../server/services/constants.ts";
 import { checkJobOutputs } from "../server/services/cost.ts";
 import { type OutputSpec, resolveOutput } from "../server/services/options.ts";
-import { type Step, planSteps } from "../server/services/routing.ts";
+import { type Step, parseImageSize, planSteps } from "../server/services/routing.ts";
 import { sniffInput } from "../server/services/sniff.ts";
 import { qualityWarning, signedHdrWarning } from "../server/services/warnings.ts";
 
@@ -58,6 +58,25 @@ describe("signed formats", () => {
     expect(encodeOf(second)).toMatch(/^alpha_0_0\.dds/);
   });
 
+  it("remaps a float source too", () => {
+    const float = { ...source, kind: "ktx2" as const, dynamicRange: "hdr" as const };
+    const output = resolveOutput({ format: "bc5s" }, float, "o").output;
+    const info = { size: { width: 64, height: 64, layers: 1 } };
+    const commands = outputSteps([{ source: float, output }], 0, info, new Map());
+    const steps: Step[] = [];
+    for (let next = commands.next(); !next.done;) {
+      steps.push(next.value);
+      next = commands.next("zero=0 nonopaque=0 premultiplied=0");
+    }
+    expect(steps.some((step) => step.args.at(-1) === "--signed")).toBe(true);
+    expect(encodeOf(steps)).toMatch(/^alpha_0_0\.dds/);
+  });
+
+  it("ignores negative values under alpha 0", () => {
+    const pixels = new Float32Array([-1, -1, 0, 0, 0.5, 0.5, 0, 1]);
+    expect(hasNegative(new Uint8Array(pixels.buffer))).toBe(false);
+  });
+
   it("refuses colorSpace srgb", () => {
     expect(() => job({ format: "bc5s", colorSpace: "srgb" })).toThrow(/signed/);
   });
@@ -87,6 +106,36 @@ describe("resize cost", () => {
       return check.ok ? check.estimateMs : 0;
     };
     expect(estimate() - estimate("opaque")).toBeGreaterThan(4000);
+  });
+});
+
+describe("resize without alpha", () => {
+  const size = parseImageSize("in.png: 4096x4096 uchar, 3 bands, srgb, pngload");
+  const output = job({ format: "bc7", maxSize: 1024 }).output;
+
+  it("is a plain vips resize", () => {
+    expect(planSteps({ source, output }, { size })[0].tool).toBe("vips");
+  });
+
+  it("reads which images have no alpha", () => {
+    expect(size.alpha).toBe(false);
+    expect(parseImageSize("in.tif: 8x8 uchar, 4 bands, cmyk, tiffload").alpha).toBe(false);
+    expect(parseImageSize("in.png: 8x8 uchar, 2 bands, b-w, pngload").alpha).toBeUndefined();
+    expect(parseImageSize("JPEG XL image, 8x8, 8-bit RGB").alpha).toBeUndefined();
+  });
+
+  it("is not charged for keeping colour, which costs every frame", () => {
+    const small = { width: 64, height: 64 };
+    const resized = job({ format: "rgba8unorm", maxSize: 32 }).output;
+    const cost = (alpha?: false) => {
+      const check = checkJobOutputs("webp", [{ output: resized, layers: 256 }], {
+        ...small,
+        alpha,
+      });
+      return check.ok ? check.estimateMs : Number.NaN;
+    };
+    // 1.5 s for each of the 256 frames.
+    expect(cost() - cost(false)).toBeGreaterThan(256 * 1500);
   });
 });
 

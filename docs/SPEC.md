@@ -418,7 +418,8 @@ flowchart LR
 
 - Signed formats (bc4s, bc5s): the source's 0..1 is stored as -1..1. The encoder's
   input is decoded to rgba32float, red and green become value * 2 - 1, and ctt encodes
-  that copy. Float sources and sources with negative values are stored as they are.
+  that copy. A source that already holds negative red or green in a pixel that is
+  not fully transparent is stored as it is; float sources follow the same rule.
 
   Measured 2026-11-05 with `scripts/smoke-image.ts` on a 16-CPU desktop
   (milliseconds per tool step; a `standard-4` sandbox has 4 vCPUs, so expect
@@ -463,6 +464,9 @@ flowchart LR
   | RGBA8 unorm (ctt)      | PNG 4k | 101  |        |       |
   | RGBA16 float (ctt)     | PNG 4k | 148  |        |       |
   | RGBA32 float (ctt)     | PNG 4k | 205  |        |       |
+
+  The BC1 row above is the Intel encoder. Since 2026-12-13 `high` BC1, BC4 and BC5
+  use the AMD encoder, costed at 300 ms per megapixel from a desktop measurement.
 
   Cost per megapixel is about the same at 4k and 8k, so the cost check
   (section 8, `server/services/cost.ts`) multiplies pixels by these figures

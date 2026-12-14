@@ -37,8 +37,10 @@ items need a person (accounts, money, legal, decisions).
 ## Later
 
 - **[Operator] Record CPU variants for `format-bc4s`, `format-bc5s`,
-  `transparent-maxsize`, `transparent-stretch` and `signed-bc4s`** by running the
-  golden-corpus workflow with `add_variant`. Only the desktop CPU's data is recorded.
+  `transparent-maxsize`, `transparent-stretch`, `signed-bc4s`, `signed-float-bc5s`,
+  `resize-cmyk`, `resize-animation` and `quality-bc1-high`, `-bc4-high`, `-bc5-high`**
+  by running the golden-corpus workflow with `add_variant`. Only the desktop CPU's data
+  is recorded.
 - **[Operator] File the `bc6hsf` draft** in `docs/ISSUES.md`.
 - **[Agent] `etc1` and `etc2_rgb` outputs are not deterministic.** The same ctt command on
   the same input gives different level 0 bytes about one run in ten, so those two golden

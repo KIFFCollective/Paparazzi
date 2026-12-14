@@ -1,7 +1,7 @@
 import { CUBEMAP_FACES } from "./constants.ts";
 import type { CubemapLayout, MipFilter, Quality, ResolvedOutput, SourceInfo } from "./options.ts";
 import { MAX_FRAMES } from "./options.ts";
-import { type Size, keepsHiddenColor, prepareFileSteps, wantsPrepare } from "./prepare.ts";
+import { type Size, mayHideColor, prepareFileSteps, wantsPrepare } from "./prepare.ts";
 import type { InputKind } from "./sniff.ts";
 
 // Turns a resolved job into the commands to run inside the sandbox: the routing table
@@ -32,7 +32,7 @@ export type PlanJob = { source: SourceInfo; output: ResolvedOutput };
  * Facts learned inside the sandbox before planning: the frame count of a GIF or WebP,
  * and the input's size, which the prepare step needs to work out its target sizes.
  */
-export type PlanInfo = { frameCount?: number; size?: Size };
+export type PlanInfo = { frameCount?: number; size?: Size & Pick<MeasuredSize, "alpha"> };
 
 const EXTENSION: Record<InputKind, string> = {
   png: "png",
@@ -121,7 +121,13 @@ export function measureOutputStep(output: ResolvedOutput): Step {
   return { tool: "node", args: [IMAGE_SIZE_SCRIPT, output.container, textureFileName(output)] };
 }
 
-export type MeasuredSize = { width: number; height: number; layers: number };
+export type MeasuredSize = {
+  width: number;
+  height: number;
+  layers: number;
+  /** false when the measuring step shows there is no alpha channel; absent when unsure. */
+  alpha?: false;
+};
 
 /** Parses the measuring step's output: the first "WxH", and `layers=N` if present. */
 export function parseImageSize(stdout: string): MeasuredSize {
@@ -135,11 +141,20 @@ export function parseImageSize(stdout: string): MeasuredSize {
     throw new Error(`The image size is ${width}x${height}; both sides must be at least 1.`);
   }
   const layers = stdout.match(/layers=(\d+)/);
-  return {
-    width,
-    height,
-    layers: layers ? Number(layers[1]) : 1,
-  };
+  const measured: MeasuredSize = { width, height, layers: layers ? Number(layers[1]) : 1 };
+  if (lacksAlpha(stdout)) measured.alpha = false;
+  return measured;
+}
+
+/**
+ * Reads "N bands, interpretation" from a vipsheader line. Alpha is the second of 2 bands
+ * or the fourth of 4, except in CMYK (thumbnail.ts uses the same rule).
+ */
+function lacksAlpha(stdout: string): boolean {
+  const header = stdout.match(/(\d+) bands?, ([a-z0-9-]+)/);
+  if (!header) return false;
+  const bands = Number(header[1]);
+  return !(bands === 2 || (bands === 4 && header[2] !== "cmyk"));
 }
 
 /**
@@ -229,8 +244,8 @@ function prepareSteps(files: string[], job: PlanJob, info: PlanInfo): Stage {
   const linearLight = output.colorSpace !== "linear";
   const steps: Step[] = [];
   const prepared = files.map((file, i) => {
-    const keepColor = kind !== "jpeg" && keepsHiddenColor(output);
-    const size = info.size as Size;
+    const size = info.size as NonNullable<PlanInfo["size"]>;
+    const keepColor = mayHideColor(kind, output, size);
     const result = prepareFileSteps(file, i, size, output, linearLight, keepColor);
     steps.push(...result.steps);
     return result.file;

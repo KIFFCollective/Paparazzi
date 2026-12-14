@@ -155,6 +155,33 @@ export function keepsHiddenColor(output: { alpha?: string }): boolean {
   return output.alpha !== "opaque" && output.alpha !== "premultiplied";
 }
 
+/** Whether a resize of this source for this output has colour under alpha 0 to keep. */
+export function mayHideColor(
+  kind: InputKind,
+  output: { alpha?: string },
+  measured: { alpha?: false },
+): boolean {
+  return kind !== "jpeg" && measured.alpha !== false && keepsHiddenColor(output);
+}
+
+/** The size going into and coming out of each resize that prepareFileSteps plans. */
+export function resizeSizes(input: Size, options: PrepareOptions): { from: Size; to: Size }[] {
+  const sizes: { from: Size; to: Size }[] = [];
+  let from = input;
+  for (const step of prepareFileSteps("in.png", 0, input, options, false).steps) {
+    const [command, , , width, , height] = step.args;
+    if (command !== "thumbnail") {
+      // embed: pads the canvas to args 5 and 6 without resampling.
+      from = { width: Number(step.args[5]), height: Number(step.args[6]) };
+      continue;
+    }
+    const to = { width: Number(width), height: Number(height) };
+    sizes.push({ from, to });
+    from = to;
+  }
+  return sizes;
+}
+
 // --- Steps -------------------------------------------------------------------------
 
 /**

@@ -6,8 +6,9 @@ import { QUALITIES } from "./options.ts";
 import {
   type PrepareOptions,
   type Size,
-  keepsHiddenColor,
+  mayHideColor,
   preparedSize,
+  resizeSizes,
   sourceSizeProblem,
   targetSizeProblem,
   wantsPrepare,
@@ -111,26 +112,32 @@ export const MS_PER_MEGAPIXEL: Record<CostGroup, Record<Quality, number>> = {
 export const DECODE_RESIZE_MS_PER_MEGAPIXEL = 800;
 
 /**
- * Extra milliseconds per megapixel, of the source and again of the resized image, for a
- * resize that keeps the colour under alpha 0 (container/tools/thumbnail.ts): it resizes a
- * second time and merges the two. Measured 2026-12-13 in the converter image on 4 cores of
- * a Ryzen 7 9800X3D: at most 92 ms (8192x8192, up and down, 16 bit), taken 2.5 times for
- * production and rounded up.
+ * The extra time of a resize that keeps the colour under alpha 0 (container/tools/
+ * thumbnail.ts), which runs about a dozen programs and resizes twice. Measured 2026-12-13
+ * in the converter image on a Ryzen 7 9800X3D, each taken 2.5 times for production and
+ * rounded up:
+ * - per resize, whatever the size: 0.6 s against 0.05 s for plain vips (64x64);
+ * - per megapixel going in and again coming out, on 4 cores: at most 92 ms (8192x8192,
+ *   up and down, 16 bit).
+ * Both count for every frame of an animation.
  */
+export const KEEP_COLOR_MS_PER_RESIZE = 1500;
 export const KEEP_COLOR_MS_PER_MEGAPIXEL = 250;
 
-/** The extra time of that resize for one output; 0 when it is a plain one. */
+/** The extra time of those resizes for one output; 0 when its resizes are plain ones. */
 function keepColorMs(
   source: InputKind,
   output: ResolvedOutput,
-  measured: Size,
+  measured: Size & { alpha?: false },
   layers: number,
 ): number {
-  if (source === "jpeg" || !wantsPrepare(output) || !keepsHiddenColor(output)) return 0;
-  const resized = preparedSize(measured, output);
-  if (resized.width === measured.width && resized.height === measured.height) return 0;
-  const pixels = measured.width * measured.height + resized.width * resized.height;
-  return Math.round(((pixels * layers) / 1_000_000) * KEEP_COLOR_MS_PER_MEGAPIXEL);
+  if (!mayHideColor(source, output, measured)) return 0;
+  let ms = 0;
+  for (const { from, to } of resizeSizes(measured, output)) {
+    const megapixels = (from.width * from.height + to.width * to.height) / 1_000_000;
+    ms += KEEP_COLOR_MS_PER_RESIZE + megapixels * KEEP_COLOR_MS_PER_MEGAPIXEL;
+  }
+  return Math.round(ms * layers);
 }
 
 /**
@@ -338,7 +345,7 @@ export function checkJobSize(output: ResolvedOutput, measured: Size, layers: num
 export function checkJobOutputs(
   source: InputKind,
   items: ReadonlyArray<{ output: ResolvedOutput; layers: number }>,
-  measured: Size,
+  measured: Size & { alpha?: false },
 ): CostCheck {
   const several = items.length > 1;
   let estimateMs = 0;

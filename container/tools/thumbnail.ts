@@ -29,7 +29,9 @@ function header(file: string, field: string): string {
 function alphaBands(file: string): number | undefined {
   const bands = Number(header(file, "bands"));
   if (bands === 2) return bands;
-  return bands === 4 && header(file, "interpretation") !== "cmyk" ? bands : undefined;
+  // In a CMYK image the fourth band is black ink. vipsheader prints the enum's full name,
+  // "((VipsInterpretation) VIPS_INTERPRETATION_CMYK)".
+  return bands === 4 && !/cmyk/i.test(header(file, "interpretation")) ? bands : undefined;
 }
 
 const made: string[] = [];
@@ -39,10 +41,8 @@ function temporary(name: string): string {
   return file;
 }
 
-const bands = alphaBands(input);
-if (bands === undefined) {
-  vips("thumbnail", input, output, ...options);
-} else {
+/** The resize, then the colour of fully transparent black pixels put back. */
+function resizeKeepingColor(bands: number): void {
   const colors = `${bands - 1}`;
   const resized = temporary("resized");
   const alpha = temporary("alpha");
@@ -51,24 +51,36 @@ if (bands === undefined) {
   const lowest = execFileSync("vips", ["min", alpha], { encoding: "utf8" });
   if (Number(lowest) > 0) {
     renameSync(resized, output);
-  } else {
-    const weighted = temporary("weighted");
-    const source = temporary("source");
-    const unweighted = temporary("unweighted");
-    const any = temporary("any");
-    const black = temporary("black");
-    const clear = temporary("clear");
-    const hidden = temporary("hidden");
-    const colour = temporary("colour");
-    vips("extract_band", resized, weighted, "0", "--n", colors);
-    vips("extract_band", input, source, "0", "--n", colors);
-    vips("thumbnail", source, unweighted, ...options);
-    vips("bandbool", weighted, any, "or");
-    vips("relational_const", any, black, "equal", "0");
-    vips("relational_const", alpha, clear, "equal", "0");
-    vips("boolean", black, clear, hidden, "and");
-    vips("ifthenelse", hidden, unweighted, weighted, colour);
-    vips("bandjoin", `${colour} ${alpha}`, output);
+    return;
+  }
+  const weighted = temporary("weighted");
+  const source = temporary("source");
+  const unweighted = temporary("unweighted");
+  const any = temporary("any");
+  const black = temporary("black");
+  const clear = temporary("clear");
+  const hidden = temporary("hidden");
+  const colour = temporary("colour");
+  vips("extract_band", resized, weighted, "0", "--n", colors);
+  vips("extract_band", input, source, "0", "--n", colors);
+  vips("thumbnail", source, unweighted, ...options);
+  // The one file at the source's full size; give its disk back at once.
+  rmSync(source);
+  vips("bandbool", weighted, any, "or");
+  vips("relational_const", any, black, "equal", "0");
+  vips("relational_const", alpha, clear, "equal", "0");
+  vips("boolean", black, clear, hidden, "and");
+  vips("ifthenelse", hidden, unweighted, weighted, colour);
+  vips("bandjoin", `${colour} ${alpha}`, output);
+}
+
+const bands = alphaBands(input);
+if (bands === undefined) {
+  vips("thumbnail", input, output, ...options);
+} else {
+  try {
+    resizeKeepingColor(bands);
+  } finally {
+    for (const file of made) rmSync(file, { force: true });
   }
 }
-for (const file of made) rmSync(file, { force: true });

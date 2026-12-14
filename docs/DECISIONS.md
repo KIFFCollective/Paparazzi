@@ -783,3 +783,7 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-13: Golden manifest: `format-bc4s` and `format-bc5s` changed (the remap), and
   `transparent-maxsize`, `transparent-stretch` and `signed-bc4s` are new. Other entries
   and their CPU variants are untouched.
+- 2026-12-13: `colorSpace: "srgb"` is refused for bc4s and bc5s: they hold signed data,
+  and gamma decoding the source before the remap would give values nobody asked for.
+- 2026-12-13: Whether a source is already signed is decided from its visible pixels, not
+  its type. Skipping every float source left unsigned-only float textures unremapped.

@@ -34,11 +34,15 @@ export function nudgeZeroAlpha(pixels: Uint8Array): AlphaCounts {
   return { zero, nonOpaque };
 }
 
-/** Whether any red or green value is below 0: the source already holds signed data. */
+/**
+ * Whether any red or green value of a pixel that shows is below 0: the source already
+ * holds signed data. What lies under alpha 0 does not say what the visible values mean.
+ */
 export function hasNegative(pixels: Uint8Array): boolean {
   const view = new DataView(pixels.buffer, pixels.byteOffset, pixels.byteLength);
   for (let offset = 0; offset < pixels.byteLength; offset += PIXEL_BYTES) {
-    if (view.getFloat32(offset, true) < 0 || view.getFloat32(offset + 4, true) < 0) return true;
+    const negative = view.getFloat32(offset, true) < 0 || view.getFloat32(offset + 4, true) < 0;
+    if (negative && view.getFloat32(offset + 12, true) !== 0) return true;
   }
   return false;
 }

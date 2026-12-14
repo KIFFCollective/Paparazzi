@@ -79,6 +79,17 @@ const options: GoldenCase[] = [
     input: "transparent.png",
     output: { format: "rgba8unorm", width: 16, height: 16, fit: "fill", mipmaps: false },
   },
+  // A resize of CMYK, whose fourth band is not alpha, and of an animation with alpha.
+  { name: "resize-cmyk", input: "cmyk.tif", output: { format: "rgba8unorm", maxSize: 32 } },
+  { name: "resize-animation", input: "anim.webp", output: { format: "rgba8unorm", maxSize: 32 } },
+  // The other encoder that "high" picks for these formats.
+  ...["bc1", "bc4", "bc5"].map((format) => ({
+    name: `quality-${format}-high`,
+    input: "color.png",
+    output: { format, quality: "high" as const },
+  })),
+  // A float source is remapped like any other.
+  { name: "signed-float-bc5s", input: "rgba16f.ktx2", output: { format: "bc5s" } },
   // Signed formats store a 0..1 source as -1..1.
   { name: "signed-bc4s", input: "transparent.png", output: { format: "bc4s", mipmaps: false } },
   // Usage presets.

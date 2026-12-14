@@ -70,8 +70,8 @@ export function* outputSteps(
   const key = scanKey(job.output);
   const planned = (plannedScans ?? planScans(job.source.kind, items, info.size)).has(key);
   report.unchecked = needsScan(job.source.kind, job.output) && !planned;
-  // A float source already holds the values the caller wants stored.
-  const remap = isSignedFormat(job.output.format) && job.source.dynamicRange !== "hdr";
+  // The scan itself leaves a source that already holds negative values as it is.
+  const remap = isSignedFormat(job.output.format);
   // The cost check refuses such a job first (cost.ts); never write unremapped values.
   if (remap && !planned) throw new Error(`Too many pixels to remap for ${job.output.format}.`);
 

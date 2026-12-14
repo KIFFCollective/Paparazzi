@@ -327,6 +327,7 @@ describe("parseImageSize", () => {
       width: 2048,
       height: 2048,
       layers: 1,
+      alpha: false,
     });
     expect(parseImageSize("JPEG XL image, 2048x1024, lossy, 8-bit RGB\nColor space: RGB")).toEqual({
       width: 2048,
