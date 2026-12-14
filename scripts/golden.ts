@@ -22,6 +22,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { outputSteps } from "../server/services/alpha.ts";
 import { resolveOutput } from "../server/services/options.ts";
 import {
   frameProbeStep,
@@ -30,10 +31,10 @@ import {
   outputFileName,
   parseFrameCount,
   parseImageSize,
-  planSteps,
 } from "../server/services/routing.ts";
 import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
 import { GOLDEN_CASES, type GoldenCase } from "./golden-cases.ts";
+import { PIXEL_CHECKS } from "./golden-transparent.ts";
 import { type Converter, withConverter } from "./golden-container.ts";
 import {
   type GoldenEntry,
@@ -79,9 +80,12 @@ function convert(converter: Converter, golden: GoldenCase): TextureDigest {
   const size = parseImageSize(
     converter.exec(golden.name, measureStep(sniffed.kind).tool, measureStep(sniffed.kind).args),
   );
-  for (const step of planSteps(job, { frameCount, size })) {
-    converter.exec(golden.name, step.tool, step.args);
+  const commands = outputSteps([job], 0, { frameCount, size }, new Map());
+  let next = commands.next();
+  while (!next.done) {
+    next = commands.next(converter.exec(golden.name, next.value.tool, next.value.args));
   }
+  PIXEL_CHECKS[golden.name]?.(readFileSync(resolve(folder, outputFileName(output))));
   return digestTexture(readFileSync(resolve(folder, outputFileName(output))));
 }
 

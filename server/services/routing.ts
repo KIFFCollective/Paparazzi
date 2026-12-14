@@ -18,7 +18,8 @@ export type StepTool =
   | "djxl"
   | "jxlinfo"
   | "node"
-  | "xz";
+  | "xz"
+  | "rm";
 
 export type Step = { tool: StepTool; args: string[] };
 
@@ -139,6 +140,17 @@ export function parseImageSize(stdout: string): MeasuredSize {
     height,
     layers: layers ? Number(layers[1]) : 1,
   };
+}
+
+/**
+ * How many images the encoder handles: animation frames (all, or the first only), or
+ * the layers and faces of a DDS or KTX2 source. A cubemap cut from one image counts as
+ * one: its six faces hold about as many pixels as the source.
+ */
+export function layersToEncode(plan: PlanJob, sourceLayers: number, frameCount?: number): number {
+  if (frameCount !== undefined && plan.output.frames === "array") return frameCount;
+  if (frameCount !== undefined) return 1;
+  return sourceLayers;
 }
 
 /** The full command list for a job. `info` carries the probe result where one ran. */

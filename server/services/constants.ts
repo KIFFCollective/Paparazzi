@@ -30,6 +30,13 @@ export const MAX_TARGET_PIXELS = 8192 * 8192;
  */
 export const MAX_SOURCE_PIXELS = 4 * MAX_TARGET_PIXELS;
 
+/**
+ * Most pixels a job decodes to look for transparency (alpha.ts), over all layers and
+ * frames. Each takes 16 bytes of disk, so 4 GiB at most. An output past it is encoded
+ * without the scan and says so in a warning, rather than failing a job that converts.
+ */
+export const MAX_SCAN_PIXELS = MAX_SOURCE_PIXELS;
+
 /** A cubemap has six faces. Also the layer count of a cubemap made by ctt. */
 export const CUBEMAP_FACES = 6;
 

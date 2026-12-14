@@ -36,6 +36,12 @@ items need a person (accounts, money, legal, decisions).
 
 ## Later
 
+- **[Agent] Resizing still blacks out colour under alpha 0.** `vips thumbnail`
+  premultiplies, so a job with `maxSize`, `width`, `height` or a stretched `powerOfTwo`
+  loses it before the encoder runs. Default jobs do not resize.
+- **[Agent] `etc1` and `etc2_rgb` outputs are not deterministic.** The same ctt command on
+  the same input gives different level 0 bytes about one run in ten, so those two golden
+  cases fail now and then.
 - **[Operator] Pin ctt's SIMD level?** Outputs differ slightly by CPU (AVX2 against
   AVX-512), also between Cloudflare hosts. Pinning needs a patched fearless_simd and the
   ISPC kernels built from source for one target, and changes encoder speed. Only worth it

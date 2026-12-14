@@ -1,3 +1,4 @@
+import { planScans } from "./alpha.ts";
 import { CUBEMAP_FACES, MAX_CUBEMAP_FACE_SIZE, MAX_JOB_OUTPUT_BYTES } from "./constants.ts";
 import { bytesPerPixel } from "./formats.ts";
 import type { Quality, ResolvedOutput } from "./options.ts";
@@ -10,6 +11,7 @@ import {
   targetSizeProblem,
   wantsPrepare,
 } from "./prepare.ts";
+import type { InputKind } from "./sniff.ts";
 
 // The cost check (docs/SPEC.md 8): before encoding, estimate how long the encoder will
 // take from the input's pixel count, and fail the job at once if it clearly cannot
@@ -110,6 +112,14 @@ export const DECODE_RESIZE_MS_PER_MEGAPIXEL = 800;
  * 230, the uncompressed group). Counted on top of the encode, which sees the same pixels.
  */
 export const CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL = MS_PER_MEGAPIXEL.ctt_uncompressed.normal;
+
+/**
+ * Milliseconds per megapixel to look for transparency (alpha.ts): decoding to float, the
+ * scan, the colour space probe and the slower encode from the float copy. Measured
+ * 2026-12-13 in the converter image on a Ryzen 7 9800X3D, a half transparent 4096x4096
+ * PNG: at most about 155 ms together, taken 2.5 times for production and rounded up.
+ */
+export const SCAN_MS_PER_MEGAPIXEL = 400;
 
 /**
  * Milliseconds per MiB of texture for the .lzma wrapper (`xz --format=lzma -6`, one
@@ -266,11 +276,14 @@ export function checkJobSize(output: ResolvedOutput, measured: Size, layers: num
  * one sandbox encodes them one after another within one time budget. `layers` differs
  * between outputs when only some take the first frame of an animation.
  *
+ * The scans for transparency are counted once for the outputs that share one.
+ *
  * With several outputs the job writes several times the bytes, so their total size is
  * limited and the time to copy them out is counted too. One output keeps the fixed
  * allowance described at ENCODE_TIME_LIMIT_MS.
  */
 export function checkJobOutputs(
+  source: InputKind,
   items: ReadonlyArray<{ output: ResolvedOutput; layers: number }>,
   measured: Size,
 ): CostCheck {
@@ -286,7 +299,19 @@ export function checkJobOutputs(
     estimateMs += check.estimateMs;
     mebibytes += textureMebibytes(output, encodedSize(measured, output, layers));
   }
-  if (!several) return { ok: true, estimateMs };
+  let scanPixels = 0;
+  for (const pixels of planScans(source, items, measured).values()) scanPixels += pixels;
+  estimateMs += Math.round((scanPixels / 1_000_000) * SCAN_MS_PER_MEGAPIXEL);
+  if (!several) {
+    if (estimateMs <= ENCODE_TIME_LIMIT_MS) return { ok: true, estimateMs };
+    return {
+      ok: false,
+      message:
+        `Too large to convert in time: encoding and checking the source for transparency ` +
+        `need about ${minutes(estimateMs)} of work, and the limit is ` +
+        `${minutes(ENCODE_TIME_LIMIT_MS)}; use a smaller image or a faster format.`,
+    };
+  }
 
   const sizeProblem = resultSizeProblem(Math.ceil(mebibytes * 1024 * 1024));
   if (sizeProblem) return { ok: false, message: sizeProblem };

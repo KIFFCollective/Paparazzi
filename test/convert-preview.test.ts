@@ -15,7 +15,11 @@ vi.mock("void/sandbox", () => ({
   getSandbox: async () => ({
     run: async (command: string[]) => {
       state.commands.push(command);
-      const stdout = new TextEncoder().encode("64x64 uchar");
+      // Every command answers with a size, except the transparency scan (alpha.ts).
+      const scanning = command[1]?.endsWith("scan-alpha.ts");
+      const stdout = new TextEncoder().encode(
+        scanning ? "zero=0 nonopaque=0 premultiplied=0" : "64x64 uchar",
+      );
       const exitCode = state.fails(command) ? 1 : 0;
       return { exitCode, stdout, stderr: new Uint8Array() };
     },

@@ -68,7 +68,7 @@ function ctt(
 }
 
 export const FORMATS: readonly FormatInfo[] = [
-  ctt("bc1", "sdr", BOTH, "BC1 (DXT1): RGB, optional 1-bit alpha, 4 bpp"),
+  ctt("bc1", "sdr", BOTH, "BC1 (DXT1): RGB, 4 bpp (alpha is not kept)"),
   ctt("bc2", "sdr", BOTH, "BC2 (DXT3): RGB plus explicit 4-bit alpha, 8 bpp"),
   ctt("bc3", "sdr", BOTH, "BC3 (DXT5): RGBA, 8 bpp"),
   ctt("bc4", "sdr", BOTH, "BC4 unsigned: one channel, 4 bpp (masks)"),

@@ -1,7 +1,10 @@
 import { UsageLimit } from "void/limits";
 import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
+import { type ScanCache, losesAlpha, outputSteps } from "./alpha.ts";
+import { MAX_SCAN_PIXELS } from "./constants.ts";
 import { checkJobOutputs, resultSizeProblem } from "./cost.ts";
+import { findFormat } from "./formats.ts";
 import type { StepResult, StoredResult } from "./jobs.ts";
 import type { ResolvedOutput, SourceInfo } from "./options.ts";
 import {
@@ -17,14 +20,20 @@ import {
   type Step,
   frameProbeStep,
   inputFileName,
+  layersToEncode,
   measureOutputStep,
   measureStep,
   outputFileName,
   parseFrameCount,
   parseImageSize,
-  planSteps,
 } from "./routing.ts";
-import { WARNING_PREFIX, blockSizeWarning, isBcFormat } from "./warnings.ts";
+import {
+  WARNING_PREFIX,
+  blockSizeWarning,
+  isBcFormat,
+  lostAlphaWarning,
+  uncheckedAlphaWarning,
+} from "./warnings.ts";
 
 // Runs one job in its own sandbox: copy the input in from R2, then for each output run
 // its steps and copy the file back to R2, then destroy the sandbox. See docs/SPEC.md 5.
@@ -165,6 +174,7 @@ async function runSteps(
     // any decoding starts: a small file can hold a huge image.
     const jobs: PlanJob[] = plan.outputs.map((output) => ({ source: plan.source, output }));
     const cost = checkJobOutputs(
+      plan.source.kind,
       jobs.map((job) => ({
         output: job.output,
         layers: layersToEncode(job, measured.layers, frameCount),
@@ -181,10 +191,23 @@ async function runSteps(
     const warnings: string[] = [];
     let outMs = 0;
     let totalBytes = 0;
+    const scans: ScanCache = new Map();
     for (const [index, job] of jobs.entries()) {
-      for (const step of planSteps(job, { frameCount, size: measured })) {
-        stage = `running ${step.tool}`;
-        await runStep(sandbox, step, steps, signal);
+      const commands = outputSteps(jobs, index, { frameCount, size: measured }, scans);
+      let next = commands.next();
+      while (!next.done) {
+        stage = `running ${next.value.tool}`;
+        next = commands.next(await runStep(sandbox, next.value, steps, signal));
+      }
+      const { hasTransparency, unchecked } = next.value;
+      const alphaWarnings: string[] = [];
+      if (unchecked) alphaWarnings.push(uncheckedAlphaWarning(MAX_SCAN_PIXELS));
+      if (hasTransparency && losesAlpha(job.output)) {
+        const format = findFormat(job.output.format);
+        alphaWarnings.push(lostAlphaWarning(job.output.format, format?.range ?? "sdr"));
+      }
+      for (const warning of alphaWarnings) {
+        warnings.push(jobs.length > 1 ? labelWarning(warning, index) : warning);
       }
 
       // Block compressed outputs of an odd size are legal but not usable everywhere.
@@ -297,17 +320,6 @@ async function makePreview(
 /** Says which output a warning is about, keeping the prefix the job view looks for. */
 function labelWarning(warning: string, index: number): string {
   return `${WARNING_PREFIX}output ${index}: ${warning.slice(WARNING_PREFIX.length)}`;
-}
-
-/**
- * How many images the encoder handles: animation frames (all, or the first only), or
- * the layers and faces of a DDS or KTX2 source. A cubemap cut from one image counts as
- * one: its six faces hold about as many pixels as the source.
- */
-function layersToEncode(plan: PlanJob, sourceLayers: number, frameCount?: number): number {
-  if (frameCount !== undefined && plan.output.frames === "array") return frameCount;
-  if (frameCount !== undefined) return 1;
-  return sourceLayers;
 }
 
 type Sandbox = Awaited<ReturnType<typeof getSandbox>>;

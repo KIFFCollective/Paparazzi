@@ -4,6 +4,7 @@ import { MAX_JOB_OUTPUT_BYTES } from "../server/services/constants.ts";
 import {
   COPY_OUT_MS_PER_MEBIBYTE,
   ENCODE_TIME_LIMIT_MS,
+  SCAN_MS_PER_MEGAPIXEL,
   checkJobOutputs,
   checkJobSize,
   resultSizeProblem,
@@ -101,7 +102,7 @@ describe("several outputs", () => {
     // Four 8192x8192 rgba32float files with mipmaps are about 5.3 GiB.
     const [output] = resolveOutputs([{ format: "rgba32float" }], source("png")).outputs;
     const item = { output, layers: 1 };
-    const check = checkJobOutputs([item, item, item, item], { width: 8192, height: 8192 });
+    const check = checkJobOutputs("png", [item, item, item, item], { width: 8192, height: 8192 });
     expect(check.ok).toBe(false);
     if (!check.ok) expect(check.message).toContain("byte limit for one job");
   });
@@ -111,6 +112,7 @@ describe("several outputs", () => {
     const [output] = resolveOutputs([{ format: "bc7" }], source("png")).outputs;
     const one = checkJobSize(output, measured, 1);
     const two = checkJobOutputs(
+      "png",
       [
         { output, layers: 1 },
         { output, layers: 1 },
@@ -119,7 +121,9 @@ describe("several outputs", () => {
     );
     // Each 4096x4096 BC7 file with mipmaps is at most 21.33 MiB to copy out.
     const copyOut = Math.round(2 * (64 / 3) * COPY_OUT_MS_PER_MEBIBYTE);
-    expect(one.ok && two.ok && two.estimateMs).toBe(one.ok && 2 * one.estimateMs + copyOut);
+    // The two outputs share one scan for transparency.
+    const scan = Math.round((4096 * 4096 * SCAN_MS_PER_MEGAPIXEL) / 1_000_000);
+    expect(one.ok && two.ok && two.estimateMs).toBe(one.ok && 2 * one.estimateMs + copyOut + scan);
   });
 
   it("refuses outputs that fit one at a time but not together", () => {
@@ -131,7 +135,7 @@ describe("several outputs", () => {
     const one = checkJobSize(output, measured, 3);
     expect(one.ok && one.estimateMs <= ENCODE_TIME_LIMIT_MS).toBe(true);
     const item = { output, layers: 3 };
-    const all = checkJobOutputs([item, item, item], measured);
+    const all = checkJobOutputs("png", [item, item, item], measured);
     expect(all.ok).toBe(false);
     if (!all.ok) expect(all.message).toContain("3 outputs together");
   });

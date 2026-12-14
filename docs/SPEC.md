@@ -616,6 +616,12 @@ Errors
 - A BC output whose width or height is not a multiple of 4 succeeds with a
   warning (`warnings` on the job view and `get_result`). The size is read from
   the written file; nothing is padded or resized.
+- An output without alpha (bc1, one to three channel formats, basisu HDR) from
+  a source that is not opaque succeeds with a warning.
+- Colour under alpha 0 is kept in every mip level (not by the resize step yet).
+  ctt would black it out, so where the source has such pixels ctt encodes a
+  float copy with a tiny alpha in their place (`server/services/alpha.ts`).
+  `alpha` `opaque` and `premultiplied` outputs multiply colour by alpha instead.
 
 ## 6. Cloudflare infrastructure
 

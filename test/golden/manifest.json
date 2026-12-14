@@ -10,19 +10,19 @@
     "format-bc1": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=72 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "c61bbb8610d317565e05be109d5bffedb8952671c7fbefa67be3d96e9afd9bcb"
+        "17f7202566116bee7b10e0e214af8f74184a2be2f31f64362862714ee02beef4"
       ]
     },
     "format-bc2": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=75 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "fcf035275d12b92f7424e3199ffd280532af47eea36ee06fa1f9d943ebb80519"
+        "984b9ea6cd8b6e1929c88baa3078939b01717afe8e3a50db5ded647ccb1121e1"
       ]
     },
     "format-bc3": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=78 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "6ef346c45a50e7c13b8d08e6865e396aa5765edf4f0dc6ae739523f6460f2d7e"
+        "351d47964011c9cee637934c6a3d6af2a5959d6b50f6694d3034f49e13fb01ec"
       ]
     },
     "format-bc4": {
@@ -52,13 +52,13 @@
     "format-bc7": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "6ab1792eed7a76e53a6ff34ea6c2ee728ae6584852fbd446c4b3e60c2a9f2577"
+        "a4e601a84382a0b7f8028530c54dce5fad3084df19de1c8ad202363d042fb37e"
       ],
       "variants": [
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "6ba6f3c92752710ab83ea424fee363614456eba4e20f947def6fdd189d1ec790"
+            "e4a75ec2511b8dd5711e40f44d06ec641b56c7722075d678e1ea73d99987661b"
           ]
         }
       ]
@@ -102,8 +102,8 @@
     "format-etc2_rgba": {
       "header": "ktx2 vk=152 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=7472a6965674",
       "data": [
-        "a6a8dd86d3856f11d4c75da199248829b88e58ed39c01bff3c8e6b01e8f1b95d",
-        "8240cbc8c51e5e9ffce1d470596c0864faecee80f7e8188b4e2c38699a6af90f",
+        "77f368d34b8a1072517413c635afdd759af052d5ff1679532a42dac13fe23d7e",
+        "00c54e00df60e2fd2d6796e9a3d68b1c1484e0b61fbeae4e571376367abf9f1f",
         "9bd3dce879b8b3a86060b8f181138c9ee0c2870fbca3bb2ab0815e59f0b0a3f4",
         "bfabb986d252b4da51c804ffc6bc396dde0543eb19388595ab5a12575cba4b11",
         "da80ff6d15946f8aba4c0e41a365fa54a2de548401d46be2530b8fe40832e74c",
@@ -138,7 +138,7 @@
     "format-astc_4x4": {
       "header": "ktx2 vk=158 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=340f3b7b1ebb",
       "data": [
-        "dd8e027e4b26464155e8d2011e38871fe9eb4ae7842dd224fc12e3af01c1db48",
+        "1686f943e09a03840d4943592e3a472843fc88a743f7becd2f695b0766db2c06",
         "9fd93179f8f405624600971e36944dbd3dbeeaaf5abece47a4dff4986ecccffe",
         "4a194c9c80ff6b7d34b5f77bb730a520ba0734433ecb662e987135ee3ee0c7ec",
         "aed5f7f2beac9bf4be100aba3623f3d77c5f3b2bec3f2bf398805a060a2d0468",
@@ -150,7 +150,7 @@
     "format-astc_5x4": {
       "header": "ktx2 vk=160 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=0cc32f7b1f40",
       "data": [
-        "5b5f146e5a337c45345c0294755af5d51a07afa582376dd8b90e6a028d4336eb",
+        "b18a21887ea4adc76c74dac5916a3e896b7c462901df3ada8e37e6183aae5cdf",
         "cc39e6d8964796c59368900a00ee5ac14612b2a037dedcf0cf094d741eaa0846",
         "807437d88912f767d490190ae65f5c916f28a0bdd9b464ebce78a81e25ffa6f6",
         "c9cee4a31502c8db8845d21c72a08eca7b80cc15c5107f4d64cb745732459fbb",
@@ -162,7 +162,7 @@
     "format-astc_5x5": {
       "header": "ktx2 vk=162 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=9b38eca77e10",
       "data": [
-        "375ee897f1be92b7f1eeb31a24819b6dce5dd3ae5f46c9e03c95be41136eeb13",
+        "77b6dd0c1705985cc46356538533a540004df6fe2530189de6fce406291ea2e2",
         "5c090099a11ff22a0423e105b5fef265fc69c22c9b64c2efe607998c794e70dc",
         "cec4f2797a2ba4a2813d751869029171969f8548cd26df9da22b62b009151c30",
         "b7802c620878ad889c36834fc6fc099999fe0dcce46b785968af8503d50113c5",
@@ -174,7 +174,7 @@
     "format-astc_6x5": {
       "header": "ktx2 vk=164 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=ec2855f73539",
       "data": [
-        "6ef5d947ec2a2ca9c282308494180a6d33a27115077644d0964c0de0725402e2",
+        "820f7e5e140165a03fdab255b7a352d0064cfeae7b576fdaa6e96d623ee8f1f2",
         "bab54609b4275f3e2e3bce17d378d69f162f15976d4b59ab2dab1825079b5e82",
         "dd49f27dbced1e0562af9e5e7e78998e4e3e20bb2b2f6185b930f78f8c1ba65e",
         "1b272d2130421c0a76a4afefbe3a03381b3c8f95262db6b003f27c86db3989bb",
@@ -186,7 +186,7 @@
     "format-astc_6x6": {
       "header": "ktx2 vk=166 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=a6aeeb679ed1",
       "data": [
-        "8c391c68acefec7a3798767589f6e5a09f822d947b98d0c49daaa7079aaeb57d",
+        "26767ea0750e8b2f556cecba5ff502d11589dd3363008510d5e04d5c94dcabb0",
         "46198ac09f293e242f506f5db17f7b6c3d25829b1a35cd5de21fc7cfc7b72ba5",
         "f25b2f0099a6fac9a4e51dbc4ab0abcd59176053f0a2ca64dc6bd58e7a15775b",
         "5be68fca021c883d0fe04efd0678f994965613f90d669f411c34fe3084c8c971",
@@ -198,7 +198,7 @@
     "format-astc_8x5": {
       "header": "ktx2 vk=168 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=64348522b98f",
       "data": [
-        "ae61180031b36481660d31250cc9241c8c0e1fc56c2f0d4293c43c3216c9e3ce",
+        "7527225830176a72d0de9ec571ad5f1823b7766c51d0d6f780d02fcf009fe674",
         "6fc9f6ff2b1bba4dd3b3a217fe5b932e852c7e67df28aeb9dfc8e93179d13c59",
         "9695c87e3c95f81a7b6457ce921c97c1f5826310a025961eee33fb46e30bc6b3",
         "c75ddbd59ffcd04ef9e63905b9e0811d343992478c00151a0e90e200a9ad255f",
@@ -210,7 +210,7 @@
     "format-astc_8x6": {
       "header": "ktx2 vk=170 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=7cf254390aa1",
       "data": [
-        "977d63993c4bf8c7d71eb9d7f097b4b3a6893864376b659508a41a77e8b0f392",
+        "ebcd1fe94e8d87ccf81ba0747402cd335838eb4bee43b6d465813c60c96c3065",
         "a296161c480a8cc0ac52d1442dac325c6162258b59ff79434329c0b75df5e7e5",
         "ff01b4525d64707dc2f38baa0783f17745b95f1b3ebbb78d6a73bd54098022cb",
         "74d0516e39821a90b82726661ea6b7613d778f430287babdcbeda0660151cb87",
@@ -222,7 +222,7 @@
     "format-astc_8x8": {
       "header": "ktx2 vk=172 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=da5b665454a8",
       "data": [
-        "c7aba4d1c0c21eb9a35b1aefcb7aa252c63fdd1eabfefd66d483573cb82c179a",
+        "badc87cf1a943400efc29d1509902c9aca5440e0dffb293781ca1920fcd00478",
         "06ced2064e1db700f752992bff8d4a2011698d0f102189ae544ee77859917461",
         "5c1a57d7002a73b9303e619da6cbf911414279319399b1f2a9703c5fcf388eed",
         "8205875de9986847640f7f6c4bad3a9583b0db35a4565194a032278f23dd76ef",
@@ -234,7 +234,7 @@
     "format-astc_10x5": {
       "header": "ktx2 vk=174 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=1eae91b52533",
       "data": [
-        "4f206989088a8e226eafa2c71fce430dd5ab93208915dc7fa002f27599e60b0a",
+        "cc6c82dbe7966e0c855ea608ac7c5d02ec8f0e6962180cca16b9f206aed256a0",
         "359d49b94acc1a6776cc5c86384c631bcbb203c01ab97406c6cb23e372ed6049",
         "149d0aeb29a76ebc2ae24f7ae91125b7a7d32817dd657a4a92e4640d39fa1e62",
         "2866cb1b3c52d9ea42e7c3cc1a1183b72ab77e249353501f1287cacc25d0847a",
@@ -246,7 +246,7 @@
     "format-astc_10x6": {
       "header": "ktx2 vk=176 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=debaba18310c",
       "data": [
-        "1030cddaf3ea8128f703fe14bb18aabfe2f120aaeb22ecca46ffed0a936f9177",
+        "05b184d6cc13a5e3bfe5dfc714abf5c28b85d2b9a32c1c60e8316f903135d0f4",
         "9fac084f504ca91f2eb51250b3c0a959712f54e5b3fbb6c2865d8ad6e82becf1",
         "2646a5cc980a1c9dd125ad8ef245186760016ce08a64ba365fcdb97c62e32574",
         "b89ba1ede2e20eabb58acc14888ea5b9a2d8abb29255ff2cd897271129bf604e",
@@ -258,7 +258,7 @@
     "format-astc_10x8": {
       "header": "ktx2 vk=178 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=52af5c391711",
       "data": [
-        "a91740ff29716dcd464c54aedd188e32500c42aa929c2a79bd2655ad4808757a",
+        "74ea74d8eac1eba7ac5e83e21a916f2f785e14af467d68bfd58fc3a360f71d0a",
         "80a59ee6b0102b5d1a0ade25163c1b9e7ea1ee41db57f8a0b7f2be3909f51667",
         "a59a4c51e7497d7dac1ddd27acd22d2ed991a5d936fc7a0d7ca20a6ab0b674fb",
         "e5359501105131cb83476add54611d71e28d1d0698a409a582103fc313684489",
@@ -270,7 +270,7 @@
     "format-astc_10x10": {
       "header": "ktx2 vk=180 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=7807a4b8f411",
       "data": [
-        "6862d6d88bc5aafe322135b17dacb01080efb7e39a8abd1ddb0ed1f778c62d0d",
+        "4d079c128d616874fae2f871be5389f683b6b2688edccb35aa552ad179a77b76",
         "f3b55f8541edf57ec3d22f0ebf8fd57ff7756951e80100764c3719596ae66d11",
         "25bcadd0327188af7d31a37da4fad2a54dc84cbec9b491d53ecee5584f551593",
         "32fec908011b3801cca93210624cfdb57be2dad3cb3e737fdb9c2c8257e7f79e",
@@ -282,7 +282,7 @@
     "format-astc_12x10": {
       "header": "ktx2 vk=182 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=f8650cf5c435",
       "data": [
-        "32c75179a81dd7a562165b3923e2624e8cdb377e60fa7788c2aaf1df93790820",
+        "870ee62ac9cb74157af50121354a27259dfd83d6e31b75a0883b1b1da7723360",
         "ebfe0ee8bc0d51e654888cac662a6cc6c5c59b488b3a1a904cd3347acb2b1115",
         "0c7ba599e21e4a8f640fc57d1fb6843eeb230b375b38336df602339c78f6a881",
         "9d2c4d301986a12e7180a13a6676236a1d815c80d2fd3a3c1f70ebd067a330bf",
@@ -294,7 +294,7 @@
     "format-astc_12x12": {
       "header": "ktx2 vk=184 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=2004511d9ed2",
       "data": [
-        "4bfa3e128b34e4aa1c06825f09bc9ef82c0afd6770aa02e1a43455735b6f6772",
+        "52ee970b275cd27f29f811bdfb9836f6c48161322328a0f869f444096db75b39",
         "25d6d7f4d9973370d1a55621b92a1fe8ce793839307ec68c73df43348b24fab3",
         "6cc4034c68da7cb8c8d96f7d6d605bca073e2791d504c203076397969e989df8",
         "45a9f248cd331a158ab585121fca0e706c988235009c8abe0cead018f843355d",
@@ -306,13 +306,13 @@
     "format-rgba8unorm": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "28f0b825ec3d69b5995a4c636197d3fd505136ed41501a7cc46808e00c046550"
+        "a1cc101ec56168632f46d8951ceb01f815e5ee7bd9d7f2a1a1cbf92008fca5b4"
       ]
     },
     "format-bgra8unorm": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=91 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "4aca890be85cd1373ee97d393385341b1206246b241b877e852ef92e7dc7c4d8"
+        "cb0537d53d3f671fdb85782d4353854aaffe0c687acdb8f0338654f0d52261f2"
       ]
     },
     "format-r8unorm": {
@@ -330,13 +330,13 @@
     "format-r16unorm": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=56 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "52ec0e6dbbcf6c4c6917f056853c35880458d92a0105ecf856f9897bb8ed2146"
+        "96ae51af87516af4d73b3fdbb2009ba01f96ac3860bc5a85a9badcf3788fe88b"
       ],
       "variants": [
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "c267c2686d1b843d8d8aaf6e3258aa6d6adb2900f96953c2ce7c203a115685eb"
+            "8ea16014156c64708bdd1b8d5d2b3a97450c8ac82479308499e574588358d017"
           ]
         }
       ]
@@ -344,13 +344,13 @@
     "format-rgba16unorm": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=11 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "1fafaedb1254322a13580d4453d4025fe535315deb5d5c0d663cd8afac7ebb08"
+        "edb879699b30968ee30ec8770effc7242bf34b01f22490df3d4bf1feae82a6c2"
       ],
       "variants": [
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "3ca5bb802ec850326342de166fe5ff905b8fb7c36e213d6c2c1d77f7a0cd816e"
+            "b49fd8c7deb1c009e132867d3a7db70f9d1b7dcd31fcfbc559a75aed3d7ba3b9"
           ]
         }
       ]
@@ -378,19 +378,19 @@
     "format-rgba16float": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=10 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "f12b2e50d20e131f0f07483bbf343a838424aebb8e4332306a5c4154fc16fc10"
+        "8e6708134ac6b8f91bb37118dce39bb39f39da52128683d5b9025944a3d500f6"
       ]
     },
     "format-rgba32float": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=2 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "41414eedafa1702798c232a9712efb7d9859d56c6d05137d934fb7284696bbba"
+        "0c42e109ce3b2ee6efeefb9d009c895d20f99cf54ea7c7d8a0d7585f91ea51c0"
       ],
       "variants": [
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "f548642b9370ef6e4c430d6b6a4bb768af7b25a7648c715e745569658afc2f2c"
+            "54618ca504a092c6a6520cc8b4a502edd0c67d5cda868da934428aef242a106c"
           ]
         }
       ]
@@ -447,13 +447,13 @@
     "quality-bc7-fast": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "4eedb850c736f1627bdf4b994718c9ee553eb69eeaeda23a1cd0d2eb0a458077"
+        "c48da10d90765a0526acbb946f5af2b7695e683244fa115a4d230c916839bbed"
       ],
       "variants": [
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "d2220fbfb2a3b38e97aca65f8a769d9822449f174503a91fb12651eef02b6954"
+            "11d6b4295cefe3ab20b498a33e42710580ca60553a17b48d1bcf69c5d3b774ba"
           ]
         }
       ]
@@ -461,13 +461,13 @@
     "quality-bc7-high": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "1ab682a7410fc5abe0c083b8f41607d04a98490df6a766527adb9f4fba981837"
+        "f51f61d00b74dfce323cce484dd4dc7f8ba13b81769dd95a6b6bf4235f054eea"
       ]
     },
     "quality-astc_6x6-fast": {
       "header": "ktx2 vk=166 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=a6aeeb679ed1",
       "data": [
-        "c0e690f5674a8a1dc0c4d4673c8b4a0d43bf15f53484956c108e3c2c4b61205d",
+        "8bf80b9a0bfa214c90689c9881a08dface5d4ede5450aa1fdd68fcae0b5bfd90",
         "9aa711dffe4a45ea9766fbcf530b04b153916fde67cad406d9bf95f6bedcc224",
         "4894d2327759f8c0d05766a7fb0642b18c9ce9511000bc701313746b1a28ad3f",
         "2721edb42fa239a734eaede556cffcc0ed7e3e53a8c0aaf19f55069185feeeaa",
@@ -479,7 +479,7 @@
     "quality-astc_6x6-high": {
       "header": "ktx2 vk=166 64x64x0 layers=0 faces=1 mips=7 scheme=0 dfd=a6aeeb679ed1",
       "data": [
-        "1fc6467a18b6105138e7f70432a493e69e6e44db1a53e7ecda9efe987a355e9a",
+        "4824102c5cf10da01d361ca169d254778d8cd6d8525fe0bfabde938c9043152f",
         "b4fd8984a372552dd09209b2b86367bb531ea7a5f2906b23c5b9591f8cb4468b",
         "8b2a30a438e2760607479da4db42155cb44ec9740f5296b4ecb43d8c8e93bf85",
         "2396bda9fd597f70e8784fbee1c27738f6ffaaf26712631dfcb055ff0d1cb643",
@@ -583,7 +583,7 @@
     "input-color-tif": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "28f0b825ec3d69b5995a4c636197d3fd505136ed41501a7cc46808e00c046550"
+        "a1cc101ec56168632f46d8951ceb01f815e5ee7bd9d7f2a1a1cbf92008fca5b4"
       ]
     },
     "input-color-bmp": {
@@ -601,7 +601,7 @@
     "input-color-webp": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "28f0b825ec3d69b5995a4c636197d3fd505136ed41501a7cc46808e00c046550"
+        "a91f83ae2af4cce3717e4bdb2d41f9cf1a25f99652f5cedce5b25ebfa875d91e"
       ]
     },
     "input-color-avif": {
@@ -613,13 +613,13 @@
     "input-color-jxl": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "28f0b825ec3d69b5995a4c636197d3fd505136ed41501a7cc46808e00c046550"
+        "a1cc101ec56168632f46d8951ceb01f815e5ee7bd9d7f2a1a1cbf92008fca5b4"
       ]
     },
     "input-rgba8-dds": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "28f0b825ec3d69b5995a4c636197d3fd505136ed41501a7cc46808e00c046550"
+        "a1cc101ec56168632f46d8951ceb01f815e5ee7bd9d7f2a1a1cbf92008fca5b4"
       ]
     },
     "input-hdr-hdr": {
@@ -632,6 +632,24 @@
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=10 dim=3 misc=0 array=1 alpha=0",
       "data": [
         "2227300d9e33f709d66ae0b0daff924062be14cf7496fc613422511eec2a6bd5"
+      ]
+    },
+    "transparent-rgba8": {
+      "header": "dds 32x32 mips=6 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "7e517f8091408f716fff930ac5211770b26f5af459d69576bec443cd7fba42c6"
+      ]
+    },
+    "transparent-opaque": {
+      "header": "dds 32x32 mips=6 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "284bb71188dfc4ca94518d0244220313eec03c96fc7094c496d6b71f93c92041"
+      ]
+    },
+    "transparent-bc7": {
+      "header": "dds 32x32 mips=6 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
+      "data": [
+        "b6ea2be1eb06d1e62a291b09a45b461941458af656e7497f9569ada9dd61ff54"
       ]
     },
     "usage-normal": {
@@ -649,13 +667,13 @@
     "mip-ctt-catmull-rom": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "4355a7bca4085396b4163597711ffd29f370d9f7e15e79c57a4a056588d8157f"
+        "04a62326841778056fae86ffc2329ba635935e2eb47eed6e499b32aa7b4a85c9"
       ],
       "variants": [
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "86ebb46cef8bc11a06e62f78732c32aae7af5250f64bfc6dd92223cc7fdc93fe"
+            "c52ac068918badaf1d59dccef5344c063d6db249a7e9abd052b424b617541e31"
           ]
         }
       ]
@@ -675,13 +693,13 @@
     "mip-ctt-gaussian": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "f50c706e4732318315efdde5334ddf5e24fdd2f3074408ffc715022852345dad"
+        "58fa0e95b621361e9b54feaf1a3286f7fcc519d4fa2b2e1c43644fa219252d6a"
       ],
       "variants": [
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "2e0bd98abcba6dff5d2d4584eacaf60e8f746ce9b34c50b18c6adebd7f48d7d8"
+            "87c44773419b024d202d344dd62021b51c3b421d3996e4e0b5fc59d1abb10763"
           ]
         }
       ]
@@ -701,13 +719,13 @@
     "mip-ctt-lanczos3": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "e1f9cf9bbf30d77206fc0926357f690bf5195abfdd60509f4dde5571e9f29f49"
+        "68404f3f69c0d8d9dd3a7f1b8a7717257b6751b52844fa85bb8b4a8c5f05dfd2"
       ],
       "variants": [
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "8df5b1d3983a94cdcaf59869fc73eeeba39bde96810fe3f51a1bf362658d7ce5"
+            "837916e1a41a73f07c5ee6309b5247c393718278c6d1f068435a5137df680e14"
           ]
         }
       ]
@@ -727,13 +745,13 @@
     "no-mipmaps": {
       "header": "dds 64x64 mips=1 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "4fc2905246588e3b738409d32087d90a66b2967e3362c66d8ed171dd7877c8c9"
+        "cb30b3fd5b514683e88545eb6ce58aa7e6823a0336977462dc65db6051378a4e"
       ],
       "variants": [
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "26c80d2dd7e52a5f883bbf529833fd25b237dd214712256d08a9c7713a4ba35e"
+            "353cd05c627212bfc95db832e2f0f49d89d53a88236140c6758eac247c66ff7c"
           ]
         }
       ]
@@ -765,13 +783,13 @@
     "linear-source": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=98 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "465f315c90afd113cd261e046d50bad7b5198e5cef3bdd37f4c7605fece6b61a"
+        "5e695633a39d537668fd6be724be6dc6d3041a29ecac7012a95317ec0ca04210"
       ],
       "variants": [
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "9fb3b6c5a43ea0f9ad923190daa1650c91fd1b49da50ebe98a23db1062560328"
+            "5168f7ae627c1f917b78bbfedee7cfe3fe6e575b1d9af89b25e281e407005a51"
           ]
         }
       ]
@@ -793,13 +811,13 @@
     "flip-y": {
       "header": "dds 64x64 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "9af2c2398ecd84cbb3e3cc875fbbc450b8a16fad47584c270f9a9b1e6847a647"
+        "55b36c6a48990466073903a488dfcb64acabb79a804c33c4cc9d12025b219c50"
       ]
     },
     "ktx2-zstd": {
       "header": "ktx2 vk=146 64x64x0 layers=0 faces=1 mips=7 scheme=2 dfd=d7e29b847f42",
       "data": [
-        "4fc2905246588e3b738409d32087d90a66b2967e3362c66d8ed171dd7877c8c9",
+        "cb30b3fd5b514683e88545eb6ce58aa7e6823a0336977462dc65db6051378a4e",
         "3eafc4e9233aa91db9754b37c5e4589bc9b3d20a29885436f832f2cb0a8ebb46",
         "917f6f34dfca9d38921f7b7d3295427120e55e56345d5c372db358f47aaa90cc",
         "24b319563ad6a3a0f780ccac07a59d7743e7e7afc90033749974b581e0485404",
@@ -811,7 +829,7 @@
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "26c80d2dd7e52a5f883bbf529833fd25b237dd214712256d08a9c7713a4ba35e",
+            "353cd05c627212bfc95db832e2f0f49d89d53a88236140c6758eac247c66ff7c",
             "beff0d1452206c795d91c815dbdc8545b46e6acaf81f110e09fc09688c436c8f",
             "917f6f34dfca9d38921f7b7d3295427120e55e56345d5c372db358f47aaa90cc",
             "24b319563ad6a3a0f780ccac07a59d7743e7e7afc90033749974b581e0485404",
@@ -825,7 +843,7 @@
     "ktx2-zlib": {
       "header": "ktx2 vk=146 64x64x0 layers=0 faces=1 mips=7 scheme=3 dfd=d7e29b847f42",
       "data": [
-        "4fc2905246588e3b738409d32087d90a66b2967e3362c66d8ed171dd7877c8c9",
+        "cb30b3fd5b514683e88545eb6ce58aa7e6823a0336977462dc65db6051378a4e",
         "3eafc4e9233aa91db9754b37c5e4589bc9b3d20a29885436f832f2cb0a8ebb46",
         "917f6f34dfca9d38921f7b7d3295427120e55e56345d5c372db358f47aaa90cc",
         "24b319563ad6a3a0f780ccac07a59d7743e7e7afc90033749974b581e0485404",
@@ -837,7 +855,7 @@
         {
           "cpu": "AMD EPYC 7763 64-Core Processor",
           "data": [
-            "26c80d2dd7e52a5f883bbf529833fd25b237dd214712256d08a9c7713a4ba35e",
+            "353cd05c627212bfc95db832e2f0f49d89d53a88236140c6758eac247c66ff7c",
             "beff0d1452206c795d91c815dbdc8545b46e6acaf81f110e09fc09688c436c8f",
             "917f6f34dfca9d38921f7b7d3295427120e55e56345d5c372db358f47aaa90cc",
             "24b319563ad6a3a0f780ccac07a59d7743e7e7afc90033749974b581e0485404",
@@ -863,7 +881,7 @@
     "animation-array": {
       "header": "dds 64x16 mips=7 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=4 alpha=0",
       "data": [
-        "b7ad5e82d995d46879d00d5d3f31868f3898ab9b4ca3d260fff00f2139aedb17"
+        "d26913020646e997984f7792035569618c85a99f7ef000fc85c9eaedb91e3a4c"
       ]
     },
     "animation-first": {

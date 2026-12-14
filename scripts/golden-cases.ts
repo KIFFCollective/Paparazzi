@@ -60,6 +60,14 @@ const everyInput: GoldenCase[] = [
 }));
 
 const options: GoldenCase[] = [
+  // Transparency, also checked pixel by pixel (golden-transparent.ts).
+  { name: "transparent-rgba8", input: "transparent.png", output: { format: "rgba8unorm" } },
+  {
+    name: "transparent-opaque",
+    input: "transparent.png",
+    output: { format: "rgba8unorm", alpha: "opaque" },
+  },
+  { name: "transparent-bc7", input: "transparent.png", output: { format: "bc7" } },
   // Usage presets.
   { name: "usage-normal", input: "normal.png", output: { usage: "normal" } },
   { name: "usage-mask", input: "color.png", output: { usage: "mask" } },

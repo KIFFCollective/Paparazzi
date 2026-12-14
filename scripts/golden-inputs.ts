@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type Pixel, bmp, exr, noise, png, radiance } from "./golden-images.ts";
+import { TRANSPARENT_SIZE, transparent } from "./golden-transparent.ts";
 
 const INPUTS = resolve("test/golden/inputs");
 const IMAGE = "paparazzi-converter:dev";
@@ -50,6 +51,7 @@ const cross: Pixel = (x, y) => {
 const strip: Pixel = (x, y) => faceColor(Math.floor(x / SIDE), x % SIDE, y);
 
 const written: Record<string, Buffer> = {
+  "transparent.png": png(TRANSPARENT_SIZE, TRANSPARENT_SIZE, transparent),
   "color.png": png(64, 64, color),
   "odd.png": png(30, 22, color),
   "normal.png": png(64, 64, normal),
