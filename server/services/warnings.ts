@@ -42,3 +42,12 @@ export function lostAlphaWarning(format: string, range: "sdr" | "hdr" | "uncompr
     `no alpha. Use ${keep} to keep it.`
   );
 }
+
+/** The warning for a source too large to scan for transparency (alpha.ts). */
+export function uncheckedAlphaWarning(limit: number): string {
+  return (
+    `${WARNING_PREFIX}the source was not checked for transparency, because the job would ` +
+    `decode more than ${limit} pixels for it. Fully transparent pixels may have lost their ` +
+    "colour, and lost alpha is not reported."
+  );
+}

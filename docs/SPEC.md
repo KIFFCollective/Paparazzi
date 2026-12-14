@@ -621,6 +621,7 @@ Errors
 - Colour under alpha 0 is kept in every mip level (not by the resize step yet).
   ctt would black it out, so where the source has such pixels ctt encodes a
   float copy with a tiny alpha in their place (`server/services/alpha.ts`).
+  `alpha` `opaque` and `premultiplied` outputs multiply colour by alpha instead.
 
 ## 6. Cloudflare infrastructure
 

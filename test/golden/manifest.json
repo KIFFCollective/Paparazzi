@@ -597,19 +597,19 @@
     "transparent-rgba8": {
       "header": "dds 32x32 mips=6 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "4c91d6bd7848ed840c2f38d7c230fe5209db7c0107dcc56109f08f83564b4a1d"
+        "7e517f8091408f716fff930ac5211770b26f5af459d69576bec443cd7fba42c6"
       ]
     },
     "transparent-opaque": {
       "header": "dds 32x32 mips=6 caps2=0 fourcc=DX10 dxgi=29 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "4c91d6bd7848ed840c2f38d7c230fe5209db7c0107dcc56109f08f83564b4a1d"
+        "284bb71188dfc4ca94518d0244220313eec03c96fc7094c496d6b71f93c92041"
       ]
     },
     "transparent-bc7": {
       "header": "dds 32x32 mips=6 caps2=0 fourcc=DX10 dxgi=99 dim=3 misc=0 array=1 alpha=0",
       "data": [
-        "2780be04c695a9d8f00cbc1da2bc4eddea2d4ed68850231be0ba499c13a528c8"
+        "b6ea2be1eb06d1e62a291b09a45b461941458af656e7497f9569ada9dd61ff54"
       ]
     },
     "usage-normal": {

@@ -33,8 +33,8 @@ import {
   parseImageSize,
 } from "../server/services/routing.ts";
 import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
-import { GOLDEN_CASES, TRANSPARENT_CHECK, type GoldenCase } from "./golden-cases.ts";
-import { checkTransparentColor } from "./golden-transparent.ts";
+import { GOLDEN_CASES, type GoldenCase } from "./golden-cases.ts";
+import { PIXEL_CHECKS } from "./golden-transparent.ts";
 import { type Converter, withConverter } from "./golden-container.ts";
 import {
   type GoldenEntry,
@@ -80,14 +80,12 @@ function convert(converter: Converter, golden: GoldenCase): TextureDigest {
   const size = parseImageSize(
     converter.exec(golden.name, measureStep(sniffed.kind).tool, measureStep(sniffed.kind).args),
   );
-  const commands = outputSteps(job, { frameCount, size });
+  const commands = outputSteps([job], 0, { frameCount, size }, new Map());
   let next = commands.next();
   while (!next.done) {
     next = commands.next(converter.exec(golden.name, next.value.tool, next.value.args));
   }
-  if (golden.name === TRANSPARENT_CHECK) {
-    checkTransparentColor(readFileSync(resolve(folder, outputFileName(output))));
-  }
+  PIXEL_CHECKS[golden.name]?.(readFileSync(resolve(folder, outputFileName(output))));
   return digestTexture(readFileSync(resolve(folder, outputFileName(output))));
 }
 

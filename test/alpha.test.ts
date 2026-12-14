@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { TINY_ALPHA, isPremultiplied, nudgeZeroAlpha } from "../container/tools/alpha-pixels.ts";
-import { dropsAlpha, losesAlpha, outputSteps } from "../server/services/alpha.ts";
+import { type ScanCache, dropsAlpha, losesAlpha, outputSteps } from "../server/services/alpha.ts";
 import { FORMATS } from "../server/services/formats.ts";
 import { type OutputSpec, resolveOutput } from "../server/services/options.ts";
 import type { Step } from "../server/services/routing.ts";
@@ -11,19 +11,29 @@ const sniffed = sniffInput(PNG, "in.png", 1000);
 if (!sniffed.ok) throw new Error(sniffed.reason);
 const source = sniffed;
 
-/** Runs the plan against a pretend scan, and returns the commands and what was found. */
-function plan(spec: OutputSpec, scan: string) {
-  const { output } = resolveOutput(spec, source, "outputs.0");
-  const commands = outputSteps({ source, output }, {});
-  const steps: Step[] = [];
-  let next = commands.next();
-  while (!next.done) {
-    steps.push(next.value);
-    const isColorSpace = next.value.args.includes("--color-space");
-    next = commands.next(isColorSpace ? "srgb\n" : scan);
-  }
-  return { encode: steps.at(-1)!.args, report: next.value, output };
+const SIZE = { width: 64, height: 64, layers: 1 };
+
+/** Runs a job's plans against a pretend scan, and returns the commands and findings. */
+function planJob(specs: OutputSpec[], scan: string, size = SIZE) {
+  const jobs = specs.map((spec) => ({ source, output: resolveOutput(spec, source, "o").output }));
+  const cache: ScanCache = new Map();
+  return jobs.map((job, index) => {
+    const commands = outputSteps(jobs, index, { size }, cache);
+    const steps: Step[] = [];
+    let next = commands.next();
+    while (!next.done) {
+      steps.push(next.value);
+      const isColorSpace = next.value.args.includes("--color-space");
+      next = commands.next(isColorSpace ? "srgb\n" : scan);
+    }
+    const encode = steps.filter((step) => step.args.includes("--quality")).at(-1)!.args;
+    return { steps, encode, report: next.value, output: job.output };
+  });
 }
+
+const plan = (spec: OutputSpec, scan: string) => planJob([spec], scan)[0];
+const scansIn = (steps: Step[]) => steps.filter((step) => step.args.includes("rgba32float"));
+const removals = (steps: Step[]) => steps.filter((step) => step.tool === "rm");
 
 const ZEROS = "zero=4 nonopaque=4 premultiplied=0";
 const TRANSLUCENT = "zero=0 nonopaque=4 premultiplied=0";
@@ -32,7 +42,7 @@ const OPAQUE = "zero=0 nonopaque=0 premultiplied=0";
 describe("colour under alpha 0", () => {
   it("encodes from the scanned copy when there are transparent pixels", () => {
     const { encode } = plan({ format: "bc7" }, ZEROS);
-    expect(encode[0]).toBe("alpha_0.dds");
+    expect(encode[0]).toBe("alpha_0_0.dds");
     expect(encode.join(" ")).toContain("--input-color-space srgb --input-alpha straight");
   });
 
@@ -42,10 +52,15 @@ describe("colour under alpha 0", () => {
     }
   });
 
-  it("keeps a requested colour space, and leaves out an opaque output alpha", () => {
-    const { encode } = plan({ format: "bc7", colorSpace: "linear", alpha: "opaque" }, ZEROS);
+  it("keeps a requested colour space", () => {
+    const { encode } = plan({ format: "bc7", colorSpace: "linear" }, ZEROS);
     expect(encode.join(" ")).toContain("--input-color-space linear");
-    expect(encode).not.toContain("--output-alpha");
+  });
+
+  it("encodes an opaque output from the source, so ctt still multiplies by alpha", () => {
+    const { encode } = plan({ format: "bc7", alpha: "opaque" }, ZEROS);
+    expect(encode[0]).toBe("in.png");
+    expect(encode.join(" ")).toContain("--output-alpha opaque");
   });
 
   it("leaves premultiplied output and premultiplied sources alone", () => {
@@ -67,6 +82,30 @@ describe("colour under alpha 0", () => {
     expect(isPremultiplied(header)).toBe(false);
     header.writeUInt32LE(2, 144);
     expect(isPremultiplied(header)).toBe(true);
+  });
+});
+
+describe("sharing and bounding the scan", () => {
+  it("scans once for outputs of the same pixels, and deletes the copy after the last", () => {
+    const [first, second] = planJob([{ format: "bc7" }, { format: "bc3" }], ZEROS);
+    expect(scansIn(first.steps)).toHaveLength(1);
+    expect(scansIn(second.steps)).toHaveLength(0);
+    expect(second.encode[0]).toBe("alpha_0_0.dds");
+    expect(removals(first.steps).flatMap((step) => step.args)).not.toContain("alpha_0_0.dds");
+    expect(second.steps.at(-1)?.args).toEqual(["-f", "alpha_0_0.dds"]);
+  });
+
+  it("scans again for other pixels, and drops an unused copy at once", () => {
+    const [first, second] = planJob([{ format: "bc7" }, { format: "bc7", flipY: true }], OPAQUE);
+    expect(scansIn(second.steps)).toHaveLength(1);
+    expect(removals(first.steps)).toHaveLength(1);
+  });
+
+  it("does not scan past the limit, and says so", () => {
+    const huge = { width: 16384, height: 16384, layers: 2 }; // 537 million pixels
+    const [result] = planJob([{ format: "bc7" }], ZEROS, huge);
+    expect(scansIn(result.steps)).toHaveLength(0);
+    expect(result.report.unchecked).toBe(true);
   });
 });
 

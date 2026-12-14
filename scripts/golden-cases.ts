@@ -59,12 +59,9 @@ const everyInput: GoldenCase[] = [
   },
 }));
 
-/** golden.ts also checks this one pixel by pixel (golden-transparent.ts). */
-export const TRANSPARENT_CHECK = "transparent-rgba8";
-
 const options: GoldenCase[] = [
-  // Colour under alpha 0, with the base level and whole mip texels fully transparent.
-  { name: TRANSPARENT_CHECK, input: "transparent.png", output: { format: "rgba8unorm" } },
+  // Transparency, also checked pixel by pixel (golden-transparent.ts).
+  { name: "transparent-rgba8", input: "transparent.png", output: { format: "rgba8unorm" } },
   {
     name: "transparent-opaque",
     input: "transparent.png",

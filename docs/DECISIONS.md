@@ -720,11 +720,21 @@ One short entry per non-obvious choice. Newest at the bottom.
   filtering stays alpha-weighted, so transparent colour does not bleed into opaque edges,
   and an area with no other alpha gets the unweighted average. rgba32float outputs keep
   the 1e-20; every other format rounds it to 0. Other inputs are encoded from their own
-  file, byte for byte as before. Premultiplied sources and outputs are left alone. The
-  scan adds about 1 s for an opaque 4096x4096 PNG.
+  file, byte for byte as before. Premultiplied sources are left alone, and so are
+  `alpha: "premultiplied"` and `alpha: "opaque"` outputs: ctt multiplies their colour by
+  alpha, so black under alpha 0 is what they ask for.
+- 2026-12-13: Outputs of a job that give the encoder the same pixels share one scan, and
+  the float copies are deleted after the last output that reads them. The cost estimate
+  counts each scan (400 ms per megapixel). A job scans at most `MAX_SCAN_PIXELS` (4 GiB
+  of copies); an output past that is encoded without the scan and gets a warning, so that
+  no job that converts today starts failing on disk space.
 - 2026-12-13: An output that cannot hold alpha (bc1, the one to three channel formats,
   the basisu HDR formats) gets a warning when the source is not opaque. Not with
   `alpha: "opaque"` or a swizzle, where the caller has already said what alpha is for.
 - 2026-12-13: The golden manifest was updated only for the cases this changed (42 cases
   made from color.png and its copies, which have pixels with alpha 0, plus 3 new ones).
-  Their CPU variants were dropped and have to be recorded again.
+  Their CPU variants were dropped and have to be recorded again. Not all of each change is
+  the fix, because the float copy also changes how values are rounded on the way:
+  `format-r16unorm` differs only by rounding (one value, by one step; its colour under
+  alpha 0 was already kept). `format-rgba32float` has the colour restored under alpha 0,
+  and also differs by rounding elsewhere (at most 0.0000008).
