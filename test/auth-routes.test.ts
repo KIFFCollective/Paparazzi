@@ -609,11 +609,23 @@ describe("the route files' permission wiring", () => {
         permissions: [TEXTURES_READ, TEXTURES_CONVERT],
       },
       { file: join(root, "uploads", "[id]", "complete.ts"), permissions: [TEXTURES_CONVERT] },
+      { file: join(root, "uploads", "[id]", "info.ts"), permissions: [TEXTURES_READ] },
       { file: join(root, "uploads", "[id]", "parts", "[n].ts"), permissions: [TEXTURES_CONVERT] },
       { file: join(root, "jobs", "index.ts"), permissions: [TEXTURES_CONVERT] },
       { file: join(root, "jobs", "[id]", "index.ts"), permissions: [TEXTURES_READ] },
       { file: join(root, "jobs", "[id]", "result.ts"), permissions: [TEXTURES_READ] },
+      { file: join(root, "jobs", "[id]", "preview.ts"), permissions: [TEXTURES_READ] },
+      { file: join(root, "jobs", "[id]", "results", "[n].ts"), permissions: [TEXTURES_READ] },
     ];
+    // A route file nobody listed would otherwise be scanned by nothing. The others are the
+    // MCP route (checked below), the public routes and the probe (next test).
+    const elsewhere = ["mcp.ts", "health.ts", "formats.ts", "presets.ts", join("m0", "probe.ts")];
+    const routeFiles = readdirSync(root, { recursive: true, encoding: "utf8" })
+      .filter((name) => name.endsWith(".ts"))
+      .map((name) => join(root, name));
+    expect(routeFiles.sort()).toEqual(
+      [...expected.map(({ file }) => file), ...elsewhere.map((name) => join(root, name))].sort(),
+    );
     // One assertion naming every file, so a failure says where the wiring drifted.
     const wiring = expected.map(({ file }) => {
       const found = requireCallerPermissions(readFileSync(file, "utf8"), values);
@@ -623,13 +635,13 @@ describe("the route files' permission wiring", () => {
       expected.map(({ file, permissions }) => `${file}: ${[...permissions].sort().join(" ")}`),
     );
 
-    // Signed links reach exactly two routes, each for one operation (SPEC 7.2).
+    // Signed links reach the part upload and the two result routes, nothing else (SPEC 7.2).
     const linked = expected
       .map(({ file }) =>
         /requireCallerOrLink\([^,]*, "([a-z-]+)"\)/.exec(readFileSync(file, "utf8")),
       )
       .flatMap((match) => (match ? [match[1]] : []));
-    expect(linked).toEqual(["put-parts", "get-result"]);
+    expect(linked).toEqual(["put-parts", "get-result", "get-result"]);
 
     // The MCP route authenticates through its own gate, which wears the OAuth face
     // (server/auth.ts, stage P2) and takes no string permission: each tool checks its

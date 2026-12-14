@@ -840,8 +840,12 @@ whatever is missing.
 - `width` and `height` come from the Cloudflare Images binding's `.info()` (not billed),
   for PNG, JPEG, GIF, WebP and AVIF files up to 20 MB. Cloudflare lists AVIF input for
   Enterprise plans only [CF], so it may be missing. Other kinds have no dimensions.
+- `.info()` reads the whole file, so its answer is stored as `uploads/<id>/info.json` and
+  the file is read once per upload. A failed read is tried again after an hour.
 - `.info()` reports neither alpha nor frames. `alpha` and `frames` are filled in only
-  where the first bytes settle them.
+  where the first bytes settle them. For a PNG the first 64 KiB are read: an APNG's `acTL`
+  chunk gives its frame count, and `frames` is left out when neither it nor the image data
+  is reached.
 - Any error from the binding, error 9422 (free limit reached) included, gives the same
   answer without dimensions.
 
@@ -875,8 +879,11 @@ flowchart LR
   E --> D
 ```
 
-A preview never fails its job: after 60 s or any error the job simply has none, and
-`get_preview` answers 404. Previews are read under the result's rules (owner, expiry,
+A preview never fails its job: after 60 s or any error the job has none, `get_preview`
+answers 404, the job carries a warning and the error is logged. The cost check (section 8)
+counts the preview too: where the estimate leaves no room for it (10 s plus 800 ms per
+megapixel of the image given to the encoder, at most 60 s), it is skipped with a warning
+and the job runs as before. Previews are read under the result's rules (owner, expiry,
 attachment, `nosniff`) and have no signed link; the MCP tool returns the picture itself.
 
 ## 8. Job lifecycle

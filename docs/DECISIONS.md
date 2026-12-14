@@ -758,3 +758,9 @@ One short entry per non-obvious choice. Newest at the bottom.
   `format-r16unorm` differs only by rounding (one value, by one step; its colour under
   alpha 0 was already kept). `format-rgba32float` has the colour restored under alpha 0,
   and also differs by rounding elsewhere (at most 0.0000008).
+- 2026-12-13: `inspect_upload` stores what `.info()` answered next to the file in R2, so the
+  whole file is read once per upload. A failed read is retried after an hour. Rejected: new
+  D1 columns (a migration) and a per-caller rate limit (new machinery).
+- 2026-12-13: The preview is counted in the cost check, but never refuses a job: where the
+  estimate leaves no room for it, the job runs without one and says so. Adding it to the
+  estimate would have failed jobs that convert today, for an optional picture.

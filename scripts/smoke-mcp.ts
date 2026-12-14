@@ -2,7 +2,12 @@
 // create_upload, PUT the parts over HTTP, complete_upload, submit_job, poll
 // get_job_status, get_result, then download the file. Also checks that a bad request
 // comes back as a readable tool error. When the server has LINK_SIGNING_SECRET, the file
-// moves over the signed URLs with no Authorization header. Manual script, never in CI.
+// moves over the signed URLs with no Authorization header, and refresh_upload_links is
+// checked before the parts are sent. Manual script, never in CI.
+//
+// Expiry takes days, so it cannot be provoked from here. To check that expired things are
+// refused on use, set SMOKE_EXPIRED_UPLOAD_ID and SMOKE_EXPIRED_JOB_ID to an upload and a
+// job of the same caller that are past their retention time (docs/SPEC.md 6.1).
 //
 //   node scripts/smoke-mcp.ts http://localhost:5173 [fixture] [format]
 //
@@ -40,6 +45,34 @@ const formats = await step("list_formats", () =>
 );
 if (formats.isError) throw new Error(formats.text);
 
+const presets = await step("list_presets", () => callTool<object>("list_presets", {}));
+if (presets.isError) throw new Error(presets.text);
+
+/** A tool that must refuse, with the reason printed. */
+async function refused(label: string, name: string, args: unknown): Promise<void> {
+  const answer = await step(label, () => callTool(name, args));
+  if (!answer.isError) throw new Error(`expected a tool error, got ${answer.text}`);
+  console.log(`      ${answer.text.replace(/\s+/g, " ").slice(0, 160)}`);
+}
+
+const expiredUpload = process.env.SMOKE_EXPIRED_UPLOAD_ID;
+if (expiredUpload) {
+  const uploadId = expiredUpload;
+  await refused("inspect_upload on an expired upload", "inspect_upload", { uploadId });
+  await refused("complete_upload on an expired upload", "complete_upload", { uploadId });
+  await refused("submit_job on an expired upload", "submit_job", {
+    inputs: [uploadId],
+    outputs: [{ format }],
+  });
+}
+const expiredJob = process.env.SMOKE_EXPIRED_JOB_ID;
+if (expiredJob) {
+  await refused("get_result on an expired job", "get_result", { jobId: expiredJob });
+  await refused("get_preview on an expired job", "get_preview", { jobId: expiredJob });
+}
+if (!expiredUpload || !expiredJob)
+  console.log("skip  some expiry checks (see the top of the script)");
+
 const bytes = readFileSync(resolve("test/fixtures", fixture));
 const created = await step("create_upload", () =>
   callTool<UploadView>("create_upload", { fileName: fixture, size: bytes.length }),
@@ -47,6 +80,16 @@ const created = await step("create_upload", () =>
 if (created.isError) throw new Error(created.text);
 // With signed links, the URLs carry their own proof and no header is sent.
 const signed = created.value.partUrlTemplate.includes("signature=");
+// The tool exists only with signed links. Its new URLs replace the first ones.
+if (signed) {
+  const refreshed = await step("refresh_upload_links", () =>
+    callTool<UploadView>("refresh_upload_links", { uploadId: created.value.id }),
+  );
+  if (refreshed.isError || !refreshed.value.partUrlTemplate.includes("signature=")) {
+    throw new Error(`expected new signed links, got ${refreshed.text}`);
+  }
+  created.value.partUrlTemplate = refreshed.value.partUrlTemplate;
+}
 await step(`PUT parts over HTTP (${signed ? "signed URLs" : "with the header"})`, async () => {
   const { partCount, partSize, partUrlTemplate } = created.value;
   if (!signed) {

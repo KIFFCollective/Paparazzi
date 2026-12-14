@@ -15,6 +15,15 @@ const WEB_KINDS: readonly string[] = ["png", "jpeg", "gif", "webp", "avif"];
 /** The binding accepts at most 20 MB. */
 export const MAX_INFO_BYTES = 20 * 1000 * 1000;
 
+/**
+ * How much of a PNG is read to find its frame count: an APNG says so in a chunk before the
+ * image data, which a colour profile or text can push well past the sniffed bytes.
+ */
+const PNG_HEAD_BYTES = 64 * 1024;
+
+/** How long a failed read of the dimensions is remembered before it is tried again. */
+const FAILED_READ_SECONDS = 60 * 60;
+
 /** Cloudflare's error for a used-up free plan. */
 const IMAGES_LIMIT_REACHED = 9422;
 
@@ -55,8 +64,9 @@ export async function inspectUpload(
       `Upload ${id} is ${upload.status}; only complete uploads can be inspected.`,
     );
   }
+  const headBytes = upload.kind === "png" ? PNG_HEAD_BYTES : SNIFF_BYTES;
   const head = await bucket.get(upload.objectKey, {
-    range: { offset: 0, length: Math.min(SNIFF_BYTES, upload.size) },
+    range: { offset: 0, length: Math.min(headBytes, upload.size) },
   });
   if (!head) throw new ApiError("not_found", `The file of upload ${id} has expired or is missing.`);
 
@@ -70,6 +80,8 @@ export async function inspectUpload(
     ...headerFacts(upload.kind, new Uint8Array(await head.arrayBuffer()), upload.mayBeAnimated),
     notes: [],
   };
+  // The sniffer does not look for APNG, so the frame count found here settles it.
+  if ((info.frames ?? 1) > 1) info.mayBeAnimated = true;
   await addDimensions(info, upload, bucket, images);
   return info;
 }
@@ -88,20 +100,69 @@ async function addDimensions(
     info.notes.push("Width and height are read only for files up to 20 MB.");
     return;
   }
+  const found = await dimensionsOf(upload, bucket, images);
+  if (found.width !== undefined) info.width = found.width;
+  if (found.height !== undefined) info.height = found.height;
+  if (found.note) info.notes.push(found.note);
+}
+
+/** What one read of the whole file gave, as it is stored. */
+type Dimensions = {
+  width?: number;
+  height?: number;
+  note?: string;
+  /** Unix time after which a failed read is tried again. A successful one is kept. */
+  retryAt?: number;
+};
+
+/**
+ * The binding has to read the whole file, so the answer is stored next to it and the file
+ * is read once, however often it is inspected. It sits under `uploads/`, so the lifecycle
+ * rule deletes it too.
+ *
+ * Tradeoff, flagged: a failure that would have passed a moment later is also remembered,
+ * for an hour. Calls that arrive together before the first answer is stored each read the
+ * file.
+ */
+async function dimensionsOf(
+  upload: Upload,
+  bucket: R2Bucket,
+  images: unknown,
+): Promise<Dimensions> {
+  const key = `uploads/${upload.id}/info.json`;
+  const now = Math.floor(Date.now() / 1000);
+  const stored = await bucket.get(key);
+  if (stored) {
+    const known = await stored.json<Dimensions>();
+    if (known.retryAt === undefined || now < known.retryAt) return known;
+  }
+  const read = await readDimensions(upload, bucket, images, now);
+  // Not storing it only means the next call reads the file again.
+  await bucket.put(key, JSON.stringify(read)).catch((error: unknown) => {
+    console.warn(`The dimensions of upload ${upload.id} could not be stored: ${String(error)}`);
+  });
+  return read;
+}
+
+async function readDimensions(
+  upload: Upload,
+  bucket: R2Bucket,
+  images: unknown,
+  now: number,
+): Promise<Dimensions> {
   try {
     const file = await bucket.get(upload.objectKey);
     if (!file) throw new Error("The file is missing.");
     const { width, height } = await (images as ImagesInfo).info(file.body);
-    if (width !== undefined) info.width = width;
-    if (height !== undefined) info.height = height;
+    return { width, height };
   } catch (error) {
     // The stored facts still answer, so no error here fails the call.
     const code = (error as { code?: unknown } | undefined)?.code;
-    info.notes.push(
+    const note =
       code === IMAGES_LIMIT_REACHED
         ? "Width and height are unavailable: Cloudflare Images' monthly free limit is reached."
-        : "Width and height could not be read.",
-    );
+        : "Width and height could not be read.";
+    return { note, retryAt: now + FAILED_READ_SECONDS };
   }
 }
 
@@ -118,7 +179,8 @@ export function headerFacts(
   if (kind === "png") {
     // IHDR's colour type: 4 is grey with alpha, 6 is colour with alpha.
     if (head[25] === 4 || head[25] === 6) facts.alpha = true;
-    facts.frames = 1;
+    const frames = pngFrames(head);
+    if (frames !== undefined) facts.frames = frames;
   }
   if (kind === "jpeg") {
     facts.alpha = false;
@@ -131,4 +193,20 @@ export function headerFacts(
     if (!mayBeAnimated) facts.frames = 1;
   }
   return facts;
+}
+
+/**
+ * Walks a PNG's chunks to the first of `acTL` (an APNG, which names its frame count) and
+ * `IDAT` (the image data, which `acTL` must come before). Undefined when the bytes read
+ * reach neither.
+ */
+function pngFrames(head: Uint8Array): number | undefined {
+  const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+  // Past the 8-byte signature; each chunk is a length, a type, the data and a CRC.
+  for (let at = 8; at + 8 <= head.length; at += 12 + view.getUint32(at)) {
+    const type = String.fromCharCode(...head.subarray(at + 4, at + 8));
+    if (type === "IDAT") return 1;
+    if (type === "acTL") return at + 12 <= head.length ? view.getUint32(at + 8) : undefined;
+  }
+  return undefined;
 }

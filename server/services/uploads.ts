@@ -161,6 +161,7 @@ export async function completeUpload(id: string, caller: Caller, bucket: Bucket)
   // The caller is part of the read, so completing someone else's upload looks like
   // completing one that is not there (ownership.ts).
   const upload = await ownedUpload(primarySql(), id, caller);
+  refuseExpiredUpload(upload);
   if (upload.status !== "open") {
     throw new ApiError("conflict", `Upload ${id} is already ${upload.status}.`);
   }

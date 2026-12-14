@@ -3,7 +3,7 @@ import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
 import { type ScanCache, losesAlpha, outputSteps } from "./alpha.ts";
 import { MAX_SCAN_PIXELS } from "./constants.ts";
-import { checkJobOutputs, resultSizeProblem } from "./cost.ts";
+import { ENCODE_TIME_LIMIT_MS, checkJobOutputs, previewCostMs, resultSizeProblem } from "./cost.ts";
 import { findFormat } from "./formats.ts";
 import type { StepResult, StoredResult } from "./jobs.ts";
 import type { ResolvedOutput, SourceInfo } from "./options.ts";
@@ -32,6 +32,7 @@ import {
   blockSizeWarning,
   isBcFormat,
   lostAlphaWarning,
+  noPreviewWarning,
   uncheckedAlphaWarning,
 } from "./warnings.ts";
 
@@ -243,10 +244,16 @@ async function runSteps(
       results.push({ key, bytes });
 
       // The preview shows the first output. It is made here, before a later output
-      // overwrites the files it reads.
+      // overwrites the files it reads. It is skipped where it could push the job past its
+      // time: a job that fits without one must not fail for it.
       if (index === 0) {
         stage = "making the preview";
-        await makePreview(request, sandbox, job, { frameCount, size: measured });
+        const layers = layersToEncode(job, measured.layers, frameCount);
+        if (cost.estimateMs + previewCostMs(job.output, measured, layers) > ENCODE_TIME_LIMIT_MS) {
+          warnings.push(noPreviewWarning("no time"));
+        } else if (!(await makePreview(request, sandbox, job, { frameCount, size: measured }))) {
+          warnings.push(noPreviewWarning("failed"));
+        }
       }
     }
 
@@ -277,16 +284,20 @@ async function runSteps(
 }
 
 /**
- * Writes a small WebP of the job's first output next to its results. A preview is a
- * convenience, so no failure here fails the job: the job then simply has none. Its
- * commands are left out of the job's steps for the same reason.
+ * Writes a small WebP of the job's first output next to its results, and says whether it
+ * did. A preview is a convenience, so no failure here fails the job: it is logged, and the
+ * caller warns. Its commands are left out of the job's steps for the same reason.
  */
 async function makePreview(
   request: ConvertRequest,
   sandbox: Sandbox,
   job: PlanJob,
   info: PlanInfo,
-): Promise<void> {
+): Promise<boolean> {
+  const failed = (what: string, error: unknown) => {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.warn(`Preview of job ${request.jobId} ${what} failed: ${reason}`);
+  };
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(PREVIEW_TIMEOUT_MS)]);
   const run = (step: Step) => runStep(sandbox, step, [], signal);
   try {
@@ -307,14 +318,16 @@ async function makePreview(
             customMetadata: { of: attempt.of },
           },
         );
-        return;
-      } catch {
+        return true;
+      } catch (error) {
         // Try the next way of making it, if there is one.
+        failed(`from the ${attempt.of}`, error);
       }
     }
-  } catch {
-    // No preview.
+  } catch (error) {
+    failed("(reading the result's size)", error);
   }
+  return false;
 }
 
 /** Says which output a warning is about, keeping the prefix the job view looks for. */
