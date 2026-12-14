@@ -27,7 +27,7 @@ export const uploads = sqliteTable("uploads", {
   /**
    * The organization behind the caller's credential, when Bouncer names one; null in
    * token mode and for credentials without one. When set, the row belongs to that
-   * organization (services/ownership.ts), which is also who M3 bills.
+   * organization (services/data/ownership.ts), which is also who M3 bills.
    */
   orgId: text("org_id"),
   status: text("status", { enum: ["open", "complete", "aborted", "expired"] }).notNull(),
@@ -91,7 +91,7 @@ export const jobs = sqliteTable(
     error: text("error"),
     /**
      * Seconds the job's sandbox existed, from the first file operation to its destroy
-     * (services/convert.ts). Memory and disk are billed for exactly that window
+     * (services/jobs/sandbox.ts). Memory and disk are billed for exactly that window
      * (SPEC 5.3, 12), so it is recorded from day one (SPEC 9) and pricing reads it in
      * M3. Null while the job is queued or running.
      */

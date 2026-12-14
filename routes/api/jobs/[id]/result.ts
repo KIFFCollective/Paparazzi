@@ -4,7 +4,7 @@ import { requireCallerOrLink } from "../../../../server/auth.ts";
 import { TEXTURES_READ } from "../../../../server/permissions.ts";
 import { errorResponse } from "../../../../server/http.ts";
 import { resultResponse } from "../../../../server/services/results/download.ts";
-import { getOwnedJob } from "../../../../server/services/jobs.ts";
+import { getOwnedJob } from "../../../../server/services/jobs/jobs.ts";
 
 // GET /api/jobs/:id/result   the output file, as an attachment, with Range support.
 // The caller's jobs only: a missing job and another owner's answer the same 404

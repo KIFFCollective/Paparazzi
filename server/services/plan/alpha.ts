@@ -50,7 +50,7 @@ export function* outputSteps(
   index: number,
   info: { frameCount?: number; size: MeasuredSize },
   cache: ScanCache,
-  /** planScans() in the job's own order, where `jobs` is in another (convert.ts). */
+  /** planScans() in the job's own order, where `jobs` is in another (sandbox.ts). */
   plannedScans?: ReadonlyMap<string, number>,
 ): Generator<Step, AlphaReport, string> {
   const job = jobs[index];

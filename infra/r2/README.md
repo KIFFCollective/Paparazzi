@@ -32,4 +32,4 @@ The files use the body of Cloudflare's put-lifecycle API, as the object lifecycl
 says (https://developers.cloudflare.com/r2/buckets/object-lifecycles/). `maxAge` is in
 seconds: verified on 2026-11-06, when `lifecycle list` read the rules back as 2 days,
 1 day and 7 days. Those periods were confirmed on 2026-11-07. The sweeper
-(`server/services/sweep.ts`) reads the same file to mark rows `expired` in D1.
+(`server/services/jobs/sweep.ts`) reads the same file to mark rows `expired` in D1.

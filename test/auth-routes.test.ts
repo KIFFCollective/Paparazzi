@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Principal } from "@kiffcollective/bouncer-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { insertJobUnderCap, type NewJob, type Sql } from "../server/services/ownership.ts";
+import { insertJobUnderCap, type NewJob, type Sql } from "../server/services/data/ownership.ts";
 import { memorySql, seedUpload } from "./memory-sql.ts";
 import * as permissionConstants from "../server/permissions.ts";
 import { TEXTURES_READ, TEXTURES_CONVERT } from "../server/permissions.ts";
@@ -11,7 +11,7 @@ import { TEXTURES_READ, TEXTURES_CONVERT } from "../server/permissions.ts";
 // The route wiring of the API gate, end to end (docs/research/auth-with-bouncer.md,
 // plan stage P1): the real route files, mounted on Hono, driven by real requests.
 //
-// The database layer is the only thing faked: server/services/primary.ts is replaced
+// The database layer is the only thing faked: server/services/data/primary.ts is replaced
 // with an in-memory SQLite loaded with the committed migrations (test/memory-sql.ts),
 // so every ownership query the routes run is the real SQL on the real schema. Storage
 // bindings are stubs that throw if touched: a refusal must happen before any access.
@@ -35,7 +35,7 @@ vi.mock("void/env", () => ({
   env: new Proxy({}, { get: (_target, key: string) => envValues.current[key] }),
 }));
 vi.mock("cloudflare:workers", () => ({ env: new Proxy({}, { get: () => undefined }) }));
-vi.mock("../server/services/primary.ts", () => ({
+vi.mock("../server/services/data/primary.ts", () => ({
   primarySql: () => {
     if (dbState.sql === null) throw new Error("this test seeded no database");
     return dbState.sql;

@@ -3,7 +3,7 @@ import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { sign } from "hono/jwt";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { callerCan, requireCaller } from "../server/auth.ts";
-import type { Caller } from "../server/services/ownership.ts";
+import type { Caller } from "../server/services/data/ownership.ts";
 import { TEXTURES_READ, TEXTURES_CONVERT } from "../server/permissions.ts";
 
 // The one API gate (server/auth.ts), tested in both of its modes

@@ -1,25 +1,25 @@
 import { UsageLimit } from "void/limits";
 import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
-import { type ScanCache, losesAlpha, outputSteps, planScans } from "./plan/alpha.ts";
-import { MAX_SCAN_PIXELS } from "./plan/limits.ts";
+import { type ScanCache, losesAlpha, outputSteps, planScans } from "../plan/alpha.ts";
+import { MAX_SCAN_PIXELS } from "../plan/limits.ts";
 import {
   ENCODE_TIME_LIMIT_MS,
   checkJobOutputs,
   previewCostMs,
   resultSizeProblem,
-} from "./plan/cost.ts";
-import { findFormat } from "./plan/formats.ts";
-import { sandboxIdFor } from "./ids.ts";
+} from "../plan/cost.ts";
+import { findFormat } from "../plan/formats.ts";
+import { sandboxIdFor } from "../data/ids.ts";
 import type { StepResult, StoredResult } from "./jobs.ts";
-import type { ResolvedOutput, SourceInfo } from "./plan/options.ts";
+import type { ResolvedOutput, SourceInfo } from "../plan/options.ts";
 import {
   PREVIEW_FILE,
   PREVIEW_TIMEOUT_MS,
   needsWrittenSize,
   previewAttempts,
-} from "./plan/preview-plan.ts";
-import { previewKey, resultKey } from "./results/retention.ts";
+} from "../plan/preview-plan.ts";
+import { previewKey, resultKey } from "../results/retention.ts";
 import {
   type PlanInfo,
   type PlanJob,
@@ -31,8 +31,8 @@ import {
   outputFileName,
   parseFrameCount,
   parseImageSize,
-} from "./plan/routing.ts";
-import { type Step } from "./plan/types.ts";
+} from "../plan/routing.ts";
+import { type Step } from "../plan/types.ts";
 import {
   WARNING_PREFIX,
   blockSizeWarning,
@@ -42,7 +42,7 @@ import {
   qualityWarning,
   signedHdrWarning,
   uncheckedAlphaWarning,
-} from "./plan/warnings.ts";
+} from "../plan/warnings.ts";
 
 // Runs one job in its own sandbox: copy the input in from R2, then for each output run
 // its steps and copy the file back to R2, then destroy the sandbox. See docs/SPEC.md 5.

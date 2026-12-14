@@ -756,7 +756,7 @@ MCP tools
   inputs and the `usage` presets.
 - Error shape (decided 2026-11-06): `{ error: { code, message, issues:
   [{ path, message, allowed? }] } }` for HTTP and MCP alike
-  (`server/services/errors.ts`). Codes and statuses: `invalid_request` 400,
+  (`server/services/data/errors.ts`). Codes and statuses: `invalid_request` 400,
   `unauthorized` 401, `forbidden` 403, `not_found` 404, `conflict` 409,
   `unsupported_input` 422, `not_configured` 503, `auth_unavailable` 503.
 
@@ -1012,7 +1012,7 @@ downloaded, and the lifecycle rule deletes them with the rest.
   organization is personal: only the caller that made it (`principal.id`, or `sub`
   in token mode), whatever organization their credential names today. Anything
   else answers exactly like a missing ID. One rule, one module
-  (`server/services/ownership.ts`). Signed links are the exception: membership is
+  (`server/services/data/ownership.ts`). Signed links are the exception: membership is
   checked when they are issued (7.2).
 - Concurrency caps through D1: queued plus running jobs, one conditional INSERT,
   `MAX_CONCURRENT_JOBS_PER_OWNER`, default 3, 409 for both interfaces. An

@@ -1,7 +1,7 @@
 import { getSandbox } from "void/sandbox";
-import { sandboxIdFor } from "./ids.ts";
+import { sandboxIdFor } from "../data/ids.ts";
 import { expireOldResults, failStuckJobs } from "./jobs.ts";
-import { expireOldUploads } from "./uploads/uploads.ts";
+import { expireOldUploads } from "../uploads/uploads.ts";
 
 // The sweeper (docs/SPEC.md 8). Two jobs:
 //

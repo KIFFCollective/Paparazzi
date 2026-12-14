@@ -57,7 +57,7 @@ items need a person (accounts, money, legal, decisions).
 - **[Operator] Probe route: decide when to retire it.** `POST /api/m0/probe` is kept as a
   regression check on the deployed container (cpuinfo, cold start, 150 MiB round trip).
   Run it after deploys that touch the image or the sandbox code. When it stops being
-  useful, remove `routes/api/m0/probe.ts`, `server/services/probes.ts`,
+  useful, remove `routes/api/m0/probe.ts`, `server/services/probes/probes.ts`,
   `probe-checks.ts` and the `M0_PROBE_TOKEN` secret.
 - **[Operator] Pricing (milestone M3).** Design the pricing model, plans,
   quotas and retention per plan. Starting facts are in `docs/SPEC.md`

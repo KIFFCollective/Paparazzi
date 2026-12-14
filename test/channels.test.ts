@@ -16,7 +16,7 @@ import {
   encodedSize,
   estimateEncodeMs,
 } from "../server/services/plan/cost.ts";
-import { ApiError, fromZodError } from "../server/services/errors.ts";
+import { ApiError, fromZodError } from "../server/services/data/errors.ts";
 import { type OutputSpec } from "../server/services/plan/schema.ts";
 import {
   type SourceInfo,

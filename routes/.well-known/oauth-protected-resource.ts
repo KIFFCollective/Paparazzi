@@ -1,7 +1,7 @@
 import { defineHandler } from "void";
 import { protectedResourceMetadata } from "../../server/auth.ts";
 import { errorResponse } from "../../server/http.ts";
-import { ApiError } from "../../server/services/errors.ts";
+import { ApiError } from "../../server/services/data/errors.ts";
 
 // GET /.well-known/oauth-protected-resource — the OAuth Protected Resource Metadata
 // document (RFC 9728), the first thing an MCP client fetches to find the authorization

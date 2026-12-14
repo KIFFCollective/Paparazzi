@@ -1,4 +1,4 @@
-import { ApiError, type ErrorBody } from "./services/errors.ts";
+import { ApiError, type ErrorBody } from "./services/data/errors.ts";
 
 // Small helpers shared by the route files. Routes stay thin: read the request, call a
 // service, turn the result or the ApiError into a response.

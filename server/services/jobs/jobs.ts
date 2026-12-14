@@ -1,16 +1,16 @@
 import { and, db, eq, lt, sql } from "void/db";
 import { env } from "void/env";
 import { queues } from "void/queues";
-import { type Job, jobs } from "../../db/schema.ts";
-import { ApiError, fromZodError, invalidField } from "./errors.ts";
-import { newId } from "./ids.ts";
+import { type Job, jobs } from "../../../db/schema.ts";
+import { ApiError, fromZodError, invalidField } from "../data/errors.ts";
+import { newId } from "../data/ids.ts";
 import {
   type ResolvedOutput,
   type SourceInfo,
   type SubmitJobRequest,
   resolveOutputs,
   submitJobSchema,
-} from "./plan/options.ts";
+} from "../plan/options.ts";
 import {
   type Caller,
   type StepResult,
@@ -19,13 +19,13 @@ import {
   insertJobUnderCap,
   ownedJob,
   readUploadOwnedBy,
-} from "./ownership.ts";
-import { primarySql } from "./primary.ts";
-import { retentionSeconds } from "./results/retention.ts";
-import type { InputKind } from "./uploads/sniff.ts";
-import { WARNING_PREFIX } from "./plan/warnings.ts";
+} from "../data/ownership.ts";
+import { primarySql } from "../data/primary.ts";
+import { retentionSeconds } from "../results/retention.ts";
+import type { InputKind } from "../uploads/sniff.ts";
+import { WARNING_PREFIX } from "../plan/warnings.ts";
 
-export { type StepResult, type StoredResult } from "./ownership.ts";
+export { type StepResult, type StoredResult } from "../data/ownership.ts";
 
 // Job rows and their status changes (docs/SPEC.md 8). Every change is a conditional
 // UPDATE that names the status it expects, and the caller checks whether a row actually
@@ -166,7 +166,7 @@ export async function finishJob(
         ok: true;
         results: StoredResult[];
         steps: StepResult[];
-        /** How long the job's sandbox existed (services/convert.ts, SPEC 9). */
+        /** How long the job's sandbox existed (services/jobs/sandbox.ts, SPEC 9). */
         sandboxSeconds: number;
         /** The job's notes, with any warnings from the conversion added. */
         notes?: string[];

@@ -3,7 +3,7 @@ import { uploadsBucket } from "../../../server/buckets.ts";
 import { requireCaller } from "../../../server/auth.ts";
 import { TEXTURES_CONVERT } from "../../../server/permissions.ts";
 import { errorResponse, readJson } from "../../../server/http.ts";
-import { fromZodError } from "../../../server/services/errors.ts";
+import { fromZodError } from "../../../server/services/data/errors.ts";
 import { createUploadSchema } from "../../../server/services/plan/options.ts";
 import { createUpload, toUploadView } from "../../../server/services/uploads/uploads.ts";
 

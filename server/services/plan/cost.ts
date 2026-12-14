@@ -27,7 +27,7 @@ import type { InputKind } from "../uploads/sniff.ts";
 // 2026-11-07). Plain functions with no I/O, unit tested in test/cost.test.ts.
 
 /**
- * Encoder time a job may plan for. The job budget is 13 minutes (run-job.ts); the rest
+ * Encoder time a job may plan for. The job budget is 13 minutes (run.ts); the rest
  * covers the sandbox start, moving files in and out (about 17 s per 150 MiB each way on
  * Cloudflare, M1a probe run) and decoding.
  *

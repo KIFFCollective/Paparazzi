@@ -11,7 +11,7 @@ import { verify } from "hono/jwt";
 import { defineMiddleware } from "void";
 import { env } from "void/env";
 import { ALL_PERMISSIONS } from "./permissions.ts";
-import { ApiError } from "./services/errors.ts";
+import { ApiError } from "./services/data/errors.ts";
 import { errorResponse } from "./http.ts";
 import {
   type LinkOperation,
@@ -19,8 +19,8 @@ import {
   resultLinkId,
   verifyLink,
 } from "./services/results/links.ts";
-import { type Caller, ownerOfRow } from "./services/ownership.ts";
-import { primarySql } from "./services/primary.ts";
+import { type Caller, ownerOfRow } from "./services/data/ownership.ts";
+import { primarySql } from "./services/data/primary.ts";
 
 // One gate for every API route and MCP tool call (docs/research/auth-with-bouncer.md,
 // sections 3, 5 and 7). Two modes behind one `requireCaller`:
@@ -28,7 +28,7 @@ import { primarySql } from "./services/primary.ts";
 // - Bouncer mode, on when BOUNCER_AUTH_URL and BOUNCER_APP_URL are both set: the
 //   published `@kiffcollective/bouncer-kit` turns a session cookie, a `bnc_` API key
 //   or an OAuth access token into one Principal. principal.id and principal.orgId
-//   together decide which uploads and jobs are the caller's (services/ownership.ts):
+//   together decide which uploads and jobs are the caller's (services/data/ownership.ts):
 //   the organization's when the credential names one, personal ones otherwise.
 //   A bad, revoked or expired credential, and an unreachable auth server, never
 //   reach the handler: the kit fails closed, and its result is mapped onto

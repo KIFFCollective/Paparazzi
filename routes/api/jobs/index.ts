@@ -2,7 +2,7 @@ import { defineHandler } from "void";
 import { requireCaller } from "../../../server/auth.ts";
 import { TEXTURES_CONVERT } from "../../../server/permissions.ts";
 import { errorResponse, readJson } from "../../../server/http.ts";
-import { submitJob, toJobView } from "../../../server/services/jobs.ts";
+import { submitJob, toJobView } from "../../../server/services/jobs/jobs.ts";
 
 // POST /api/jobs  { inputs: [uploadId], outputs: [{ format?, usage?, container?, ... }] }
 // Validates the request against the upload, stores the job and queues it (SPEC 8).

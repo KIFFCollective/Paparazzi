@@ -11,7 +11,7 @@ import type { Sql } from "./ownership.ts";
 // ownership queries (ownership.ts) run through the same session; they take it as a
 // parameter so the unit tests can pass an in-memory SQLite instead.
 
-/** The primary session, as the ownership queries use it (services/ownership.ts). */
+/** The primary session, as the ownership queries use it (services/data/ownership.ts). */
 export function primarySql(): Sql {
   return (
     env as unknown as { DB: { withSession(constraint: "first-primary"): Sql } }

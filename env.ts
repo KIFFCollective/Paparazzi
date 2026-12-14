@@ -37,7 +37,7 @@ export default defineEnv({
   BOUNCER_APP_URL: url().optional(),
 
   // How many jobs may be queued or running at once for one organization, or for one
-  // person's own jobs outside any (server/services/jobs.ts). Queued jobs count because
+  // person's own jobs outside any (server/services/jobs/jobs.ts). Queued jobs count because
   // they reserve a place in the queue; running ones are whole sandboxes. Default 3; override per
   // deployment with `void secret put MAX_CONCURRENT_JOBS_PER_OWNER`.
   // Must be a positive integer: zero would refuse every submit, negatives and

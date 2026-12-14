@@ -1,11 +1,11 @@
 import { and, db, eq, lt, sql } from "void/db";
 import { type Upload, uploadParts, uploads } from "../../../db/schema.ts";
-import { ApiError, invalidField } from "../errors.ts";
-import { newId } from "../ids.ts";
+import { ApiError, invalidField } from "../data/errors.ts";
+import { newId } from "../data/ids.ts";
 import { PART_SIZE, expectedPartLength, partCountFor } from "./multipart.ts";
 import type { CreateUploadRequest } from "../plan/options.ts";
-import { type Caller, ownedUpload } from "../ownership.ts";
-import { primarySql, readPartsFromPrimary } from "../primary.ts";
+import { type Caller, ownedUpload } from "../data/ownership.ts";
+import { primarySql, readPartsFromPrimary } from "../data/primary.ts";
 import { isPast, retainedUntil, retentionSeconds } from "../results/retention.ts";
 import { SNIFF_BYTES, sniffInput } from "./sniff.ts";
 
