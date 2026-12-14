@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { RETENTION_DAYS, lifecycleFiles } from "../server/services/retention.ts";
+import { RETENTION_DAYS, lifecycleFiles } from "../server/services/results/retention.ts";
 
 describe("retention", () => {
   it("keeps the committed R2 rule files in step with retention.ts", () => {

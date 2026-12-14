@@ -7,9 +7,9 @@ import {
   signLink,
   usableLinkSecret,
   verifyLink,
-} from "../server/services/links.ts";
-import { localFileName, shellQuote, uploadCommand } from "../server/services/commands.ts";
-import type { Sql } from "../server/services/ownership.ts";
+} from "../server/services/results/links.ts";
+import { localFileName, shellQuote, uploadCommand } from "../server/mcp/commands.ts";
+import type { Sql } from "../server/services/data/ownership.ts";
 import { memoryBucket } from "./memory-bucket.ts";
 import { memoryDrizzle, memorySql } from "./memory-sql.ts";
 
@@ -46,7 +46,7 @@ vi.mock("void/db", async () => {
   );
   return { db, and, eq, lt, sql };
 });
-vi.mock("../server/services/primary.ts", () => ({
+vi.mock("../server/services/data/primary.ts", () => ({
   primarySql: () => state.sql,
   readPartsFromPrimary: async (uploadId: string) => {
     const { results } = await state.sql
@@ -66,8 +66,8 @@ import * as result from "../routes/api/jobs/[id]/result.ts";
 import * as numbered from "../routes/api/jobs/[id]/results/[n].ts";
 import * as mcp from "../routes/api/mcp.ts";
 import * as presets from "../routes/api/presets.ts";
-import { claimJob, finishJob } from "../server/services/jobs.ts";
-import { blockSizeWarning } from "../server/services/warnings.ts";
+import { claimJob, finishJob } from "../server/services/jobs/lifecycle.ts";
+import { blockSizeWarning } from "../server/services/plan/warnings.ts";
 
 let uploads = memoryBucket();
 let outputs = memoryBucket();

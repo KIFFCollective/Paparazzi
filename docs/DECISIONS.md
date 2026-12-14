@@ -768,6 +768,44 @@ One short entry per non-obvious choice. Newest at the bottom.
   estimated.
 - 2026-12-13: An APNG is reported with its frame count, `mayBeAnimated` false and a note,
   because jobs convert PNG as a still image. APNG input to jobs was not added.
+- 2026-12-13: bc4s and bc5s store a 0..1 source as -1..1. This changes their output:
+  before, the value was stored as is, which a shader reading signed data got wrong. The
+  remap uses the float copy of the alpha scan, so a job too large to scan is refused for
+  these two formats instead of writing unremapped values.
+- 2026-12-13: `bc6hsf` was checked with a second, hardware decoder and is really poor
+  (draft in `docs/ISSUES.md`). Nothing in our arguments helps, so every job warns.
+- 2026-12-13: At `high`, bc1, bc4 and bc5 use the AMD encoder (up to about 1 dB closer on
+  photo, mask and normal test images, more on flat art and gradients). bc3 keeps Intel,
+  because AMD was worse on several. Levels that still change nothing get a job warning.
+- 2026-12-13: `vips thumbnail` blacks out colour under alpha 0. Our `thumbnail.ts` runs it,
+  and only where the result is fully transparent and black takes the colour from a second,
+  unweighted resize. Every other pixel is thumbnail's own, so no colour bleeds into them.
+- 2026-12-13: Golden manifest: `format-bc4s` and `format-bc5s` changed (the remap), and
+  `transparent-maxsize`, `transparent-stretch` and `signed-bc4s` are new. Other entries
+  and their CPU variants are untouched.
+- 2026-12-13: `colorSpace: "srgb"` is refused for bc4s and bc5s: they hold signed data,
+  and gamma decoding the source before the remap would give values nobody asked for.
+- 2026-12-13: Whether a source is already signed is decided from its visible pixels, not
+  its type. Skipping every float source left unsigned-only float textures unremapped.
+- 2026-12-13: `import/no-cycle` is on, and counts type-only imports (`ignoreTypes: false`),
+  because a type cycle still means the files can only be read together. To break the one
+  cycle, the output request shape went to `schema.ts`, the preset data to
+  `preset-table.ts`, and the shared types to `types.ts`. `db/schema.ts` is exempt: Void's
+  generated `void/db` types import it.
+- 2026-12-13: Service files are grouped by flow (`server/services/README.md`). The request
+  and plan files are in `plan/`, `constants.ts` is now `plan/limits.ts`, and lint refuses
+  `void` imports there. Entries above keep the paths they were written with.
+- 2026-12-13: `uploads/` and `results/` hold the files for taking a file in and giving one
+  back.
+- 2026-12-13: `jobs/`, `data/` and `probes/` complete the grouping; `run-job.ts` is now
+  `jobs/run.ts` and `convert.ts` is `jobs/sandbox.ts`. The M0 probes are kept.
+- 2026-12-13: The MCP tools are in `server/mcp/` (`mcp.ts` is now `tools.ts`) and the files
+  facing a request in `server/edge/`. Lint keeps services from importing either, except
+  `edge/buckets.ts`: `jobs/run.ts` uses it, and passing the buckets in would be a code change.
+- 2026-12-13: `jobs/jobs.ts` is split into `submit.ts`, `lifecycle.ts` and `views.ts`, with no barrel file, so each import names the part it uses.
+- 2026-12-13: `options.ts` is split into `plan/schema.ts` (request shapes and value lists)
+  and `plan/resolve.ts` (the rules). The limits on uploads, parts, frames and job time
+  moved into `plan/limits.ts`, so they are all in one place.
 - 2026-12-14: vite-plus 1.10.0 and @modelcontextprotocol/server 2.5.0 (Dependabot). The `vite`
   alias and override move to vite-plus-core 8.4.2000, which vite-plus requires. Dependabot
   does not update the alias, so a vite-plus bump needs it changed by hand.

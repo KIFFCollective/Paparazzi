@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { listFormats } from "../server/services/catalog.ts";
+import { listFormats } from "../server/services/plan/catalog.ts";
 import {
   BC3NM_SWIZZLE,
   CUBEMAP_FACES,
@@ -7,7 +7,7 @@ import {
   MAX_CUBEMAP_FACE_SIZE,
   MAX_PROJECTION_BYTES,
   MAX_TARGET_PIXELS,
-} from "../server/services/constants.ts";
+} from "../server/services/plan/limits.ts";
 import {
   CUBEMAP_PROJECTION_MS_PER_MEGAPIXEL,
   MS_PER_MEGAPIXEL,
@@ -15,16 +15,13 @@ import {
   checkJobSize,
   encodedSize,
   estimateEncodeMs,
-} from "../server/services/cost.ts";
-import { ApiError, fromZodError } from "../server/services/errors.ts";
-import {
-  type OutputSpec,
-  type SourceInfo,
-  resolveOutput,
-  submitJobSchema,
-} from "../server/services/options.ts";
-import { type PlanJob, planSteps } from "../server/services/routing.ts";
-import type { InputKind } from "../server/services/sniff.ts";
+} from "../server/services/plan/cost.ts";
+import { ApiError, fromZodError } from "../server/services/data/errors.ts";
+import { type OutputSpec } from "../server/services/plan/schema.ts";
+import { type SourceInfo, resolveOutput } from "../server/services/plan/resolve.ts";
+import { submitJobSchema } from "../server/services/plan/schema.ts";
+import { type PlanJob, planSteps } from "../server/services/plan/routing.ts";
+import type { InputKind } from "../server/services/uploads/sniff.ts";
 
 // Slice 2 of M4 (docs/roadmap/v2.md): swizzle, normalLayout and cubemapFaceSize.
 
@@ -286,7 +283,7 @@ describe("routing: new ctt flags", () => {
     const steps = planSteps(job("png", { maxSize: 64, swizzle: "bgra" }), {
       size: { width: 128, height: 128 },
     });
-    expect(steps.map((step) => step.tool)).toEqual(["vips", "ctt"]);
+    expect(steps.map((step) => step.tool)).toEqual(["node", "ctt"]);
     expect(steps[1].args.slice(0, 1)).toEqual(["resized_0.png"]);
     expect(steps[1].args).toContain("--swizzle");
   });

@@ -319,7 +319,7 @@ flowchart LR
   `flipY`, and the prepare options below. The live list is `GET /api/formats`.
 - Prepare options (M4, decided 2026-12-11). Sizes are whole numbers from 1 to
   16384 (`MAX_TARGET_DIMENSION`), and the prepared image may have at most
-  8192 x 8192 pixels (`MAX_TARGET_PIXELS`), both in `server/services/constants.ts`.
+  8192 x 8192 pixels (`MAX_TARGET_PIXELS`), both in `server/services/plan/limits.ts`.
   - `maxSize`: the longest side. It only shrinks. Not with `width` or `height`.
   - `width` and `height`, always together, with `fit`: `contain` (default,
     keeps the shape, so a side may come out smaller), `cover` (keeps the
@@ -364,7 +364,7 @@ flowchart LR
   - Resize options on EXR and Radiance sources stay rejected: ctt has no way
     to start a texture at a lower mip level (DECISIONS 2026-12-11).
 - `compression` (M5): `none` (default) or `lzma` (section 3.2).
-- Presets (M5, `server/services/presets.ts`, `GET /api/presets`): `preset` on
+- Presets (M5, `server/services/plan/presets.ts`, `GET /api/presets`): `preset` on
   an output fills in fields the caller left out. An explicit option always
   wins, and a value that cannot apply to the source or format is left out, so
   a preset does not turn a valid request into an error. All three use BC7
@@ -410,6 +410,17 @@ flowchart LR
   | `normal` | `basic`         | 3                    | 2                       | 1                     |
   | `high`   | `slow`          | 6                    | 5                       | 3                     |
 
+  Not every ctt encoder has levels (checked 2026-12-13, ctt 0.6.1). At `high`,
+  bc1, bc4 and bc5 are asked for as `amd_bc1`, `amd_bc4` and `amd_bc5`, because the
+  default Intel encoder writes the same bytes at every level. bc3, bc4s, bc5s,
+  etc2_rgba, eac_r, eac_rg and uncompressed formats ignore `fast` and `high`, and
+  bc1, bc2, bc4 and bc5 ignore `fast`; those jobs get a warning.
+
+- Signed formats (bc4s, bc5s): the source's 0..1 is stored as -1..1. The encoder's
+  input is decoded to rgba32float, red and green become value * 2 - 1, and ctt encodes
+  that copy. A source that already holds negative red or green in a pixel that is
+  not fully transparent is stored as it is; float sources follow the same rule.
+
   Measured 2026-11-05 with `scripts/smoke-image.ts` on a 16-CPU desktop
   (milliseconds per tool step; a `standard-4` sandbox has 4 vCPUs, so expect
   up to about 4x longer):
@@ -454,8 +465,11 @@ flowchart LR
   | RGBA16 float (ctt)     | PNG 4k | 148  |        |       |
   | RGBA32 float (ctt)     | PNG 4k | 205  |        |       |
 
+  The BC1 row above is the Intel encoder. Since 2026-12-13 `high` BC1, BC4 and BC5
+  use the AMD encoder, costed at 300 ms per megapixel from a desktop measurement.
+
   Cost per megapixel is about the same at 4k and 8k, so the cost check
-  (section 8, `server/services/cost.ts`) multiplies pixels by these figures
+  (section 8, `server/services/plan/cost.ts`) multiplies pixels by these figures
   (slowest case per group plus about 10%). The slowest case, `high` ASTC HDR
   4x4 on the 8k EXR, took 347 s of basisu time. With 10 minutes allowed for
   encoding, that format and level fits up to about 52 megapixels (for example
@@ -509,11 +523,11 @@ The `@cloudflare/sandbox` SDK and image are Apache-2.0. [OK]
 
 Routing and argument building
 
-- A plain function (`server/services/routing.ts`) turns a resolved job into
+- A plain function (`server/services/plan/routing.ts`) turns a resolved job into
   steps `{ tool, args: string[] }`. No I/O, unit tested against every row
   of the routing table.
 - Input type is sniffed from the first 256 bytes in R2 (a ranged `get`)
-  when the upload completes (`server/services/sniff.ts`), and stored on the
+  when the upload completes (`server/services/uploads/sniff.ts`), and stored on the
   upload row with its dynamic range and whether it may be animated.
 
 Options per sandbox [VOID]
@@ -618,9 +632,9 @@ Errors
   the written file; nothing is padded or resized.
 - An output without alpha (bc1, one to three channel formats, basisu HDR) from
   a source that is not opaque succeeds with a warning.
-- Colour under alpha 0 is kept in every mip level (not by the resize step yet).
+- Colour under alpha 0 is kept in every mip level and through resizing.
   ctt would black it out, so where the source has such pixels ctt encodes a
-  float copy with a tiny alpha in their place (`server/services/alpha.ts`).
+  float copy with a tiny alpha in their place (`server/services/plan/alpha.ts`).
   `alpha` `opaque` and `premultiplied` outputs multiply colour by alpha instead.
 
 ## 6. Cloudflare infrastructure
@@ -662,7 +676,7 @@ uploads can be mistaken for an output.
   by inspect, preview, download and signed links even before the sweeper marks it
   `expired`. Previews are under `jobs/`, so they go with the results.
 - Retention periods decided 2026-11-07 and set in one place,
-  `server/services/retention.ts`. `scripts/r2-lifecycle.ts` writes the
+  `server/services/results/retention.ts`. `scripts/r2-lifecycle.ts` writes the
   rule files in `infra/r2/` from it, and a unit test fails while they
   differ. After changing a period, rerun the script and apply the files
   (`infra/r2/README.md`). Retention also becomes a product
@@ -681,7 +695,7 @@ Settings and conventions [STACK]
 ## 7. Interfaces
 
 HTTP API (built in M1a; every route but health and formats goes through the gate in
-`server/auth.ts` — Bouncer mode or the built-in token mode, section 9)
+`server/edge/auth.ts` — Bouncer mode or the built-in token mode, section 9)
 
 - `POST /api/uploads` `{ fileName, size }`, `GET /api/uploads/:id`,
   `PUT /api/uploads/:id/parts/:n`, `POST /api/uploads/:id/complete`,
@@ -715,7 +729,7 @@ MCP tools
 - Validation errors must be readable by an agent so it can self-correct.
 - Endpoint (built in M1b): `POST /api/mcp`, Streamable HTTP, stateless,
   `@modelcontextprotocol/server` 2.3.1 (`createMcpHandler`, web-standard
-  `fetch`). Same gate as the HTTP API (`server/auth.ts`), plus the MCP OAuth face
+  `fetch`). Same gate as the HTTP API (`server/edge/auth.ts`), plus the MCP OAuth face
   since stage P2: 401s carry `WWW-Authenticate` pointing at the metadata route
   above, and a caller holding neither scope gets 403 `error="insufficient_scope"`.
   `create_upload` and `get_result` return absolute URLs.
@@ -730,7 +744,7 @@ MCP tools
   zod schema per operation.
 - zod checks each request's shape (unknown fields rejected). Impossible
   combinations are checked in one function, `resolveOutput` in
-  `server/services/options.ts`, because most need the source's kind and
+  `server/services/plan/resolve.ts`, because most need the source's kind and
   dynamic range: KTX2-only formats into explicit DDS, HDR outputs from SDR
   sources, SDR compression of HDR images, basisu formats from non-EXR/HDR
   sources, alpha or colorSpace on basisu formats, supercompression outside
@@ -742,7 +756,7 @@ MCP tools
   inputs and the `usage` presets.
 - Error shape (decided 2026-11-06): `{ error: { code, message, issues:
   [{ path, message, allowed? }] } }` for HTTP and MCP alike
-  (`server/services/errors.ts`). Codes and statuses: `invalid_request` 400,
+  (`server/services/data/errors.ts`). Codes and statuses: `invalid_request` 400,
   `unauthorized` 401, `forbidden` 403, `not_found` 404, `conflict` 409,
   `unsupported_input` 422, `not_configured` 503, `auth_unavailable` 503.
 
@@ -795,7 +809,7 @@ Downloads [VOID]
 An MCP client signed in with OAuth keeps its token to itself, so its shell
 cannot send the `Authorization` header the part and result routes need. With
 `LINK_SIGNING_SECRET` set (at least 32 characters, used for nothing else),
-the MCP tools return signed URLs instead (`server/services/links.ts`):
+the MCP tools return signed URLs instead (`server/services/results/links.ts`):
 
 - `?expires=<unix seconds>&signature=<hex>`, an HMAC-SHA256 (WebCrypto) over
   the operation, the upload or job ID, its owner and the expiry. Compared
@@ -833,7 +847,7 @@ the MCP tools return signed URLs instead (`server/services/links.ts`):
 ### 7.3 Instant tools: inspect and preview
 
 **Inspect** (`inspect_upload { uploadId }`, `GET /api/uploads/:id/info`) answers for a
-complete upload without a sandbox (`server/services/inspect.ts`, `textures:read`):
+complete upload without a sandbox (`server/services/uploads/inspect.ts`, `textures:read`):
 file name, kind, dynamic range, size in bytes, `mayBeAnimated`, and `notes` naming
 whatever is missing.
 
@@ -910,7 +924,7 @@ Job time limit
   (decided 2026-11-07): a measuring step reads the input's width, height and
   layers inside the sandbox (`vipsheader` for PNG, JPEG, TIFF, GIF, WebP and
   AVIF; `jxlinfo` for JPEG XL; our `image-size.ts` header reader for BMP,
-  EXR, Radiance, DDS and KTX2), and `server/services/cost.ts` multiplies the
+  EXR, Radiance, DDS and KTX2), and `server/services/plan/cost.ts` multiplies the
   pixel count by the measured cost of the format and quality (3.4). The pixel
   count is that of the prepared image (3.4, prepare options), so a shrunk
   input is cheap and an enlarged one is checked at its new size; a prepared
@@ -953,7 +967,7 @@ downloaded, and the lifecycle rule deletes them with the rest.
 
 - Auth (decided 2026-12-10, built 2026-12-11 for the HTTP API and the existing MCP
   route; research and stages in `docs/research/auth-with-bouncer.md`)
-  - One gate, `requireCaller` in `server/auth.ts`, in two modes. Bouncer mode
+  - One gate, `requireCaller` in `server/edge/auth.ts`, in two modes. Bouncer mode
     (`BOUNCER_AUTH_URL` and `BOUNCER_APP_URL` set): the published
     `@kiffcollective/bouncer-kit` turns a session cookie, a `bnc_` API key or an
     OAuth access token into one Principal; the owner of uploads and jobs is
@@ -998,7 +1012,7 @@ downloaded, and the lifecycle rule deletes them with the rest.
   organization is personal: only the caller that made it (`principal.id`, or `sub`
   in token mode), whatever organization their credential names today. Anything
   else answers exactly like a missing ID. One rule, one module
-  (`server/services/ownership.ts`). Signed links are the exception: membership is
+  (`server/services/data/ownership.ts`). Signed links are the exception: membership is
   checked when they are issued (7.2).
 - Concurrency caps through D1: queued plus running jobs, one conditional INSERT,
   `MAX_CONCURRENT_JOBS_PER_OWNER`, default 3, 409 for both interfaces. An
@@ -1053,7 +1067,7 @@ Open decisions
   faces and multi-file arrays are enabled later.
 - Frame cap for animated inputs: 256 frames (decided 2026-11-06, 3.3).
 - Auth (decided 2026-12-10, HTTP API built 2026-12-11, MCP OAuth face 2026-12-11):
-  one gate in `server/auth.ts`
+  one gate in `server/edge/auth.ts`
   covers two modes. Bouncer mode (KIFF's sign-in service, `BOUNCER_AUTH_URL` +
   `BOUNCER_APP_URL`): API keys, session cookies and OAuth access tokens become one
   Principal; owner = `principal.id`; permissions come from
@@ -1064,7 +1078,7 @@ Open decisions
   `docs/research/auth-with-bouncer.md` sections 6 and 9.
 - Retention periods: decided 2026-11-07 (6.1): uploads 2 days, unfinished
   uploads 1 day, results 7 days, configurable in
-  `server/services/retention.ts`.
+  `server/services/results/retention.ts`.
 
 To test in M0
 

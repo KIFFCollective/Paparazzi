@@ -72,7 +72,8 @@ RUN ctt --version && vips --version && djxl --version && test -x /usr/local/bin/
  && command -v jxlinfo >/dev/null \
  && (node /opt/paparazzi/tools/split-cubemap-dds.ts 2>/dev/null; test $? -eq 2) \
  && (node /opt/paparazzi/tools/image-size.ts 2>/dev/null; test $? -eq 2) \
- && (node /opt/paparazzi/tools/extract-dds-level.ts 2>/dev/null; test $? -eq 2)
+ && (node /opt/paparazzi/tools/extract-dds-level.ts 2>/dev/null; test $? -eq 2) \
+ && (node /opt/paparazzi/tools/thumbnail.ts 2>/dev/null; test $? -eq 2)
 
 WORKDIR /workspace
 # The sandbox must not run a server; Void drives it through the helper.

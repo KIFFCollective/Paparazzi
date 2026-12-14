@@ -1,7 +1,7 @@
 import { defineQueue } from "void";
 import { UsageLimit } from "void/limits";
-import { ApiError } from "../server/services/errors.ts";
-import { type JobMessage, runJob } from "../server/services/run-job.ts";
+import { ApiError } from "../server/services/data/errors.ts";
+import { type JobMessage, runJob } from "../server/services/jobs/run.ts";
 
 // The job queue's consumer (docs/SPEC.md 8). Lifecycle of a job:
 //

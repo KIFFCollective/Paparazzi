@@ -1,5 +1,5 @@
 import { defineScheduled } from "void";
-import { sweepStuckJobs } from "../server/services/sweep.ts";
+import { sweepStuckJobs } from "../server/services/jobs/sweep.ts";
 
 // Every five minutes: fail jobs the queue lost and destroy their sandboxes, and mark
 // uploads and results past their retention period `expired` (SPEC 8, retention.ts).

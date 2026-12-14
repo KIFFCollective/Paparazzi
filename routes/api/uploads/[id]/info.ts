@@ -1,9 +1,9 @@
 import { defineHandler } from "void";
-import { uploadsBucket } from "../../../../server/buckets.ts";
-import { requireCaller } from "../../../../server/auth.ts";
-import { TEXTURES_READ } from "../../../../server/permissions.ts";
-import { errorResponse } from "../../../../server/http.ts";
-import { inspectUpload } from "../../../../server/services/inspect.ts";
+import { uploadsBucket } from "../../../../server/edge/buckets.ts";
+import { requireCaller } from "../../../../server/edge/auth.ts";
+import { TEXTURES_READ } from "../../../../server/edge/permissions.ts";
+import { errorResponse } from "../../../../server/edge/http.ts";
+import { inspectUpload } from "../../../../server/services/uploads/inspect.ts";
 
 // GET /api/uploads/:id/info   what a complete upload holds: type, size and, for web
 // formats, width and height. The caller's uploads only (textures:read).

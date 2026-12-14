@@ -2,8 +2,8 @@ import { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import type { Principal } from "@kiffcollective/bouncer-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { TEXTURES_CONVERT, TEXTURES_READ } from "../server/permissions.ts";
-import type { Sql } from "../server/services/ownership.ts";
+import { TEXTURES_CONVERT, TEXTURES_READ } from "../server/edge/permissions.ts";
+import type { Sql } from "../server/services/data/ownership.ts";
 import { memoryBucket } from "./memory-bucket.ts";
 import { memoryDrizzle, memorySql } from "./memory-sql.ts";
 
@@ -32,7 +32,7 @@ vi.mock("void/db", async () => {
   );
   return { db, and, eq, lt, sql };
 });
-vi.mock("../server/services/primary.ts", () => ({
+vi.mock("../server/services/data/primary.ts", () => ({
   primarySql: () => state.sql,
   readPartsFromPrimary: async (uploadId: string) => {
     const { results } = await state.sql
@@ -53,7 +53,7 @@ import * as jobsIndex from "../routes/api/jobs/index.ts";
 import * as jobsId from "../routes/api/jobs/[id]/index.ts";
 import * as result from "../routes/api/jobs/[id]/result.ts";
 import * as mcp from "../routes/api/mcp.ts";
-import { claimJob, finishJob } from "../server/services/jobs.ts";
+import { claimJob, finishJob } from "../server/services/jobs/lifecycle.ts";
 
 // --- Who is calling -----------------------------------------------------------------
 

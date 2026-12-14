@@ -12,7 +12,8 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { type Quality, type ResolvedOutput, resolveOutputs } from "../server/services/options.ts";
+import { type Quality } from "../server/services/plan/schema.ts";
+import { type ResolvedOutput, resolveOutputs } from "../server/services/plan/resolve.ts";
 import {
   frameProbeStep,
   inputFileName,
@@ -25,13 +26,13 @@ import {
   parseImageSize,
   planSteps,
   textureFileName,
-} from "../server/services/routing.ts";
+} from "../server/services/plan/routing.ts";
 import {
   PREVIEW_FILE,
   needsWrittenSize,
   previewAttempts,
-} from "../server/services/preview-plan.ts";
-import { SNIFF_BYTES, sniffInput } from "../server/services/sniff.ts";
+} from "../server/services/plan/preview-plan.ts";
+import { SNIFF_BYTES, sniffInput } from "../server/services/uploads/sniff.ts";
 import { CASES, type SmokeCase } from "./cases.ts";
 
 const IMAGE = "paparazzi-converter:dev";

@@ -1,9 +1,9 @@
 import { defineHandler } from "void";
-import { uploadsBucket } from "../../../../server/buckets.ts";
-import { requireCaller } from "../../../../server/auth.ts";
-import { TEXTURES_CONVERT } from "../../../../server/permissions.ts";
-import { errorResponse } from "../../../../server/http.ts";
-import { completeUpload, toUploadView } from "../../../../server/services/uploads.ts";
+import { uploadsBucket } from "../../../../server/edge/buckets.ts";
+import { requireCaller } from "../../../../server/edge/auth.ts";
+import { TEXTURES_CONVERT } from "../../../../server/edge/permissions.ts";
+import { errorResponse } from "../../../../server/edge/http.ts";
+import { completeUpload, toUploadView } from "../../../../server/services/uploads/uploads.ts";
 
 // POST /api/uploads/:id/complete
 // Joins the parts, checks the size and sniffs the file type. Only complete uploads can

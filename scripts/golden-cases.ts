@@ -2,8 +2,8 @@
 // routing step or option that changes pixels. Inputs are the committed files in
 // test/golden/inputs/. Names must be unique; they are the keys of the manifest.
 
-import { FORMATS } from "../server/services/formats.ts";
-import { type OutputSpec, QUALITIES } from "../server/services/options.ts";
+import { FORMATS } from "../server/services/plan/formats.ts";
+import { type OutputSpec, QUALITIES } from "../server/services/plan/schema.ts";
 
 export type GoldenCase = { name: string; input: string; output: OutputSpec };
 
@@ -68,6 +68,30 @@ const options: GoldenCase[] = [
     output: { format: "rgba8unorm", alpha: "opaque" },
   },
   { name: "transparent-bc7", input: "transparent.png", output: { format: "bc7" } },
+  // Resizing must keep the colour under alpha 0 too, by both ways of naming a size.
+  {
+    name: "transparent-maxsize",
+    input: "transparent.png",
+    output: { format: "rgba8unorm", maxSize: 16, mipmaps: false },
+  },
+  {
+    name: "transparent-stretch",
+    input: "transparent.png",
+    output: { format: "rgba8unorm", width: 16, height: 16, fit: "fill", mipmaps: false },
+  },
+  // A resize of CMYK, whose fourth band is not alpha, and of an animation with alpha.
+  { name: "resize-cmyk", input: "cmyk.tif", output: { format: "rgba8unorm", maxSize: 32 } },
+  { name: "resize-animation", input: "anim.webp", output: { format: "rgba8unorm", maxSize: 32 } },
+  // The other encoder that "high" picks for these formats.
+  ...["bc1", "bc4", "bc5"].map((format) => ({
+    name: `quality-${format}-high`,
+    input: "color.png",
+    output: { format, quality: "high" as const },
+  })),
+  // A float source is remapped like any other.
+  { name: "signed-float-bc5s", input: "rgba16f.ktx2", output: { format: "bc5s" } },
+  // Signed formats store a 0..1 source as -1..1.
+  { name: "signed-bc4s", input: "transparent.png", output: { format: "bc4s", mipmaps: false } },
   // Usage presets.
   { name: "usage-normal", input: "normal.png", output: { usage: "normal" } },
   { name: "usage-mask", input: "color.png", output: { usage: "mask" } },

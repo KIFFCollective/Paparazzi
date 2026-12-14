@@ -1,10 +1,10 @@
 import { defineHandler } from "void";
-import { outputsBucket } from "../../../../server/buckets.ts";
-import { requireCallerOrLink } from "../../../../server/auth.ts";
-import { TEXTURES_READ } from "../../../../server/permissions.ts";
-import { errorResponse } from "../../../../server/http.ts";
-import { resultResponse } from "../../../../server/services/download.ts";
-import { getOwnedJob } from "../../../../server/services/jobs.ts";
+import { outputsBucket } from "../../../../server/edge/buckets.ts";
+import { requireCallerOrLink } from "../../../../server/edge/auth.ts";
+import { TEXTURES_READ } from "../../../../server/edge/permissions.ts";
+import { errorResponse } from "../../../../server/edge/http.ts";
+import { resultResponse } from "../../../../server/services/results/download.ts";
+import { getOwnedJob } from "../../../../server/services/jobs/views.ts";
 
 // GET /api/jobs/:id/result   the output file, as an attachment, with Range support.
 // The caller's jobs only: a missing job and another owner's answer the same 404

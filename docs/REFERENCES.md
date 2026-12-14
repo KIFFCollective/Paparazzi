@@ -168,7 +168,7 @@ Tool version 2.50.0 (read 2026-11-05).
 - ctt-cli 0.6.1 source (crates.io): `image` 0.25 with default features, decoded with
   `image::load_from_memory`.
 - DXGI_FORMAT, D3DFORMAT and VkFormat values used by the sniffer; float and compressed
-  codes checked against files ctt and basisu wrote (`server/services/sniff.ts`).
+  codes checked against files ctt and basisu wrote (`server/services/uploads/sniff.ts`).
 
 ## Added in M1b (2026-11-07)
 
@@ -203,7 +203,7 @@ Tool version 2.50.0 (read 2026-11-05).
 - Void testing guide (`node_modules/void/docs/guide/testing.md`): `vi.mock()` is the
   documented way to fake bindings in Node tests; `test/auth.test.ts` and
   `test/auth-routes.test.ts` mock `void/env` (per-case values) and
-  `server/services/primary.ts` (in-memory SQLite through the shared `test/memory-sql.ts`).
+  `server/services/data/primary.ts` (in-memory SQLite through the shared `test/memory-sql.ts`).
 - Void handler module (`node_modules/void/dist/handler-*.mjs`, read 2026-12-11):
   `defineHandler(middleware, handler)` composes into a plain `(c) => Promise<Response>`,
   which is why the real route exports mount on a Hono app in

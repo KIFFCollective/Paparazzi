@@ -3,10 +3,10 @@ import { join } from "node:path";
 import { type SQLInputValue, DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
-import type { Sql } from "../server/services/ownership.ts";
+import type { Sql } from "../server/services/data/ownership.ts";
 
 // An in-memory SQLite loaded with the committed D1 migrations, speaking the Sql
-// dialect the ownership queries use (server/services/ownership.ts). The tests that
+// dialect the ownership queries use (server/services/data/ownership.ts). The tests that
 // need a database run the same schema D1 gets: node:sqlite is a Node built-in, so
 // nothing is added to package.json (test/ownership.test.ts, test/auth-routes.test.ts).
 

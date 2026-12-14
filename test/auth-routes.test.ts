@@ -3,15 +3,15 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Principal } from "@kiffcollective/bouncer-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { insertJobUnderCap, type NewJob, type Sql } from "../server/services/ownership.ts";
+import { insertJobUnderCap, type NewJob, type Sql } from "../server/services/data/ownership.ts";
 import { memorySql, seedUpload } from "./memory-sql.ts";
-import * as permissionConstants from "../server/permissions.ts";
-import { TEXTURES_READ, TEXTURES_CONVERT } from "../server/permissions.ts";
+import * as permissionConstants from "../server/edge/permissions.ts";
+import { TEXTURES_READ, TEXTURES_CONVERT } from "../server/edge/permissions.ts";
 
 // The route wiring of the API gate, end to end (docs/research/auth-with-bouncer.md,
 // plan stage P1): the real route files, mounted on Hono, driven by real requests.
 //
-// The database layer is the only thing faked: server/services/primary.ts is replaced
+// The database layer is the only thing faked: server/services/data/primary.ts is replaced
 // with an in-memory SQLite loaded with the committed migrations (test/memory-sql.ts),
 // so every ownership query the routes run is the real SQL on the real schema. Storage
 // bindings are stubs that throw if touched: a refusal must happen before any access.
@@ -35,7 +35,7 @@ vi.mock("void/env", () => ({
   env: new Proxy({}, { get: (_target, key: string) => envValues.current[key] }),
 }));
 vi.mock("cloudflare:workers", () => ({ env: new Proxy({}, { get: () => undefined }) }));
-vi.mock("../server/services/primary.ts", () => ({
+vi.mock("../server/services/data/primary.ts", () => ({
   primarySql: () => {
     if (dbState.sql === null) throw new Error("this test seeded no database");
     return dbState.sql;
@@ -567,7 +567,7 @@ describe("the MCP route", () => {
 
 // --- The wiring, pinned -------------------------------------------------------------
 
-// Routes name permissions through the constants in server/permissions.ts, so the scan
+// Routes name permissions through the constants in server/edge/permissions.ts, so the scan
 // resolves each argument to the string it means. A quoted literal or a name the module
 // does not export resolves to a "?" marker instead: it can never equal an expected
 // permission, so the scan fails rather than passing vacuously. (The module also exports
@@ -644,7 +644,7 @@ describe("the route files' permission wiring", () => {
     expect(linked).toEqual(["put-parts", "get-result", "get-result"]);
 
     // The MCP route authenticates through its own gate, which wears the OAuth face
-    // (server/auth.ts, stage P2) and takes no string permission: each tool checks its
+    // (server/edge/auth.ts, stage P2) and takes no string permission: each tool checks its
     // own through the same callerCan.
     const mcpFile = readFileSync(join(root, "mcp.ts"), "utf8");
     expect(mcpFile).toContain("defineHandler(requireMcpCaller(),");
@@ -652,7 +652,7 @@ describe("the route files' permission wiring", () => {
 
     // The MCP tools check their own permissions, through the same callerCan as routes.
     const toolsFile = readFileSync(
-      join(import.meta.dirname, "..", "server", "services", "mcp.ts"),
+      join(import.meta.dirname, "..", "server", "mcp", "tools.ts"),
       "utf8",
     );
     const guards = [...toolsFile.matchAll(/requirePermission\(context, ([^)]+)\)/g)].map((m) =>

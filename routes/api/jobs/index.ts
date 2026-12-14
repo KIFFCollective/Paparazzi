@@ -1,8 +1,9 @@
 import { defineHandler } from "void";
-import { requireCaller } from "../../../server/auth.ts";
-import { TEXTURES_CONVERT } from "../../../server/permissions.ts";
-import { errorResponse, readJson } from "../../../server/http.ts";
-import { submitJob, toJobView } from "../../../server/services/jobs.ts";
+import { requireCaller } from "../../../server/edge/auth.ts";
+import { TEXTURES_CONVERT } from "../../../server/edge/permissions.ts";
+import { errorResponse, readJson } from "../../../server/edge/http.ts";
+import { submitJob } from "../../../server/services/jobs/submit.ts";
+import { toJobView } from "../../../server/services/jobs/views.ts";
 
 // POST /api/jobs  { inputs: [uploadId], outputs: [{ format?, usage?, container?, ... }] }
 // Validates the request against the upload, stores the job and queues it (SPEC 8).

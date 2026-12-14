@@ -2,7 +2,7 @@ import { defineEnv, string, url } from "void/env";
 
 // Server values. Set production values with `void secret put <NAME>`; local values go in .env.
 export default defineEnv({
-  // HMAC key for the HS256 tokens that gate the API in token mode (server/auth.ts).
+  // HMAC key for the HS256 tokens that gate the API in token mode (server/edge/auth.ts).
   // Optional so the app starts without it; API routes answer 503 until it is set. At
   // least 32 random bytes. Mint tokens with scripts/mint-token.ts.
   //
@@ -13,7 +13,7 @@ export default defineEnv({
   JWT_SECRET: string().optional(),
 
   // HMAC key for the short-lived signed links the MCP tools return, so a client that
-  // cannot send its token from a shell can still move files (server/services/links.ts).
+  // cannot send its token from a shell can still move files (server/services/results/links.ts).
   // Optional and separate from every other secret: without it, or shorter than 32
   // characters, the tools return plain URLs that need the Authorization header.
   // Changing it ends every link already handed out.
@@ -33,11 +33,11 @@ export default defineEnv({
   // and /api/mcp alike (plan decision 10.3), so an MCP client's token also works on
   // the part-upload routes. Must match the entry the auth server lists in
   // AUTH_OAUTH_RESOURCES. Must be a bare http(s) origin (a trailing slash is
-  // stripped); anything more answers 503 (server/auth.ts).
+  // stripped); anything more answers 503 (server/edge/auth.ts).
   BOUNCER_APP_URL: url().optional(),
 
   // How many jobs may be queued or running at once for one organization, or for one
-  // person's own jobs outside any (server/services/jobs.ts). Queued jobs count because
+  // person's own jobs outside any (server/services/jobs/submit.ts). Queued jobs count because
   // they reserve a place in the queue; running ones are whole sandboxes. Default 3; override per
   // deployment with `void secret put MAX_CONCURRENT_JOBS_PER_OWNER`.
   // Must be a positive integer: zero would refuse every submit, negatives and

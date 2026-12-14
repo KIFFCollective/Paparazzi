@@ -1,11 +1,11 @@
 import { defineHandler } from "void";
-import { uploadsBucket } from "../../../server/buckets.ts";
-import { requireCaller } from "../../../server/auth.ts";
-import { TEXTURES_CONVERT } from "../../../server/permissions.ts";
-import { errorResponse, readJson } from "../../../server/http.ts";
-import { fromZodError } from "../../../server/services/errors.ts";
-import { createUploadSchema } from "../../../server/services/options.ts";
-import { createUpload, toUploadView } from "../../../server/services/uploads.ts";
+import { uploadsBucket } from "../../../server/edge/buckets.ts";
+import { requireCaller } from "../../../server/edge/auth.ts";
+import { TEXTURES_CONVERT } from "../../../server/edge/permissions.ts";
+import { errorResponse, readJson } from "../../../server/edge/http.ts";
+import { fromZodError } from "../../../server/services/data/errors.ts";
+import { createUploadSchema } from "../../../server/services/plan/schema.ts";
+import { createUpload, toUploadView } from "../../../server/services/uploads/uploads.ts";
 
 // POST /api/uploads  { fileName, size }
 // Starts a multipart upload (SPEC 7.1). The answer says how many parts to send, how

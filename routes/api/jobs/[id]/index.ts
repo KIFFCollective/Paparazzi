@@ -1,8 +1,8 @@
 import { defineHandler } from "void";
-import { requireCaller } from "../../../../server/auth.ts";
-import { TEXTURES_READ } from "../../../../server/permissions.ts";
-import { errorResponse } from "../../../../server/http.ts";
-import { getOwnedJob, toJobView } from "../../../../server/services/jobs.ts";
+import { requireCaller } from "../../../../server/edge/auth.ts";
+import { TEXTURES_READ } from "../../../../server/edge/permissions.ts";
+import { errorResponse } from "../../../../server/edge/http.ts";
+import { getOwnedJob, toJobView } from "../../../../server/services/jobs/views.ts";
 
 // GET /api/jobs/:id   status, step results and, once succeeded, the result URL.
 // The caller's jobs only: a missing job and another owner's answer the same 404

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
+import { ENCODE_TIME_LIMIT_MS } from "../server/services/plan/limits.ts";
 import {
-  ENCODE_TIME_LIMIT_MS,
   MS_PER_MEGAPIXEL,
   checkCost,
   costGroup,
   estimateEncodeMs,
-} from "../server/services/cost.ts";
-import { FORMATS } from "../server/services/formats.ts";
+} from "../server/services/plan/cost.ts";
+import { FORMATS } from "../server/services/plan/formats.ts";
 
 describe("costGroup", () => {
   it("puts every format in a group", () => {

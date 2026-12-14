@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { type OutputSpec, resolveOutputs } from "../server/services/options.ts";
-import { previewKey } from "../server/services/retention.ts";
+import { type OutputSpec } from "../server/services/plan/schema.ts";
+import { resolveOutputs } from "../server/services/plan/resolve.ts";
+import { previewKey } from "../server/services/results/retention.ts";
 
 // The preview step of a conversion (docs/SPEC.md 7.3), with a stand-in sandbox: it is
 // stored with what it shows, falls back to the source, and never fails the job.
@@ -46,7 +47,7 @@ vi.stubGlobal(
   },
 );
 
-import { convert } from "../server/services/convert.ts";
+import { convert } from "../server/services/jobs/sandbox.ts";
 
 const stored = new Map<string, unknown>();
 

@@ -7,7 +7,7 @@
 // Settings are in scripts/local-bouncer.ts. On a deployed auth server, create the key
 // on its keys page instead.
 
-import { ALL_PERMISSIONS } from "../server/permissions.ts";
+import { ALL_PERMISSIONS } from "../server/edge/permissions.ts";
 import { createKey, signIn } from "./local-bouncer.ts";
 
 const created = await createKey(await signIn(), [...ALL_PERMISSIONS]);

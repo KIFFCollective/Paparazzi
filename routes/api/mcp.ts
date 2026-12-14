@@ -1,14 +1,14 @@
 import { createMcpHandler, originValidationResponse } from "@modelcontextprotocol/server";
 import { defineHandler } from "void";
 import { env } from "void/env";
-import { requireMcpCaller } from "../../server/auth.ts";
-import { outputsBucket, uploadsBucket } from "../../server/buckets.ts";
-import { usableLinkSecret } from "../../server/services/links.ts";
-import { buildMcpServer } from "../../server/services/mcp.ts";
+import { requireMcpCaller } from "../../server/edge/auth.ts";
+import { outputsBucket, uploadsBucket } from "../../server/edge/buckets.ts";
+import { usableLinkSecret } from "../../server/services/results/links.ts";
+import { buildMcpServer } from "../../server/mcp/tools.ts";
 
 // POST /api/mcp   the MCP endpoint (Streamable HTTP, stateless; docs/SPEC.md 7).
 //
-// The gate is the MCP face of server/auth.ts (stage P2): the same authentication as
+// The gate is the MCP face of server/edge/auth.ts (stage P2): the same authentication as
 // the HTTP API plus the OAuth signals MCP clients read — a Bearer challenge on every
 // 401 pointing at /.well-known/oauth-protected-resource and naming the scopes, and a
 // 403 error="insufficient_scope" for a caller holding none of Paparazzi's permissions.

@@ -2,7 +2,7 @@
 // Shared by scripts/smoke-image.ts (plain Docker) and scripts/smoke-convert.ts (the
 // HTTP API). Fixtures come from scripts/fetch-fixtures.ts.
 
-import type { OutputSpec } from "../server/services/options.ts";
+import type { OutputSpec } from "../server/services/plan/schema.ts";
 
 export type SmokeCase = {
   name: string;

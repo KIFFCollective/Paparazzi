@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { isProbe, parseCpuInfo, tokensMatch } from "../server/services/probe-checks.ts";
+import { isProbe, parseCpuInfo, tokensMatch } from "../server/services/probes/probe-checks.ts";
 
 describe("tokensMatch", () => {
   it("accepts the exact token", () => {

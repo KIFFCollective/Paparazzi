@@ -1,6 +1,6 @@
 import { defineHandler } from "void";
 import { db, sql } from "void/db";
-import { outputsBucket, uploadsBucket } from "../../server/buckets.ts";
+import { outputsBucket, uploadsBucket } from "../../server/edge/buckets.ts";
 
 // GET /api/health: checks that D1 and both R2 buckets answer. Read-only.
 export const GET = defineHandler(async (c) => {

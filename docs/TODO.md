@@ -36,9 +36,12 @@ items need a person (accounts, money, legal, decisions).
 
 ## Later
 
-- **[Agent] Resizing still blacks out colour under alpha 0.** `vips thumbnail`
-  premultiplies, so a job with `maxSize`, `width`, `height` or a stretched `powerOfTwo`
-  loses it before the encoder runs. Default jobs do not resize.
+- **[Operator] Record CPU variants for `format-bc4s`, `format-bc5s`,
+  `transparent-maxsize`, `transparent-stretch`, `signed-bc4s`, `signed-float-bc5s`,
+  `resize-cmyk`, `resize-animation` and `quality-bc1-high`, `-bc4-high`, `-bc5-high`**
+  by running the golden-corpus workflow with `add_variant`. Only the desktop CPU's data
+  is recorded.
+- **[Operator] File the `bc6hsf` draft** in `docs/ISSUES.md`.
 - **[Agent] `etc1` and `etc2_rgb` outputs are not deterministic.** The same ctt command on
   the same input gives different level 0 bytes about one run in ten, so those two golden
   cases fail now and then.
@@ -54,7 +57,7 @@ items need a person (accounts, money, legal, decisions).
 - **[Operator] Probe route: decide when to retire it.** `POST /api/m0/probe` is kept as a
   regression check on the deployed container (cpuinfo, cold start, 150 MiB round trip).
   Run it after deploys that touch the image or the sandbox code. When it stops being
-  useful, remove `routes/api/m0/probe.ts`, `server/services/probes.ts`,
+  useful, remove `routes/api/m0/probe.ts`, `server/services/probes/probes.ts`,
   `probe-checks.ts` and the `M0_PROBE_TOKEN` secret.
 - **[Operator] Pricing (milestone M3).** Design the pricing model, plans,
   quotas and retention per plan. Starting facts are in `docs/SPEC.md`
@@ -119,3 +122,6 @@ items need a person (accounts, money, legal, decisions).
   ASTC support would need an ETC2 file, which is not written.
 - **[Operator] Watch for the Media Transformations binding leaving beta** (flipbooks wait
   on it).
+- [Agent] The golden case `format-etc2_rgb` differed once (level 0) on 2026-12-13 and then
+  matched in every later run, with no change to the converter. If it recurs, check whether
+  the ETC2 encoder is deterministic on this CPU before recording a variant.

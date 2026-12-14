@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { sniffInput } from "../server/services/sniff.ts";
+import { sniffInput } from "../server/services/uploads/sniff.ts";
 
 // Synthetic headers, built byte by byte from each format's specification. The DDS and
 // KTX2 format codes match files ctt and basisu wrote in the converter image.
