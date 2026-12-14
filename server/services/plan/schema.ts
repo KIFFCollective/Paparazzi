@@ -1,7 +1,9 @@
 import { z } from "zod";
 import {
   MAX_CUBEMAP_FACE_SIZE,
+  MAX_OUTPUTS,
   MAX_TARGET_DIMENSION,
+  MAX_UPLOAD_BYTES,
   SWIZZLE_CHARACTERS,
   SWIZZLE_LENGTH,
 } from "./limits.ts";
@@ -9,8 +11,8 @@ import { FITS, POWER_OF_TWO_METHODS, POWER_OF_TWO_MODES } from "./prepare.ts";
 import { EXPOSED_PRESET_NAMES } from "./preset-table.ts";
 import { USAGES } from "./types.ts";
 
-// The shape of one requested output and the lists of values it may name (docs/SPEC.md 7).
-// Whether those values fit a given source is decided in options.ts.
+// The shapes of the requests, and the lists of values an output may name (docs/SPEC.md 7).
+// zod checks the shape here. Whether the values fit a given source is decided in resolve.ts.
 
 export const QUALITIES = ["fast", "normal", "high"] as const;
 export const MIP_FILTERS = ["triangle", "catmull-rom", "gaussian", "lanczos3"] as const;
@@ -96,3 +98,29 @@ function targetSide() {
 }
 
 export type OutputSpec = z.infer<typeof outputSpecSchema>;
+
+export const submitJobSchema = z.strictObject({
+  // Lists from the start so batches and multi-file inputs can be added later without
+  // breaking clients. One input for now (DECISIONS 2026-11-06).
+  inputs: z.array(z.uuid()).length(1, "v1 takes exactly one input per job."),
+  outputs: z
+    .array(outputSpecSchema)
+    .min(1, "A job needs at least one output.")
+    .max(MAX_OUTPUTS, `A job writes at most ${MAX_OUTPUTS} outputs.`),
+});
+
+export type SubmitJobRequest = z.infer<typeof submitJobSchema>;
+
+export const createUploadSchema = z.strictObject({
+  fileName: z.string().min(1).max(255),
+  size: z
+    .int()
+    .positive()
+    .max(MAX_UPLOAD_BYTES, `Uploads are limited to ${MAX_UPLOAD_BYTES} bytes for now.`),
+});
+
+export type CreateUploadRequest = z.infer<typeof createUploadSchema>;
+
+// Arguments of the MCP tools that name one upload or job. Over HTTP the ID is in the path.
+export const uploadIdSchema = z.strictObject({ uploadId: z.uuid() });
+export const jobIdSchema = z.strictObject({ jobId: z.uuid() });

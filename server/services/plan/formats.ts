@@ -1,5 +1,5 @@
 // Every output format the service writes, with the facts validation and routing need.
-// One list feeds validation (options.ts), routing (routing.ts) and GET /api/formats.
+// One list feeds validation (resolve.ts), routing (routing.ts) and GET /api/formats.
 //
 // Format IDs are ctt's names where ctt writes the format, so they can be passed to
 // `ctt -f` unchanged. The three basisu formats use our own names.

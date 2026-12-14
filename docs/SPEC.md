@@ -744,7 +744,7 @@ MCP tools
   zod schema per operation.
 - zod checks each request's shape (unknown fields rejected). Impossible
   combinations are checked in one function, `resolveOutput` in
-  `server/services/plan/options.ts`, because most need the source's kind and
+  `server/services/plan/resolve.ts`, because most need the source's kind and
   dynamic range: KTX2-only formats into explicit DDS, HDR outputs from SDR
   sources, SDR compression of HDR images, basisu formats from non-EXR/HDR
   sources, alpha or colorSpace on basisu formats, supercompression outside

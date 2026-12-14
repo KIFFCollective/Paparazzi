@@ -3,16 +3,12 @@ import { getSandbox } from "void/sandbox";
 import type { createStorage } from "void/storage";
 import { type ScanCache, losesAlpha, outputSteps, planScans } from "../plan/alpha.ts";
 import { MAX_SCAN_PIXELS } from "../plan/limits.ts";
-import {
-  ENCODE_TIME_LIMIT_MS,
-  checkJobOutputs,
-  previewCostMs,
-  resultSizeProblem,
-} from "../plan/cost.ts";
+import { ENCODE_TIME_LIMIT_MS } from "../plan/limits.ts";
+import { checkJobOutputs, previewCostMs, resultSizeProblem } from "../plan/cost.ts";
 import { findFormat } from "../plan/formats.ts";
 import { sandboxIdFor } from "../data/ids.ts";
 import type { StepResult, StoredResult } from "../data/ownership.ts";
-import type { ResolvedOutput, SourceInfo } from "../plan/options.ts";
+import type { ResolvedOutput, SourceInfo } from "../plan/resolve.ts";
 import {
   PREVIEW_FILE,
   PREVIEW_TIMEOUT_MS,

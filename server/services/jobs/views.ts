@@ -2,7 +2,7 @@ import type { Job } from "../../../db/schema.ts";
 import { ApiError } from "../data/errors.ts";
 import { ownedJob, type Caller, type StepResult, type StoredResult } from "../data/ownership.ts";
 import { primarySql } from "../data/primary.ts";
-import type { ResolvedOutput, SourceInfo } from "../plan/options.ts";
+import type { ResolvedOutput, SourceInfo } from "../plan/resolve.ts";
 import { WARNING_PREFIX } from "../plan/warnings.ts";
 
 // Reading a job: fetching a caller's own, and the shapes callers are shown.

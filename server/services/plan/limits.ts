@@ -71,3 +71,43 @@ export const SWIZZLE_CHARACTERS = "rgba01";
  * cleared, green stays, blue is a copy of green, and alpha takes the red (X) channel.
  */
 export const BC3NM_SWIZZLE = "0ggr";
+
+// Limits on uploads, jobs and the time they may take.
+
+/** Animated inputs become a texture array with at most this many layers (SPEC 3.3). */
+export const MAX_FRAMES = 256;
+
+/**
+ * Largest upload accepted. Provisional: files must also be copied into the sandbox
+ * (SPEC 5.4, 150 MiB proven) and fit the job time budget. Revisit with pricing (M3).
+ */
+export const MAX_UPLOAD_BYTES = 1024 * 1024 * 1024;
+
+/** 64 MiB: under the 100 MB request body limit, above R2's 5 MiB minimum part size. */
+export const PART_SIZE = 64 * 1024 * 1024;
+
+/**
+ * Encoder time a job may plan for. The job budget is 13 minutes (run.ts); the rest
+ * covers the sandbox start, moving files in and out (about 17 s per 150 MiB each way on
+ * Cloudflare, M1a probe run) and decoding.
+ *
+ * Tradeoff, flagged: one fixed allowance instead of an estimate of transfer time from
+ * the file sizes. Simple, and the transfer of a 1 GiB input still fits in the 3 minutes
+ * left over, but it can let through a job that then times out during the copy-out.
+ */
+export const ENCODE_TIME_LIMIT_MS = 10 * 60 * 1000;
+
+/** 13 minutes: the consumer may run 15, and needs time to record the result (SPEC 8). */
+export const JOB_BUDGET_MS = 13 * 60 * 1000;
+
+/**
+ * A job `running` for longer than this has lost its consumer: a queue consumer may run
+ * for 15 minutes at most [CF], so the job will never be finished by it.
+ */
+export const RUNNING_TIMEOUT_S = 20 * 60;
+
+/**
+ * A job `queued` for longer than this has lost its queue message: the consumer gives up
+ * retrying after about 30 minutes (queues/jobs.ts), or the send itself failed.
+ */
+export const QUEUED_TIMEOUT_S = 60 * 60;

@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ApiError, fromZodError } from "../server/services/data/errors.ts";
 import { type OutputSpec } from "../server/services/plan/schema.ts";
-import {
-  type SourceInfo,
-  createUploadSchema,
-  resolveOutput,
-  submitJobSchema,
-} from "../server/services/plan/options.ts";
+import { type SourceInfo, resolveOutput } from "../server/services/plan/resolve.ts";
+import { createUploadSchema, submitJobSchema } from "../server/services/plan/schema.ts";
 
 const PNG: SourceInfo = { kind: "png", dynamicRange: "sdr", mayBeAnimated: false };
 const GIF: SourceInfo = { kind: "gif", dynamicRange: "sdr", mayBeAnimated: true };

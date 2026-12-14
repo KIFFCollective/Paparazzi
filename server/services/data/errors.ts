@@ -80,7 +80,7 @@ export function fromZodError(error: z.ZodError): ApiError {
   return new ApiError("invalid_request", summary, issues);
 }
 
-/** Custom zod checks in options.ts pass their allowed values in `params.allowed`. */
+/** Custom zod checks in schema.ts pass their allowed values in `params.allowed`. */
 function allowedFromParams(params: Record<string, unknown> | undefined): string[] | undefined {
   const allowed = params?.allowed;
   return Array.isArray(allowed) ? allowed.map(String) : undefined;

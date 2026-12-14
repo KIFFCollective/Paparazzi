@@ -1,8 +1,13 @@
 import { planScans, scanKey } from "./alpha.ts";
-import { CUBEMAP_FACES, MAX_CUBEMAP_FACE_SIZE, MAX_JOB_OUTPUT_BYTES } from "./limits.ts";
+import {
+  CUBEMAP_FACES,
+  ENCODE_TIME_LIMIT_MS,
+  MAX_CUBEMAP_FACE_SIZE,
+  MAX_JOB_OUTPUT_BYTES,
+} from "./limits.ts";
 import { bytesPerPixel, isSignedFormat } from "./formats.ts";
 import type { Quality } from "./schema.ts";
-import type { ResolvedOutput } from "./options.ts";
+import type { ResolvedOutput } from "./resolve.ts";
 import { QUALITIES } from "./schema.ts";
 import {
   type PrepareOptions,
@@ -25,17 +30,6 @@ import type { InputKind } from "../uploads/sniff.ts";
 // The check runs inside the job, after the measuring step reads the input's size,
 // because the Worker does not know an image's dimensions at submit (DECISIONS
 // 2026-11-07). Plain functions with no I/O, unit tested in test/cost.test.ts.
-
-/**
- * Encoder time a job may plan for. The job budget is 13 minutes (run.ts); the rest
- * covers the sandbox start, moving files in and out (about 17 s per 150 MiB each way on
- * Cloudflare, M1a probe run) and decoding.
- *
- * Tradeoff, flagged: one fixed allowance instead of an estimate of transfer time from
- * the file sizes. Simple, and the transfer of a 1 GiB input still fits in the 3 minutes
- * left over, but it can let through a job that then times out during the copy-out.
- */
-export const ENCODE_TIME_LIMIT_MS = 10 * 60 * 1000;
 
 /** Groups of formats whose encoders cost about the same per pixel. */
 export type CostGroup =

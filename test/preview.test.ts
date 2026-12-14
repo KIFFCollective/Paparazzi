@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ddsPreviewLevel } from "../container/tools/dds-level.ts";
 import { type OutputSpec } from "../server/services/plan/schema.ts";
-import { type SourceInfo, resolveOutputs } from "../server/services/plan/options.ts";
+import { type SourceInfo, resolveOutputs } from "../server/services/plan/resolve.ts";
 import { previewAttempts, previewsTexture } from "../server/services/plan/preview-plan.ts";
 import type { InputKind } from "../server/services/uploads/sniff.ts";
 

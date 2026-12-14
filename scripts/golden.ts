@@ -23,7 +23,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { outputSteps } from "../server/services/plan/alpha.ts";
-import { resolveOutput } from "../server/services/plan/options.ts";
+import { resolveOutput } from "../server/services/plan/resolve.ts";
 import {
   frameProbeStep,
   inputFileName,

@@ -6,12 +6,8 @@ import { ApiError, fromZodError, invalidField } from "../data/errors.ts";
 import { newId } from "../data/ids.ts";
 import { insertJobUnderCap, readUploadOwnedBy, type Caller } from "../data/ownership.ts";
 import { primarySql } from "../data/primary.ts";
-import {
-  type SourceInfo,
-  type SubmitJobRequest,
-  resolveOutputs,
-  submitJobSchema,
-} from "../plan/options.ts";
+import { type SourceInfo, resolveOutputs } from "../plan/resolve.ts";
+import { type SubmitJobRequest, submitJobSchema } from "../plan/schema.ts";
 import type { InputKind } from "../uploads/sniff.ts";
 
 // Submitting a job (docs/SPEC.md 8). The concurrency cap is enforced by the insert itself:

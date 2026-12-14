@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { resolveOutput } from "../server/services/plan/options.ts";
+import { resolveOutput } from "../server/services/plan/resolve.ts";
 import { measureOutputStep } from "../server/services/plan/routing.ts";
 import { WARNING_PREFIX, blockSizeWarning } from "../server/services/plan/warnings.ts";
 

@@ -1,7 +1,5 @@
 // Part arithmetic for multipart uploads (docs/SPEC.md 7.1). Pure, unit tested.
-
-/** 64 MiB: under the 100 MB request body limit, above R2's 5 MiB minimum part size. */
-export const PART_SIZE = 64 * 1024 * 1024;
+import { PART_SIZE } from "../plan/limits.ts";
 
 export function partCountFor(size: number, partSize: number = PART_SIZE): number {
   return Math.ceil(size / partSize);

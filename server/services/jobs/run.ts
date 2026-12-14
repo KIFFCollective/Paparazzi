@@ -1,3 +1,4 @@
+import { JOB_BUDGET_MS } from "../plan/limits.ts";
 import { UsageLimit } from "void/limits";
 import { outputsBucket, uploadsBucket } from "../../edge/buckets.ts";
 import { convert, readSandboxSeconds } from "./sandbox.ts";
@@ -10,9 +11,6 @@ import { jobPlan } from "./views.ts";
 
 /** Queue message body. Only the ID: the job row holds everything else (SPEC 8). */
 export type JobMessage = { jobId: string };
-
-/** 13 minutes: the consumer may run 15, and needs time to record the result (SPEC 8). */
-export const JOB_BUDGET_MS = 13 * 60 * 1000;
 
 export type RunJobResult =
   | { status: "skipped" }

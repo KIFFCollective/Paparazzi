@@ -16,7 +16,7 @@ import {
   jobIdSchema,
   submitJobSchema,
   uploadIdSchema,
-} from "../services/plan/options.ts";
+} from "../services/plan/schema.ts";
 import type { Caller } from "../services/data/ownership.ts";
 import { MAX_OUTPUTS } from "../services/plan/limits.ts";
 import { listPresets } from "../services/plan/presets.ts";

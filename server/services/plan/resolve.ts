@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { BC3NM_SWIZZLE, MAX_OUTPUTS, SWIZZLE_LENGTH } from "./limits.ts";
 import { invalidField } from "../data/errors.ts";
 import {
@@ -30,57 +29,16 @@ import {
   type OutputSpec,
   type Quality,
   type Supercompression,
-  outputSpecSchema,
 } from "./schema.ts";
 import { applyPreset, phoneSpec } from "./presets.ts";
 import type { DynamicRange, InputKind } from "../uploads/sniff.ts";
 import { USAGES, type Usage } from "./types.ts";
 
-// Upload and job request schemas, and the rules that decide whether a requested output can be made
-// from a given source (docs/SPEC.md 3.2 to 3.4 and 7).
-//
-// zod checks the shape of each request. Rules that depend on the source file (its kind
-// and dynamic range) or on several fields at once live in resolveOutput below, in one
-// readable list, so every rule is in one place and unit tested (test/options.test.ts).
-
-/** Animated inputs become a texture array with at most this many layers (SPEC 3.3). */
-export const MAX_FRAMES = 256;
-
-/**
- * Largest upload accepted. Provisional: files must also be copied into the sandbox
- * (SPEC 5.4, 150 MiB proven) and fit the job time budget. Revisit with pricing (M3).
- */
-export const MAX_UPLOAD_BYTES = 1024 * 1024 * 1024;
-
-// --- Request shapes -------------------------------------------------------------
-
-export const submitJobSchema = z.strictObject({
-  // Lists from the start so batches and multi-file inputs can be added later without
-  // breaking clients. One input for now (DECISIONS 2026-11-06).
-  inputs: z.array(z.uuid()).length(1, "v1 takes exactly one input per job."),
-  outputs: z
-    .array(outputSpecSchema)
-    .min(1, "A job needs at least one output.")
-    .max(MAX_OUTPUTS, `A job writes at most ${MAX_OUTPUTS} outputs.`),
-});
-
-export type SubmitJobRequest = z.infer<typeof submitJobSchema>;
-
-export const createUploadSchema = z.strictObject({
-  fileName: z.string().min(1).max(255),
-  size: z
-    .int()
-    .positive()
-    .max(MAX_UPLOAD_BYTES, `Uploads are limited to ${MAX_UPLOAD_BYTES} bytes for now.`),
-});
-
-export type CreateUploadRequest = z.infer<typeof createUploadSchema>;
-
-// Arguments of the MCP tools that name one upload or job. Over HTTP the ID is in the path.
-export const uploadIdSchema = z.strictObject({ uploadId: z.uuid() });
-export const jobIdSchema = z.strictObject({ jobId: z.uuid() });
-
-// --- Resolving an output against its source -------------------------------------
+// The rules that decide whether a requested output can be made from a given source
+// (docs/SPEC.md 3.2 to 3.4 and 7). The request shapes are checked first (schema.ts).
+// Rules that depend on the source file (its kind and dynamic range) or on several fields
+// at once live in resolveOutput below, in one readable list, so every rule is in one place
+// and unit tested (test/options.test.ts).
 
 /** What resolveOutput needs to know about the source (stored on the upload row). */
 export type SourceInfo = {

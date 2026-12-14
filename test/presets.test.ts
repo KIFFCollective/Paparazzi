@@ -7,7 +7,7 @@ import {
 } from "../server/services/plan/cost.ts";
 import { FORMATS, bytesPerPixel } from "../server/services/plan/formats.ts";
 import { type OutputSpec, outputSpecSchema } from "../server/services/plan/schema.ts";
-import { type SourceInfo, resolveOutput } from "../server/services/plan/options.ts";
+import { type SourceInfo, resolveOutput } from "../server/services/plan/resolve.ts";
 import { PRESETS } from "../server/services/plan/preset-table.ts";
 import { applyPreset, listPresets } from "../server/services/plan/presets.ts";
 import {

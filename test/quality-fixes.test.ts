@@ -4,7 +4,7 @@ import { type ScanCache, outputSteps } from "../server/services/plan/alpha.ts";
 import { MAX_SCAN_PIXELS } from "../server/services/plan/limits.ts";
 import { checkJobOutputs } from "../server/services/plan/cost.ts";
 import { type OutputSpec } from "../server/services/plan/schema.ts";
-import { resolveOutput } from "../server/services/plan/options.ts";
+import { resolveOutput } from "../server/services/plan/resolve.ts";
 import { type Step } from "../server/services/plan/types.ts";
 import { parseImageSize, planSteps } from "../server/services/plan/routing.ts";
 import { sniffInput } from "../server/services/uploads/sniff.ts";

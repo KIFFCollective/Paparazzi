@@ -3,6 +3,7 @@ import { type Job, jobs } from "../../../db/schema.ts";
 import { ApiError } from "../data/errors.ts";
 import { finishJobOn, type StepResult, type StoredResult } from "../data/ownership.ts";
 import { primarySql } from "../data/primary.ts";
+import { QUEUED_TIMEOUT_S, RUNNING_TIMEOUT_S } from "../plan/limits.ts";
 import { retentionSeconds } from "../results/retention.ts";
 
 // Job status changes after submit: the queue consumer's and the sweeper's (docs/SPEC.md 8).
@@ -65,18 +66,6 @@ export async function finishJob(
 }
 
 // --- Stuck jobs (the sweeper, crons/sweep-stuck-jobs.ts) ---------------------------
-
-/**
- * A job `running` for longer than this has lost its consumer: a queue consumer may run
- * for 15 minutes at most [CF], so the job will never be finished by it.
- */
-export const RUNNING_TIMEOUT_S = 20 * 60;
-
-/**
- * A job `queued` for longer than this has lost its queue message: the consumer gives up
- * retrying after about 30 minutes (queues/jobs.ts), or the send itself failed.
- */
-export const QUEUED_TIMEOUT_S = 60 * 60;
 
 const LOST_WHILE_RUNNING =
   "The job stopped without reporting a result: the converter crashed or ran past the " +

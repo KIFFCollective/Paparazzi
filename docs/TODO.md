@@ -122,3 +122,6 @@ items need a person (accounts, money, legal, decisions).
   ASTC support would need an ETC2 file, which is not written.
 - **[Operator] Watch for the Media Transformations binding leaving beta** (flipbooks wait
   on it).
+- [Agent] The golden case `format-etc2_rgb` differed once (level 0) on 2026-12-13 and then
+  matched in every later run, with no change to the converter. If it recurs, check whether
+  the ETC2 encoder is deterministic on this CPU before recording a variant.
