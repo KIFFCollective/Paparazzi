@@ -62,6 +62,17 @@ async function checkDownload(job: JobView, smoke: SmokeCase): Promise<string> {
   return problems.length === 0 ? "download ok" : `DOWNLOAD ${problems.join(", ")}`;
 }
 
+/** Fetches the preview and says whether it shows the texture or the source. */
+async function checkPreview(job: JobView): Promise<string> {
+  const response = await fetch(`${baseUrl}/api/jobs/${job.id}/preview`, {
+    headers: { authorization },
+  });
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const riff = new TextDecoder().decode(bytes.subarray(0, 4)) === "RIFF";
+  if (response.status !== 200 || !riff) return `PREVIEW ${response.status}`;
+  return `preview ${response.headers.get("paparazzi-preview-of")}`;
+}
+
 /** Downloads every result after the first and checks its size. */
 async function checkOtherResults(job: JobView): Promise<string> {
   const notes: string[] = [];
@@ -83,6 +94,11 @@ for (const smoke of CASES) {
   try {
     const bytes = readFileSync(resolve("test/fixtures", smoke.fixture));
     const source = await upload(smoke.fixture, bytes);
+    const info = await api<{ width?: number; notes: string[] }>(
+      "GET",
+      `/api/uploads/${source.id}/info`,
+    );
+    const inspected = info.width === undefined ? "info no size" : `info ${info.width} wide`;
     const submitted = await api<JobView>("POST", "/api/jobs", {
       inputs: [source.id],
       outputs: [smoke.output, ...(smoke.moreOutputs ?? [])],
@@ -97,8 +113,9 @@ for (const smoke of CASES) {
     const kib = Math.round((job.outputBytes ?? 0) / 1024);
     const download = await checkDownload(job, smoke);
     const others = await checkOtherResults(job);
+    const preview = await checkPreview(job);
     console.log(
-      `${smoke.name} | ${source.kind} | ok ${kib} KiB${others} | ${download} | ${tools} | ${wall}`,
+      `${smoke.name} | ${source.kind} | ok ${kib} KiB${others} | ${download} | ${preview} | ${inspected} | ${tools} | ${wall}`,
     );
   } catch (error) {
     console.log(`${smoke.name} | ERROR ${error instanceof Error ? error.message : String(error)}`);

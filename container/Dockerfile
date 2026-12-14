@@ -60,7 +60,8 @@ COPY --from=docker.io/cloudflare/sandbox:1.0.3 /usr/local/bin/sandbox-shim /usr/
 
 # Our own small helpers, run with Node's built-in TypeScript support. The cubemap
 # splitter feeds ctt's cubemap faces to basisu (docs/SPEC.md 3.3); image-size reads the
-# dimensions of the inputs libvips will not read, for the cost check (SPEC 8).
+# dimensions of the inputs libvips will not read, for the cost check (SPEC 8);
+# extract-dds-level takes one mip level out of a DDS for the preview (SPEC 7.3).
 COPY tools/ /opt/paparazzi/tools/
 
 # Block every libvips loader marked untrusted. We only pass formats we have sniffed.
@@ -70,7 +71,8 @@ ENV VIPS_BLOCK_UNTRUSTED=1
 RUN ctt --version && vips --version && djxl --version && test -x /usr/local/bin/basisu \
  && command -v jxlinfo >/dev/null \
  && (node /opt/paparazzi/tools/split-cubemap-dds.ts 2>/dev/null; test $? -eq 2) \
- && (node /opt/paparazzi/tools/image-size.ts 2>/dev/null; test $? -eq 2)
+ && (node /opt/paparazzi/tools/image-size.ts 2>/dev/null; test $? -eq 2) \
+ && (node /opt/paparazzi/tools/extract-dds-level.ts 2>/dev/null; test $? -eq 2)
 
 WORKDIR /workspace
 # The sandbox must not run a server; Void drives it through the helper.

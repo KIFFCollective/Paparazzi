@@ -31,6 +31,11 @@ export default defineConfig({
     // Code wraps them with createStorage(env.UPLOADS) and createStorage(env.OUTPUTS).
     // Both buckets must exist before `void deploy`: Void creates D1 and queues but not
     // buckets declared here (checked in M0, docs/ISSUES.md).
+    // Cloudflare Images, for the unbilled `.info()` call only (docs/SPEC.md 7.3 and 12).
+    // Void accepts the key but does not document it (checked at 1.14.0): re-check after a
+    // Void upgrade. Without it, inspect_upload answers without width and height.
+    images: { binding: "IMAGES" },
+
     r2_buckets: [
       { binding: "UPLOADS", bucket_name: "paparazzi-uploads" },
       { binding: "OUTPUTS", bucket_name: "paparazzi-outputs" },

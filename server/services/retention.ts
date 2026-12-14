@@ -32,6 +32,23 @@ export function resultKey(jobId: string, index: number, fileName: string): strin
   return index === 0 ? `jobs/${jobId}/${fileName}` : `jobs/${jobId}/${index}/${fileName}`;
 }
 
+/** Where a job's preview is stored: under `jobs/`, so it goes with the results. */
+export function previewKey(jobId: string): string {
+  return `jobs/${jobId}/preview.webp`;
+}
+
+/**
+ * The second, in Unix time, at which a file's retention period ends. The sweeper marks rows
+ * `expired` only every few minutes, so reads and links check this time as well.
+ */
+export function retainedUntil(kind: keyof typeof RETENTION_DAYS, since: number): number {
+  return since + retentionSeconds(kind);
+}
+
+export function isPast(deadline: number, now: number = Date.now()): boolean {
+  return deadline <= Math.floor(now / 1000);
+}
+
 // --- R2 lifecycle rules ------------------------------------------------------------
 
 /** The body of Cloudflare's put-lifecycle API, as `wrangler r2 bucket lifecycle set` takes. */

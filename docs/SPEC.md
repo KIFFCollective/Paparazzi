@@ -652,6 +652,9 @@ uploads can be mistaken for an output.
   of expiry. New buckets already abort multipart uploads after 7 days. Set
   with `wrangler r2 bucket lifecycle set <bucket> --file <file>` and commit
   the rule files under `infra/r2/`. [CF]
+- Expiry is also checked on use (M6): an upload or result past its period is refused
+  by inspect, preview, download and signed links even before the sweeper marks it
+  `expired`. Previews are under `jobs/`, so they go with the results.
 - Retention periods decided 2026-11-07 and set in one place,
   `server/services/retention.ts`. `scripts/r2-lifecycle.ts` writes the
   rule files in `infra/r2/` from it, and a unit test fails while they
@@ -681,6 +684,7 @@ HTTP API (built in M1a; every route but health and formats goes through the gate
   `GET /api/jobs/:id`, `GET /api/jobs/:id/results/:n` (output `n`, from 0;
   attachment, `nosniff`, single byte ranges, 416 past the end),
   `GET /api/jobs/:id/result` (the same for output 0)
+- `GET /api/uploads/:id/info` and `GET /api/jobs/:id/preview` (7.3)
 - `GET /api/formats`, `GET /api/presets` (public)
 - `GET /.well-known/oauth-protected-resource` (public): the RFC 9728 metadata
   document naming the authorization server and the two scopes — MCP OAuth's
@@ -691,8 +695,8 @@ HTTP API (built in M1a; every route but health and formats goes through the gate
 MCP tools
 
 - create_upload, complete_upload, submit_job, get_job_status, get_result,
-  list_formats, list_presets (read-only), and refresh_upload_links when signed
-  links are on (7.2). `submit_job` takes `preset` and `compression` on each output
+  list_formats, list_presets (read-only), inspect_upload and get_preview (7.3), and
+  refresh_upload_links when signed links are on (7.2). `submit_job` takes `preset` and `compression` on each output
 - Several outputs (M5 slice 2): one input, 1 to 4 outputs (`MAX_OUTPUTS`,
   counting a preset's phone file). Each output gives one file, in request
   order. A succeeded job lists `results` (`index`, `format`, `fileName`,
@@ -795,7 +799,8 @@ the MCP tools return signed URLs instead (`server/services/links.ts`):
   /api/jobs/:id/result` or `/results/:n`). No other route reads the signature.
   A download signature also covers the output number, so one link opens one
   file.
-- Links expire after 15 minutes. `refresh_upload_links` (open uploads, only
+- Links expire after 15 minutes, or earlier when the file behind them goes: a link
+  never outlives its result or upload (6.1). `refresh_upload_links` (open uploads, only
   the missing parts) and `get_result` give new ones.
 - Permission, ownership and organization membership are checked when a link is
   issued, not when it is used: a link carries no credential to ask Bouncer about.
@@ -818,6 +823,55 @@ the MCP tools return signed URLs instead (`server/services/links.ts`):
   quoted.
 - Downloads are sent with `Cache-Control: private, no-store`.
 - Without the secret nothing changes: plain URLs that need the header.
+
+### 7.3 Instant tools: inspect and preview
+
+**Inspect** (`inspect_upload { uploadId }`, `GET /api/uploads/:id/info`) answers for a
+complete upload without a sandbox (`server/services/inspect.ts`, `textures:read`):
+file name, kind, dynamic range, size in bytes, `mayBeAnimated`, and `notes` naming
+whatever is missing.
+
+- `width` and `height` come from the Cloudflare Images binding's `.info()` (not billed),
+  for PNG, JPEG, GIF, WebP and AVIF files up to 20 MB. Cloudflare lists AVIF input for
+  Enterprise plans only [CF], so it may be missing. Other kinds have no dimensions.
+- `.info()` reports neither alpha nor frames. `alpha` and `frames` are filled in only
+  where the first bytes settle them.
+- Any error from the binding, error 9422 (free limit reached) included, gives the same
+  answer without dimensions.
+
+**Preview** (`get_preview { jobId }`, `GET /api/jobs/:id/preview`): a WebP of the job's
+first output, at most 256 pixels on its longest side, made by every job in its own
+sandbox and stored as `jobs/<jobId>/preview.webp`. What it shows depends on whether a
+tool in the image can decode the output (tested 2026-12-13: ctt decodes no compressed
+texture, basisu only some):
+
+| First output                                                       | Preview shows       |
+| ------------------------------------------------------------------ | ------------------- |
+| BC1, BC2, BC3, BC4, BC5, BC7 or `rgba8unorm` in DDS (also `.lzma`) | the encoded texture |
+| the same without mipmaps and over 2048 pixels                      | the source          |
+| ASTC LDR in KTX2, up to 2048 pixels, not zlib                      | the encoded texture |
+| any BC or uncompressed format in KTX2 (`web-ktx2`'s first file)    | the source          |
+| BC4 signed, BC5 signed, BC6H, ETC, EAC, ASTC HDR, UASTC HDR        | the source          |
+| any other uncompressed format                                      | the source          |
+
+"The source" is the image the encoder was given: after decoding, resizing and flipping,
+before the channel swizzle and the cubemap projection. It has no compression artifacts.
+`get_preview` says which in `of` (`texture` or `source`), the HTTP route in the
+`Paparazzi-Preview-Of` header.
+
+```mermaid
+flowchart LR
+  A[first output written] --> B{basisu can decode it?}
+  B -- yes --> C[one mip level or the KTX2, basisu -unpack]
+  B -- no --> E
+  C -- fails --> E[source image, through ctt if libvips cannot read it]
+  C --> D[libvips: WebP]
+  E --> D
+```
+
+A preview never fails its job: after 60 s or any error the job simply has none, and
+`get_preview` answers 404. Previews are read under the result's rules (owner, expiry,
+attachment, `nosniff`) and have no signed link; the MCP tool returns the picture itself.
 
 ## 8. Job lifecycle
 
@@ -1078,6 +1132,14 @@ Quality and operations
 ## 12. Pricing (milestone M3, after it works)
 
 TODO. Not designed yet; tracked in `docs/TODO.md`. Facts gathered so far:
+
+Cloudflare Images binding (M6, read 2026-12-13) [CF]
+
+- `.info()`, used by `inspect_upload`, is not billed.
+- A transformation is billed once per unique source and parameters a month: 5,000 free,
+  then error 9422 on Images Free, or $0.50 per 1,000 on Paid. Paparazzi makes none:
+  previews are resized by libvips in the job's sandbox, so their cost is sandbox time
+  (not yet measured on production).
 
 Cloudflare cost inputs [CF]
 

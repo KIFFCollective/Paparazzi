@@ -2,6 +2,7 @@
 export function memoryBucket() {
   const objects = new Map<string, Uint8Array>();
   const pending = new Map<string, Uint8Array[]>();
+  const metadata = new Map<string, Record<string, string>>();
   const describe = (bytes: Uint8Array) => ({ size: bytes.length, httpEtag: '"etag"' });
   const resumeMultipartUpload = (key: string) => ({
     uploadId: key,
@@ -20,6 +21,7 @@ export function memoryBucket() {
   });
   return {
     objects,
+    metadata,
     put: async () => {},
     createMultipartUpload: async (key: string) => resumeMultipartUpload(key),
     resumeMultipartUpload,
@@ -31,6 +33,7 @@ export function memoryBucket() {
       const bytes = all.slice(offset, offset + length);
       return {
         body: new Response(bytes).body,
+        customMetadata: metadata.get(key),
         arrayBuffer: async () => bytes.buffer,
       };
     },

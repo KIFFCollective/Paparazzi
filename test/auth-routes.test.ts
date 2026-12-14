@@ -656,6 +656,8 @@ describe("the route files' permission wiring", () => {
       TEXTURES_READ,
       TEXTURES_READ,
       TEXTURES_READ,
+      TEXTURES_READ,
+      TEXTURES_READ,
     ]);
   });
 
