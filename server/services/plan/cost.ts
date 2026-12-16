@@ -263,7 +263,14 @@ export function estimateEncodeMs(
   );
 }
 
-export type CostCheck = { ok: true; estimateMs: number } | { ok: false; message: string };
+export type CostCheck =
+  | { ok: true; estimateMs: number }
+  | {
+      ok: false;
+      message: string;
+      /** Set when the refusal is about time, not size: the quality that was too slow. */
+      slowAt?: Quality;
+    };
 
 /** Fails the job early when the encoder clearly cannot finish inside the limit. */
 export function checkCost(output: CostedOutput, size: InputSize, decoded?: InputSize): CostCheck {
@@ -285,6 +292,7 @@ export function checkCost(output: CostedOutput, size: InputSize, decoded?: Input
       : "use a smaller image or a faster format";
   return {
     ok: false,
+    slowAt: output.quality,
     message:
       `Too large to convert in time: ${size.width}x${size.height}${layers} to ` +
       `${output.format} at quality "${output.quality}"${wrapping} needs about ` +
@@ -349,7 +357,7 @@ export function checkJobOutputs(
     const check = checkJobSize(output, measured, layers);
     if (!check.ok) {
       const label = several ? `Output ${index} (${output.format}): ` : "";
-      return { ok: false, message: label + check.message };
+      return { ok: false, message: label + check.message, slowAt: check.slowAt };
     }
     estimateMs += check.estimateMs + keepColorMs(source, output, measured, layers);
     mebibytes += textureMebibytes(output, encodedSize(measured, output, layers));
@@ -374,6 +382,7 @@ export function checkJobOutputs(
     if (estimateMs <= ENCODE_TIME_LIMIT_MS) return { ok: true, estimateMs };
     return {
       ok: false,
+      slowAt: items[0].output.quality,
       message:
         `Too large to convert in time: encoding, resizing and checking the source for ` +
         `transparency need about ${minutes(estimateMs)} of work, and the limit is ` +
@@ -385,8 +394,11 @@ export function checkJobOutputs(
   if (sizeProblem) return { ok: false, message: sizeProblem };
   estimateMs += Math.round(mebibytes * COPY_OUT_MS_PER_MEBIBYTE);
   if (estimateMs <= ENCODE_TIME_LIMIT_MS) return { ok: true, estimateMs };
+  // Outputs may differ in quality; the slowest setting asked for is the one reported.
+  const slowest = Math.max(...items.map(({ output }) => QUALITIES.indexOf(output.quality)));
   return {
     ok: false,
+    slowAt: QUALITIES[slowest],
     message:
       `Too large to convert in time: the ${items.length} outputs together need about ` +
       `${minutes(estimateMs)} of work, copying them out included, and the limit is ` +

@@ -34,6 +34,14 @@ items need a person (accounts, money, legal, decisions).
 - **[Operator] Deploy to ship the cubemap splitter fix** (2026-12-10): until then small
   ASTC HDR cubemaps fail.
 
+- **[Operator] Turn metrics on for the KIFF deployment, if wanted** (README "Metrics"):
+  enable Analytics Engine, add the two datasets to the deployed config without committing
+  them to the default, set `KIFF_METRICS`, deploy.
+- **[Operator] Verify metrics on that deploy.** No write to real Analytics Engine has been
+  made. Check: the deploy accepts both datasets; `/api/health` has no `metrics` field; one
+  HTTP job, one MCP job and one job refused for cost appear in the datasets; all three
+  queries in `infra/analytics/` run; an event with no value reads as expected.
+
 ## Later
 
 - **[Operator] Record CPU variants for `format-bc4s`, `format-bc5s`,

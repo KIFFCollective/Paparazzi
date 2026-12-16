@@ -1,6 +1,12 @@
 import { JOB_BUDGET_MS } from "../plan/limits.ts";
 import { UsageLimit } from "void/limits";
 import { outputsBucket, uploadsBucket } from "../../edge/buckets.ts";
+import {
+  recordCostRejection,
+  recordJobFinished,
+  recordQueueWait,
+  type Via,
+} from "../metrics/events.ts";
 import { convert, readSandboxSeconds } from "./sandbox.ts";
 import { type StoredResult } from "../data/ownership.ts";
 import { claimJob, finishJob, getJobForConsumer, releaseJob } from "./lifecycle.ts";
@@ -9,8 +15,12 @@ import { jobPlan } from "./views.ts";
 // The one place that takes a queued job to a finished one. Called by the queue
 // consumer (queues/jobs.ts).
 
-/** Queue message body. Only the ID: the job row holds everything else (SPEC 8). */
-export type JobMessage = { jobId: string };
+/** Queue message body. The job row holds everything the job needs (SPEC 8). */
+export type JobMessage = {
+  jobId: string;
+  /** For metrics only. Missing on messages sent before it was added. */
+  via?: Via;
+};
 
 export type RunJobResult =
   | { status: "skipped" }
@@ -18,8 +28,8 @@ export type RunJobResult =
   | { status: "failed"; error: string; totalMs: number };
 
 export async function runJob(
-  jobId: string,
-  bindings: { UPLOADS: unknown; OUTPUTS: unknown },
+  { jobId, via }: JobMessage,
+  env: { UPLOADS: unknown; OUTPUTS: unknown },
 ): Promise<RunJobResult> {
   // A duplicate delivery finds the job already claimed and stops here.
   if (!(await claimJob(jobId))) {
@@ -34,8 +44,8 @@ export async function runJob(
       jobId,
       plan: jobPlan(job),
       inputKey: job.inputKey,
-      uploads: uploadsBucket(bindings.UPLOADS),
-      outputs: outputsBucket(bindings.OUTPUTS),
+      uploads: uploadsBucket(env.UPLOADS),
+      outputs: outputsBucket(env.OUTPUTS),
       signal: AbortSignal.timeout(JOB_BUDGET_MS),
     });
   } catch (error) {
@@ -49,17 +59,31 @@ export async function runJob(
   }
   const { result, sandboxSeconds } = outcome;
   const totalMs = Date.now() - started;
+  // Recorded only now: a job handed back for lack of a sandbox is still waiting.
+  await recordQueueWait(env, "started", Math.round(started / 1000) - job.createdAt);
+  const finished = { source: job.source, outputs: job.outputs, via, durationMs: totalMs };
 
   if (result.ok) {
-    await finishJob(jobId, {
+    const recorded = await finishJob(jobId, {
       ok: true,
       results: result.results,
       steps: result.steps,
       sandboxSeconds,
       notes: [...JSON.parse(job.notes), ...result.warnings],
     });
+    // False when the sweeper failed the job first, and recorded it.
+    if (recorded) await recordJobFinished(env, { ...finished, status: "succeeded" });
     return { status: "succeeded", results: result.results, totalMs };
   }
-  await finishJob(jobId, { ok: false, error: result.error, steps: result.steps, sandboxSeconds });
+  const recorded = await finishJob(jobId, {
+    ok: false,
+    error: result.error,
+    steps: result.steps,
+    sandboxSeconds,
+  });
+  if (recorded) {
+    await recordJobFinished(env, { ...finished, status: "failed" });
+    if (result.slowAt) await recordCostRejection(env, result.slowAt);
+  }
   return { status: "failed", error: result.error, totalMs };
 }

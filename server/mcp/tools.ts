@@ -285,7 +285,7 @@ export function buildMcpServer(context: McpContext): McpServer {
     (request) =>
       answer(async () => {
         requirePermission(context, TEXTURES_CONVERT);
-        return presentJob(toJobView(await submitJob(caller, request)));
+        return presentJob(toJobView(await submitJob(caller, request, "mcp")));
       }),
   );
 

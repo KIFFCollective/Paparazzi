@@ -4,6 +4,7 @@ import { queues } from "void/queues";
 import { type Job, jobs } from "../../../db/schema.ts";
 import { ApiError, fromZodError, invalidField } from "../data/errors.ts";
 import { newId } from "../data/ids.ts";
+import type { Via } from "../metrics/events.ts";
 import { insertJobUnderCap, readUploadOwnedBy, type Caller } from "../data/ownership.ts";
 import { primarySql } from "../data/primary.ts";
 import { type SourceInfo, resolveOutputs } from "../plan/resolve.ts";
@@ -14,10 +15,11 @@ import type { InputKind } from "../uploads/sniff.ts";
 // the count and the insert are one statement (data/ownership.ts).
 
 /** Validates a submit request, stores the job as `queued` and sends it to the queue. */
-export async function submitJob(caller: Caller, body: unknown): Promise<Job> {
+export async function submitJob(caller: Caller, body: unknown, via: Via): Promise<Job> {
   const job = await storeJob(caller, body);
   try {
-    await queues.jobs.send({ jobId: job.id });
+    // `via` rides on the message, for metrics: the job row has no use for it.
+    await queues.jobs.send({ jobId: job.id, via });
   } catch (error) {
     // A failed send would leave the queued row holding a cap slot for up to 65 minutes
     // (the sweeper's QUEUED_TIMEOUT_S plus the cron interval), locking the caller out

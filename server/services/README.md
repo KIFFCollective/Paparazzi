@@ -9,6 +9,7 @@ New service files go in the folder for their flow.
 | `results/` | Giving a file back: downloads, byte ranges, previews, signed links, how long files are kept.                      |
 | `jobs/`    | Running a job: submit, status changes, views, the sandbox run, the sweeper.                                       |
 | `data/`    | Rows, owners, the primary database, IDs and the error shape.                                                      |
+| `metrics/` | The opt-in metrics events. Never billing figures.                                                                 |
 | `probes/`  | The M0 foundation probes, kept as a regression check.                                                             |
 
 Outside this folder: `server/mcp/` holds the MCP tools and `server/edge/` the parts that face

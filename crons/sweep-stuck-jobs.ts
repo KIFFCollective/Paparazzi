@@ -7,8 +7,8 @@ import { sweepStuckJobs } from "../server/services/jobs/sweep.ts";
 // guide/jobs.md).
 export const cron = "*/5 * * * *";
 
-export default defineScheduled(async () => {
-  const result = await sweepStuckJobs();
+export default defineScheduled(async (_controller, env) => {
+  const result = await sweepStuckJobs(env);
   const counts = [
     `${result.failedRunning.length} running jobs failed`,
     `${result.failedQueued.length} queued jobs failed`,
