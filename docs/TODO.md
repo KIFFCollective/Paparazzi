@@ -42,9 +42,21 @@ items need a person (accounts, money, legal, decisions).
   by running the golden-corpus workflow with `add_variant`. Only the desktop CPU's data
   is recorded.
 - **[Operator] File the `bc6hsf` draft** in `docs/ISSUES.md`.
-- **[Agent] `etc1` and `etc2_rgb` outputs are not deterministic.** The same ctt command on
-  the same input gives different level 0 bytes about one run in ten, so those two golden
-  cases fail now and then.
+- **[Operator] File the ETC1 draft** in `docs/ISSUES.md` (ctt's Intel ETC1 kernel reads
+  uninitialised memory, so `etc1` and `etc2_rgb` outputs vary between runs). The golden
+  corpus now converts those two cases more than once (DECISIONS 2026-12-16).
+- **[Operator] Make production ETC1 output deterministic?** Until ctt is fixed, a user
+  can get a few different blocks for the same input, and a block can be a little worse
+  than it should be. Options: `--threads 1` for `etc1` and `etc2_rgb` (deterministic in
+  60 of 60 local runs, but slower on a multi-core sandbox, so the cost figures need
+  remeasuring), or route them to etcpak (`etcpak_etc2_rgb`, deterministic, but different
+  output). Building the Intel kernels from source with the fix would change every Intel
+  encoder's output and the CPU variants.
+- **[Agent] `quality` does nothing for `etc1` and `etc2_rgb`.** ctt's Intel encoder uses
+  the same settings at every level (measured 2026-12-16: `fast`, `basic` and `slow` give
+  identical files). `server/services/plan/warnings.ts` and the catalog text say it
+  "depends on the image", which was probably the nondeterminism. Add both to
+  `ONE_QUALITY` and fix the catalog text.
 - **[Operator] Pin ctt's SIMD level?** Outputs differ slightly by CPU (AVX2 against
   AVX-512), also between Cloudflare hosts. Pinning needs a patched fearless_simd and the
   ISPC kernels built from source for one target, and changes encoder speed. Only worth it
@@ -122,6 +134,3 @@ items need a person (accounts, money, legal, decisions).
   ASTC support would need an ETC2 file, which is not written.
 - **[Operator] Watch for the Media Transformations binding leaving beta** (flipbooks wait
   on it).
-- [Agent] The golden case `format-etc2_rgb` differed once (level 0) on 2026-12-13 and then
-  matched in every later run, with no change to the converter. If it recurs, check whether
-  the ETC2 encoder is deterministic on this CPU before recording a variant.
