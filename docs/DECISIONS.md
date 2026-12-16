@@ -809,3 +809,14 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-14: vite-plus 1.10.0 and @modelcontextprotocol/server 2.5.0 (Dependabot). The `vite`
   alias and override move to vite-plus-core 8.4.2000, which vite-plus requires. Dependabot
   does not update the alias, so a vite-plus bump needs it changed by hand.
+- 2026-12-16: Opt-in metrics use `@kiffcollective/metrics`, pinned to a commit. Product and
+  ops events go to two datasets (`METRICS`, `METRICS_OPS`), both added only by a deployer:
+  the committed config has none, and a test keeps it that way.
+- 2026-12-16: `job_finished` is one data point per output, with the output's number, so
+  every format is counted and `output = '0'` still counts jobs.
+- 2026-12-16: HTTP or MCP travels on the queue message, not in a new column: only metrics
+  want it. Jobs the sweeper fails therefore have no `via`.
+- 2026-12-16: `queue_wait` is recorded when a job gets a sandbox, or when the sweeper gives
+  up on a queued one, so hand-backs for lack of a sandbox count as waiting.
+- 2026-12-16: `job_rejected_cost` covers refusals about encode time only, not size limits.
+  A job with several outputs that is too slow together reports its highest quality.

@@ -24,7 +24,7 @@ export const retryDelay = 60; // seconds, for messages retried because the handl
 export default defineQueue<JobMessage>(async (batch, env) => {
   for (const message of batch.messages) {
     try {
-      await runJob(message.body.jobId, { UPLOADS: env.UPLOADS, OUTPUTS: env.OUTPUTS });
+      await runJob(message.body, env);
       message.ack();
     } catch (error) {
       if (error instanceof ApiError && error.code === "not_found") {

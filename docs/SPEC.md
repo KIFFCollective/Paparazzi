@@ -1023,6 +1023,10 @@ downloaded, and the lifecycle rule deletes them with the rest.
   `jobs.sandbox_seconds`), and the caller's organization on every row
   (`org_id`, nullable), which Bouncer's billing subject needs (M3).
 - Outputs served as attachments with `nosniff`. [VOID]
+- Metrics are opt-in and off by default (`@kiffcollective/metrics`, README "Metrics"):
+  product and operational events in separate Analytics Engine datasets, with no
+  organization, user or key IDs. Sandbox seconds are a billing figure, never a metrics
+  event. The committed `void.config.ts` declares no dataset.
 
 ## 10. Milestones
 

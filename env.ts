@@ -44,6 +44,11 @@ export default defineEnv({
   // fractions would silently misbehave (PR #7 review follow-up 5).
   MAX_CONCURRENT_JOBS_PER_OWNER: positiveInteger().default(3),
 
+  // Opt-in metrics (README "Metrics", server/services/metrics/events.ts). Unset or "off"
+  // records nothing. "analytics-engine" also needs the METRICS and METRICS_OPS bindings;
+  // "console" logs events, for local use.
+  KIFF_METRICS: string().optional(),
+
   // Bearer token for the M0 probe route (routes/api/m0/probe.ts). Optional: when it is
   // not set, the route answers 404. Remove together with the route.
   M0_PROBE_TOKEN: string().optional(),

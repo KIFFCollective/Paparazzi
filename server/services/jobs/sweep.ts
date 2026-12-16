@@ -1,5 +1,6 @@
 import { getSandbox } from "void/sandbox";
 import { sandboxIdFor } from "../data/ids.ts";
+import { recordJobFinished, recordQueueWait } from "../metrics/events.ts";
 import { expireOldResults, failStuckJobs } from "./lifecycle.ts";
 import { expireOldUploads } from "../uploads/uploads.ts";
 
@@ -21,12 +22,12 @@ export type SweepResult = {
   expiredUploads: string[];
 };
 
-export async function sweepStuckJobs(): Promise<SweepResult> {
+export async function sweepStuckJobs(env: object): Promise<SweepResult> {
   const { running, queued } = await failStuckJobs();
 
   // A running job may have left its sandbox behind, and memory is billed while it
   // exists. destroy() on a sandbox that is already gone is harmless.
-  for (const jobId of running) {
+  for (const { id: jobId } of running) {
     try {
       const sandbox = await getSandbox(sandboxIdFor(jobId));
       await sandbox.destroy();
@@ -37,11 +38,18 @@ export async function sweepStuckJobs(): Promise<SweepResult> {
     }
   }
 
+  // Analytics Engine keeps 250 data points per invocation, so a mass failure is undercounted.
+  for (const job of [...running, ...queued]) {
+    await recordJobFinished(env, { ...job, status: "failed" });
+  }
+  const now = Math.round(Date.now() / 1000);
+  for (const job of queued) await recordQueueWait(env, "gave_up", now - job.createdAt);
+
   const expiredResults = await expireOldResults();
   const uploads = await expireOldUploads();
   return {
-    failedRunning: running,
-    failedQueued: queued,
+    failedRunning: running.map((job) => job.id),
+    failedQueued: queued.map((job) => job.id),
     expiredResults,
     expiredUploads: [...uploads.complete, ...uploads.open],
   };

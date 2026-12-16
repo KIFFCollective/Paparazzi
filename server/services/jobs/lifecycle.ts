@@ -73,8 +73,18 @@ const LOST_WHILE_RUNNING =
 const LOST_WHILE_QUEUED =
   "No converter was free to run the job within an hour. Submit it again later.";
 
-/** Marks stuck jobs `failed` and returns their IDs, split by the status they were in. */
-export async function failStuckJobs(): Promise<{ running: string[]; queued: string[] }> {
+/** What the sweeper needs of a job it failed: the ID, and the facts metrics record. */
+export type StuckJob = Pick<Job, "id" | "source" | "outputs" | "createdAt">;
+
+const STUCK_JOB = {
+  id: jobs.id,
+  source: jobs.source,
+  outputs: jobs.outputs,
+  createdAt: jobs.createdAt,
+};
+
+/** Marks stuck jobs `failed` and returns them, split by the status they were in. */
+export async function failStuckJobs(): Promise<{ running: StuckJob[]; queued: StuckJob[] }> {
   const running = await db
     .update(jobs)
     .set({
@@ -93,7 +103,7 @@ export async function failStuckJobs(): Promise<{ running: string[]; queued: stri
         lt(jobs.updatedAt, sql`(unixepoch() - ${RUNNING_TIMEOUT_S})`),
       ),
     )
-    .returning({ id: jobs.id });
+    .returning(STUCK_JOB);
   const queued = await db
     .update(jobs)
     .set({ status: "failed", error: LOST_WHILE_QUEUED, updatedAt: sql`(unixepoch())` })
@@ -105,8 +115,8 @@ export async function failStuckJobs(): Promise<{ running: string[]; queued: stri
         lt(jobs.createdAt, sql`(unixepoch() - ${QUEUED_TIMEOUT_S})`),
       ),
     )
-    .returning({ id: jobs.id });
-  return { running: running.map((row) => row.id), queued: queued.map((row) => row.id) };
+    .returning(STUCK_JOB);
+  return { running, queued };
 }
 
 /**

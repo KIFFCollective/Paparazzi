@@ -98,6 +98,42 @@ and the two scopes, and a caller holding neither scope gets 403
 `error="insufficient_scope"`. Token mode has no OAuth: the metadata route answers
 404, and MCP clients send the minted token as their Authorization header.
 
+## Metrics
+
+Metrics are off unless you turn them on. With no configuration Paparazzi records nothing,
+makes no extra network call and needs no extra Cloudflare resource. There is no KIFF
+endpoint: what you turn on writes only to your own account.
+
+To turn them on, using [Workers Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/):
+
+1. Enable Analytics Engine on your Cloudflare account. A deploy with the bindings below
+   fails with code 10089 until it is.
+2. In your own copy, add two datasets to the `cloudflare` block of `void.config.ts`. Do
+   not send this change upstream.
+
+   ```ts
+   analytics_engine_datasets: [
+     { binding: "METRICS", dataset: "paparazzi_events" }, // product events
+     { binding: "METRICS_OPS", dataset: "paparazzi_ops" }, // operational events
+   ],
+   ```
+
+3. `npx void secret put KIFF_METRICS` with the value `analytics-engine`, then deploy.
+4. Check `/api/health`. A `metrics` field there says what is missing.
+
+`KIFF_METRICS=console` needs no binding and writes events to the log; use it in `.env` for
+local work. On a deployed Worker it writes to Workers Logs, where they are on.
+
+| Event               | What it holds                                                              | Dataset |
+| ------------------- | -------------------------------------------------------------------------- | ------- |
+| `job_finished`      | status, output format, source kind, HTTP or MCP, output number, time taken | product |
+| `job_rejected_cost` | quality                                                                    | product |
+| `queue_wait`        | got a sandbox or gave up, seconds waited                                   | ops     |
+
+No organization, user, key, upload or job ID, file name or content is recorded. Sandbox
+seconds are not a metric: they are stored on the job for billing. The queries that answer
+one question each are in [`infra/analytics/`](infra/analytics/README.md).
+
 ## Test it
 
 ```sh

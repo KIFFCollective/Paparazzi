@@ -9,6 +9,7 @@ import { findFormat } from "../plan/formats.ts";
 import { sandboxIdFor } from "../data/ids.ts";
 import type { StepResult, StoredResult } from "../data/ownership.ts";
 import type { ResolvedOutput, SourceInfo } from "../plan/resolve.ts";
+import type { Quality } from "../plan/schema.ts";
 import {
   PREVIEW_FILE,
   PREVIEW_TIMEOUT_MS,
@@ -68,7 +69,13 @@ export type ConvertResult =
       warnings: string[];
       transferMs: { in: number; out: number };
     }
-  | { ok: false; error: string; steps: StepResult[] };
+  | {
+      ok: false;
+      error: string;
+      steps: StepResult[];
+      /** Set when the cost check refused the job: the quality that was too slow. */
+      slowAt?: Quality;
+    };
 
 /** What convert() reports about one job: its result and the sandbox's lifetime. */
 export type ConvertOutcome = {
@@ -179,7 +186,10 @@ async function runSteps(
     }));
     const cost = checkJobOutputs(plan.source.kind, items, measured);
     if (!cost.ok) {
-      return { result: { ok: false, error: cost.message, steps }, sandboxStartedAt };
+      return {
+        result: { ok: false, error: cost.message, slowAt: cost.slowAt, steps },
+        sandboxStartedAt,
+      };
     }
 
     // 3. One output at a time: its steps in order, then its file out to R2 before the next
