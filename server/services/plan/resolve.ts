@@ -38,7 +38,7 @@ import { USAGES, type Usage } from "./types.ts";
 // (docs/SPEC.md 3.2 to 3.4 and 7). The request shapes are checked first (schema.ts).
 // Rules that depend on the source file (its kind and dynamic range) or on several fields
 // at once live in resolveOutput below, in one readable list, so every rule is in one place
-// and unit tested (test/options.test.ts).
+// and unit tested (test/resolve.test.ts).
 
 /** What resolveOutput needs to know about the source (stored on the upload row). */
 export type SourceInfo = {
