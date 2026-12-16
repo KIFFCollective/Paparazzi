@@ -1,10 +1,13 @@
 import {
   BC3NM_SWIZZLE,
   MAX_CUBEMAP_FACE_SIZE,
+  MAX_FRAMES,
   MAX_OUTPUTS,
   MAX_SOURCE_PIXELS,
   MAX_TARGET_DIMENSION,
   MAX_TARGET_PIXELS,
+  MAX_UPLOAD_BYTES,
+  PART_SIZE,
   SWIZZLE_CHARACTERS,
   SWIZZLE_LENGTH,
 } from "./limits.ts";
@@ -19,9 +22,7 @@ import {
   NORMAL_LAYOUTS,
   QUALITIES,
 } from "./schema.ts";
-import { MAX_FRAMES, MAX_UPLOAD_BYTES } from "./limits.ts";
 import { FITS, POWER_OF_TWO_METHODS, POWER_OF_TWO_MODES } from "./prepare.ts";
-import { PART_SIZE } from "./limits.ts";
 import { EXPOSED_PRESET_NAMES } from "./preset-table.ts";
 
 // What GET /api/formats (and the MCP list_formats tool, M1b) return: everything a
