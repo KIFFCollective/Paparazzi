@@ -159,3 +159,38 @@ A constant 4x4 block of linear 0.1 encoded with `-f bc6hsf` decodes to 0.0713 (G
 decode); `bc6h` decodes to 0.0999. On a 1k sky panorama the median relative error is 5.6%
 for `bc6hsf` and 0.2% for `bc6h`. `--quality slow` and `bc6h-mode-mask` change nothing
 measurable.
+
+## Draft: the Intel ETC1 kernel reads uninitialised memory, so output varies between runs
+
+- **Goes to:** ctt (it ships the Intel ISPC kernel in `ctt-intel-texture-compressor`; the
+  same code is in Intel's original ISPCTextureCompressor `kernel.ispc`)
+- **Status:** not filed
+- **Version:** ctt-cli 0.6.1, ctt-intel-texture-compressor 0.6.1
+
+`ctt in.png -o out.ktx2 -f etc1 --mipmap` (also `etc2_rgb`, which uses the same encoder)
+does not always write the same bytes for the same input. With our 64x64 test image, 15 of
+60 runs on Windows (Ryzen, AVX-512) and about one run in ten on Linux (EPYC, AVX2) gave a
+different level 0, each time in a few blocks and often a different set. With `-t 1` all
+60 runs matched.
+
+Cause: in `compress_etc1_half_7`, `float colors[4][10]` is zeroed only for `p < 7`.
+`colors[q][7 + p]` (the mean of bin `q`) is set only when the bin has pixels, but
+`optimize_center` and the error loop after it read it for every bin and multiply by the
+bin's count, which is 0 for an empty bin. If the leftover stack value is Inf, NaN or large
+enough to overflow when squared, `0 * Inf` gives NaN, and that candidate is silently
+dropped. What is left on each worker thread's stack depends on what that thread ran before,
+so with several threads the result changes from run to run.
+
+Fix: zero the whole array:
+
+```
+for (uniform int p = 0; p < 10; p++)
+for (uniform int q = 0; q < 4; q++) colors[q][p] = 0;
+```
+
+Tested by building ctt 0.6.1 with `ispc-build-from-source` and this one change (ISPC
+1.32.0): 100 of 100 runs gave identical files, the same bytes the unpatched kernel writes
+most of the time. Related, in the same function and in `compress_etc1_half_1`:
+`best_qcenter` and `best_qbits` are left unset when no candidate beats the starting error,
+for example when every candidate's error is NaN; initialising them would make that case
+deterministic too.

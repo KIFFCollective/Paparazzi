@@ -75,6 +75,22 @@ export function isNewData(expected: GoldenEntry, actual: TextureDigest): boolean
   return !known.some((data) => sameData(data, actual.data));
 }
 
+/** The digest that the most runs produced. Throws on a tie, which needs a person to look. */
+export function mostCommon(digests: TextureDigest[]): TextureDigest {
+  const counts = new Map<string, { digest: TextureDigest; count: number }>();
+  for (const digest of digests) {
+    const key = `${digest.header}|${digest.data.join()}`;
+    const entry = counts.get(key) ?? { digest, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+  }
+  const ranked = [...counts.values()].sort((a, b) => b.count - a.count);
+  if (ranked.length > 1 && ranked[0].count === ranked[1].count) {
+    throw new Error(`no output came up more often than the others in ${digests.length} runs`);
+  }
+  return ranked[0].digest;
+}
+
 /** What differs between the expected and the actual digest; empty when they match. */
 export function compareDigests(expected: TextureDigest, actual: TextureDigest): string[] {
   const differences: string[] = [];

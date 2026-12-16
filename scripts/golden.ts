@@ -18,6 +18,12 @@
 // --update starts again from this machine and drops all variants; --add-variant keeps
 // the golden data and adds this CPU's differing data, and only with the same tool
 // versions and the same headers. docs/DECISIONS.md 2026-12-11 has the measurements.
+//
+// Unstable cases (UNSTABLE_FORMATS in scripts/golden-cases.ts): ctt's ETC1 encoder reads
+// memory it never set, so now and then a run writes a few different blocks. A compare run
+// converts such a case up to 3 times and passes on the first run whose data is already
+// known; a real change differs every time and still fails. --update and --add-variant
+// convert it 5 times and keep the most common data, so a stray run is never recorded.
 // Outputs stay in test/fixtures/work/golden/<case>/ for inspection.
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -33,7 +39,7 @@ import {
   parseImageSize,
 } from "../server/services/plan/routing.ts";
 import { SNIFF_BYTES, sniffInput } from "../server/services/uploads/sniff.ts";
-import { GOLDEN_CASES, type GoldenCase } from "./golden-cases.ts";
+import { GOLDEN_CASES, type GoldenCase, isUnstable } from "./golden-cases.ts";
 import { PIXEL_CHECKS } from "./golden-transparent.ts";
 import { type Converter, withConverter } from "./golden-container.ts";
 import {
@@ -42,6 +48,7 @@ import {
   compareWithVariants,
   digestTexture,
   isNewData,
+  mostCommon,
 } from "./golden-texture.ts";
 
 const MANIFEST = resolve("test/golden/manifest.json");
@@ -63,8 +70,12 @@ const addVariant = process.argv.includes("--add-variant");
 if (update && addVariant) throw new Error("Use --update or --add-variant, not both.");
 const cpus = process.argv.find((arg) => arg.startsWith("--cpus="))?.slice("--cpus=".length);
 
-/** The same steps a job runs: sniff, resolve, plan, then each tool in order. */
-function convert(converter: Converter, golden: GoldenCase): TextureDigest {
+/**
+ * The same steps a job runs: sniff, resolve, plan, then each tool in order. `run` names a
+ * repeat of an unstable case, which gets its own folder so every output stays.
+ */
+function convert(converter: Converter, golden: GoldenCase, run = 1): TextureDigest {
+  const name = run === 1 ? golden.name : `${golden.name}-run${run}`;
   const input = resolve(INPUTS, golden.input);
   const bytes = readFileSync(input);
   const sniffed = sniffInput(bytes.subarray(0, SNIFF_BYTES), golden.input, bytes.length);
@@ -72,21 +83,51 @@ function convert(converter: Converter, golden: GoldenCase): TextureDigest {
   const { output } = resolveOutput(golden.output, sniffed, "outputs.0");
   const job = { source: sniffed, output };
 
-  const folder = converter.prepare(golden.name, { [inputFileName(sniffed.kind)]: input });
+  const folder = converter.prepare(name, { [inputFileName(sniffed.kind)]: input });
   const probe = frameProbeStep(job);
   const frameCount = probe
-    ? parseFrameCount(converter.exec(golden.name, probe.tool, probe.args))
+    ? parseFrameCount(converter.exec(name, probe.tool, probe.args))
     : undefined;
   const size = parseImageSize(
-    converter.exec(golden.name, measureStep(sniffed.kind).tool, measureStep(sniffed.kind).args),
+    converter.exec(name, measureStep(sniffed.kind).tool, measureStep(sniffed.kind).args),
   );
   const commands = outputSteps([job], 0, { frameCount, size }, new Map());
   let next = commands.next();
   while (!next.done) {
-    next = commands.next(converter.exec(golden.name, next.value.tool, next.value.args));
+    next = commands.next(converter.exec(name, next.value.tool, next.value.args));
   }
   PIXEL_CHECKS[golden.name]?.(readFileSync(resolve(folder, outputFileName(output))));
   return digestTexture(readFileSync(resolve(folder, outputFileName(output))));
+}
+
+/** How often a compare run converts an unstable case before it reports a difference. */
+const UNSTABLE_COMPARE_RUNS = 3;
+/** How often --update and --add-variant convert an unstable case to pick its data. */
+const UNSTABLE_RECORD_RUNS = 5;
+
+/**
+ * Converts an unstable case more than once (see the top of this file). Returns the
+ * digest to compare or record, and how many runs it took.
+ */
+function convertUnstable(
+  converter: Converter,
+  golden: GoldenCase,
+  wanted: GoldenEntry | undefined,
+): { digest: TextureDigest; runs: number } {
+  const recording = update || addVariant || !wanted;
+  if (!recording) {
+    let runs = 1;
+    let digest = convert(converter, golden, runs);
+    while (isNewData(wanted, digest) && runs < UNSTABLE_COMPARE_RUNS) {
+      runs += 1;
+      digest = convert(converter, golden, runs);
+    }
+    return { digest, runs };
+  }
+  const digests = Array.from({ length: UNSTABLE_RECORD_RUNS }, (_, i) =>
+    convert(converter, golden, i + 1),
+  );
+  return { digest: mostCommon(digests), runs: UNSTABLE_RECORD_RUNS };
 }
 
 function toolVersions(converter: Converter): string[] {
@@ -135,7 +176,13 @@ withConverter(work, cpus ? ["--cpuset-cpus", cpus] : [], (converter) => {
   console.log(`CPU: ${actual.cpu}`);
   for (const golden of GOLDEN_CASES) {
     try {
-      actual.cases[golden.name] = convert(converter, golden);
+      if (isUnstable(golden)) {
+        const { digest, runs } = convertUnstable(converter, golden, expected.cases[golden.name]);
+        if (runs > 1) console.log(`${golden.name}: unstable case, converted ${runs} times`);
+        actual.cases[golden.name] = digest;
+      } else {
+        actual.cases[golden.name] = convert(converter, golden);
+      }
     } catch (error) {
       const stderr = (error as { stderr?: string }).stderr ?? String(error);
       failures.push(`${golden.name}: conversion failed: ${stderr.trim().slice(-300)}`);
