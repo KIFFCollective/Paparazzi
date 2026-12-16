@@ -27,7 +27,7 @@
   "dependencies": {
     "@kiffcollective/bouncer-core": "0.1.0",
     "@kiffcollective/bouncer-kit": "0.1.0",
-    "@kiffcollective/metrics": "github:KIFFCollective/kiff-metrics#3d887aa7ac3d15328cff864c50674c77785c9327",
+    "@kiffcollective/metrics": "github:KIFFCollective/kiff-metrics#9679aae0bf060b17c50ab3d43032fcb25508d03c",
     "@modelcontextprotocol/server": "^2.5.0",
     "hono": "^4.13.23",
     "jose": "^6.2.19",

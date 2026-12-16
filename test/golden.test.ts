@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vite-plus/test";
-import { GOLDEN_CASES } from "../scripts/golden-cases.ts";
+import { GOLDEN_CASES, isUnstable } from "../scripts/golden-cases.ts";
 import {
   type GoldenEntry,
   compareDigests,
   compareWithVariants,
   digestTexture,
   isNewData,
+  mostCommon,
 } from "../scripts/golden-texture.ts";
 
 // The corpus itself needs Docker (node scripts/golden.ts). These tests cover what can be
@@ -83,6 +84,25 @@ describe("golden CPU variants", () => {
       'header: expected "dds 64x64", got "dds 32x32"',
       "texture data differs in level(s) 0 of 1",
     ]);
+  });
+});
+
+describe("golden unstable cases", () => {
+  const digest = (data: string) => ({ header: "ktx2 test", data: [data] });
+
+  it("covers only the ETC1 encoder's cases", () => {
+    const names = GOLDEN_CASES.filter(isUnstable).map((golden) => golden.name);
+    expect(names).toEqual(["format-etc1", "format-etc2_rgb"]);
+  });
+
+  it("records the data most runs produced", () => {
+    const runs = ["a", "b", "a", "c", "a"].map(digest);
+    expect(mostCommon(runs)).toEqual(digest("a"));
+  });
+
+  it("refuses to pick when two results came up equally often", () => {
+    const runs = ["a", "b", "a", "b", "c"].map(digest);
+    expect(() => mostCommon(runs)).toThrow(/no output came up more often/);
   });
 });
 

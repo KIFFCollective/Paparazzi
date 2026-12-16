@@ -152,6 +152,19 @@ const options: GoldenCase[] = [
   },
 ];
 
+/**
+ * Formats whose encoder does not always write the same bytes. ctt's default ETC1 encoder
+ * (Intel ISPC, also used for etc2_rgb) reads stack memory it never set, so when it runs
+ * on several threads a few level 0 blocks now and then come out differently (about one
+ * run in ten on GitHub's runners). docs/ISSUES.md has the cause and the upstream draft.
+ * scripts/golden.ts runs these cases more than once; see there.
+ */
+export const UNSTABLE_FORMATS = ["etc1", "etc2_rgb"];
+
+export function isUnstable(golden: GoldenCase): boolean {
+  return UNSTABLE_FORMATS.includes(golden.output.format ?? "");
+}
+
 export const GOLDEN_CASES: GoldenCase[] = [
   ...everyFormat,
   ...everyQuality,

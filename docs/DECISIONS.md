@@ -809,6 +809,15 @@ One short entry per non-obvious choice. Newest at the bottom.
 - 2026-12-14: vite-plus 1.10.0 and @modelcontextprotocol/server 2.5.0 (Dependabot). The `vite`
   alias and override move to vite-plus-core 8.4.2000, which vite-plus requires. Dependabot
   does not update the alias, so a vite-plus bump needs it changed by hand.
+- 2026-12-16: The golden cases for `etc1` and `etc2_rgb` failed about one run in ten
+  because ctt's Intel ETC1 kernel reads uninitialised stack memory (draft in
+  `docs/ISSUES.md`; confirmed by a patched kernel build). The fix is inside ctt, so the
+  corpus converts these cases up to 3 times and passes on the first known result; a
+  real change differs every time and still fails. `--update` and `--add-variant` keep
+  the most common of 5 runs, so a stray run is never recorded. Chosen over `--threads 1`
+  in the corpus only (it would test a command production does not run) and over a
+  decoded or tolerant comparison (DECISIONS 2026-12-10). The golden data is the correct
+  output: the patched kernel writes it every time.
 - 2026-12-16: Opt-in metrics use `@kiffcollective/metrics`, pinned to a commit. Product and
   ops events go to two datasets (`METRICS`, `METRICS_OPS`), both added only by a deployer:
   the committed config has none, and a test keeps it that way.
