@@ -32,7 +32,7 @@ import type { InputKind } from "../uploads/sniff.ts";
 // 2026-11-07). Plain functions with no I/O, unit tested in test/cost.test.ts.
 
 /** Groups of formats whose encoders cost about the same per pixel. */
-export type CostGroup =
+type CostGroup =
   | "ctt_bc_simple" // bc1 to bc5s
   | "ctt_bc7"
   | "ctt_bc6h"
@@ -104,7 +104,7 @@ export const MS_PER_MEGAPIXEL: Record<CostGroup, Record<Quality, number>> = {
  * 310 x 2.5 rounded up. It errs towards refusing; replace it with a production figure
  * after the first M4 production smoke run (docs/TODO.md).
  */
-export const DECODE_RESIZE_MS_PER_MEGAPIXEL = 800;
+const DECODE_RESIZE_MS_PER_MEGAPIXEL = 800;
 
 /**
  * The extra time of a resize that keeps the colour under alpha 0 (container/tools/
@@ -116,8 +116,8 @@ export const DECODE_RESIZE_MS_PER_MEGAPIXEL = 800;
  *   up and down, 16 bit).
  * Both count for every frame of an animation.
  */
-export const KEEP_COLOR_MS_PER_RESIZE = 1500;
-export const KEEP_COLOR_MS_PER_MEGAPIXEL = 250;
+const KEEP_COLOR_MS_PER_RESIZE = 1500;
+const KEEP_COLOR_MS_PER_MEGAPIXEL = 250;
 
 /** The extra time of those resizes for one output; 0 when its resizes are plain ones. */
 function keepColorMs(
@@ -171,7 +171,7 @@ export const COPY_OUT_MS_PER_MEBIBYTE = 120;
  * one figure behind it is about 8 s on a desktop for a 4096 BC7 texture, four times that
  * many pixels (DECISIONS 2026-12-13).
  */
-export const PREVIEW_BASE_MS = 10_000;
+const PREVIEW_BASE_MS = 10_000;
 
 /**
  * The most the preview of the first output can take. Where the texture is not decoded, the
@@ -206,13 +206,13 @@ function textureMebibytes(
   return (pixels * bytesPerPixel(output.format)) / (1024 * 1024);
 }
 
-export type InputSize = { width: number; height: number; layers: number };
+type InputSize = { width: number; height: number; layers: number };
 
 /**
  * The edge of the faces ctt projects a panorama onto: the size asked for, else a quarter of
  * the width of the image it is given, rounded down (ctt 0.6.1: 1023 wide gives 255, 3 gives 1).
  */
-export function cubemapFaceEdge(
+function cubemapFaceEdge(
   measured: Size,
   output: Pick<ResolvedOutput, keyof PrepareOptions | "cubemapFaceSize">,
 ): number {
@@ -239,7 +239,7 @@ export function encodedSize(
 }
 
 /** The fields of an output that decide how long a job takes. */
-export type CostedOutput = Pick<ResolvedOutput, "tool" | "format" | "quality"> &
+type CostedOutput = Pick<ResolvedOutput, "tool" | "format" | "quality"> &
   Partial<Pick<ResolvedOutput, "cubemap" | "cubemapFaceSize" | "compression" | "mipmaps">>;
 
 export function estimateEncodeMs(
@@ -263,7 +263,7 @@ export function estimateEncodeMs(
   );
 }
 
-export type CostCheck =
+type CostCheck =
   | { ok: true; estimateMs: number }
   | {
       ok: false;

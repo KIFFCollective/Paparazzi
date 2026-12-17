@@ -26,7 +26,7 @@ export const POWER_OF_TWO_MODES = ["none", "up", "down", "nearest"] as const;
 export const POWER_OF_TWO_METHODS = ["pad", "stretch"] as const;
 
 export type Fit = (typeof FITS)[number];
-export type PowerOfTwoMode = (typeof POWER_OF_TWO_MODES)[number];
+type PowerOfTwoMode = (typeof POWER_OF_TWO_MODES)[number];
 export type PowerOfTwoMethod = (typeof POWER_OF_TWO_METHODS)[number];
 
 /** The prepare fields of a resolved output. All absent means "leave the size alone". */
@@ -41,7 +41,7 @@ export type PrepareOptions = {
 
 export type Size = { width: number; height: number };
 
-export function wantsResize(options: PrepareOptions): boolean {
+function wantsResize(options: PrepareOptions): boolean {
   return options.maxSize !== undefined || options.width !== undefined;
 }
 

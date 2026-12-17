@@ -17,7 +17,7 @@ export const PREVIEW_OF_NOTES: Record<PreviewOf, string> = {
     "compression artifacts, channel swizzle or cubemap projection.",
 };
 
-export type Preview = { of: PreviewOf; bytes: Uint8Array };
+type Preview = { of: PreviewOf; bytes: Uint8Array };
 
 export async function readPreview(job: Job, outputs: R2Bucket): Promise<Preview> {
   requireReadableResult(job);

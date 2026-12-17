@@ -61,7 +61,7 @@ declare module "void" {
 }
 
 /** The one gate's two configurations. Which one runs is decided by the env, not the caller. */
-export type AuthMode = "bouncer" | "token";
+type AuthMode = "bouncer" | "token";
 
 /** How a request got in: one of the two modes, or a signed link, which holds no permissions. */
 export type CallerSource = AuthMode | "link";
@@ -341,7 +341,7 @@ async function checkToken(header: string | undefined): Promise<Checked | ApiErro
 // --- MCP OAuth face (stage P2) ------------------------------------------------------
 
 /** The shape of the metadata document (RFC 9728 section 2). */
-export type ProtectedResourceMetadata = {
+type ProtectedResourceMetadata = {
   /** The app's resource identifier: its origin, the one OAuth audience. */
   resource: string;
   /** Issuer identifiers of the authorization servers that can issue tokens for it. */

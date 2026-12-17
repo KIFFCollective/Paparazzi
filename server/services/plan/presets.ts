@@ -10,7 +10,7 @@ import type { DynamicRange, InputKind } from "../uploads/sniff.ts";
 // request: an explicit option always wins, and a preset never turns a valid request
 // into an error. resolveOutput applies it before its rules run.
 
-export type Applied = { spec: OutputSpec; notes: string[] };
+type Applied = { spec: OutputSpec; notes: string[] };
 
 /** The usage a request means: an HDR source with none named gets the HDR one. */
 function presetUsage(spec: OutputSpec, dynamicRange: DynamicRange): Usage {

@@ -49,7 +49,7 @@ type Storage = ReturnType<typeof createStorage>;
 const WORKDIR = "/workspace";
 const STDERR_LIMIT = 2000; // characters of stderr kept per step in D1
 
-export type ConvertRequest = {
+type ConvertRequest = {
   jobId: string;
   plan: { source: SourceInfo; outputs: ResolvedOutput[] };
   inputKey: string;
@@ -59,7 +59,7 @@ export type ConvertRequest = {
   signal: AbortSignal;
 };
 
-export type ConvertResult =
+type ConvertResult =
   | {
       ok: true;
       /** One per output, in the job's order. */
@@ -78,7 +78,7 @@ export type ConvertResult =
     };
 
 /** What convert() reports about one job: its result and the sandbox's lifetime. */
-export type ConvertOutcome = {
+type ConvertOutcome = {
   result: ConvertResult;
   /**
    * Seconds the sandbox existed: from the first file operation to the destroy() in the
@@ -88,7 +88,7 @@ export type ConvertOutcome = {
   sandboxSeconds: number;
 };
 
-export class StepFailedError extends Error {
+class StepFailedError extends Error {
   constructor(
     readonly step: StepResult,
     message: string,

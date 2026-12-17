@@ -16,7 +16,7 @@ const MIN_SECRET_LENGTH = 32;
 /** The only two things a link can do. */
 export type LinkOperation = "put-parts" | "get-result";
 
-export type SignedQuery = {
+type SignedQuery = {
   /** `expires=…&signature=…`, ready to put after the `?`. */
   query: string;
   /** The expiry as an ISO 8601 time, for the caller to read. */

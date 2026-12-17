@@ -829,3 +829,9 @@ One short entry per non-obvious choice. Newest at the bottom.
   up on a queued one, so hand-backs for lack of a sandbox count as waiting.
 - 2026-12-16: `job_rejected_cost` covers refusals about encode time only, not size limits.
   A job with several outputs that is too slow together reports its highest quality.
+- 2026-12-16: Fallow (3.58.0, run with `npx`, not a dependency) gates CI as a ratchet using
+  committed baselines in `fallow-baselines/`: dead code, duplication and complexity fail
+  only when new. Fallow has no Void plugin, so the Void entry points are listed in
+  `.fallowrc.json`. Chosen over `fallow audit` (compares against a base ref and needs
+  full history) because the baselines are visible in review. `dev-dependencies-in-production`
+  is off: `void` is a framework dev dependency that `env.ts` imports. See `docs/FALLOW.md`.

@@ -5,7 +5,7 @@ import type { z } from "zod";
 // the same object. Each issue names the field, says what is wrong and, where there is a
 // fixed set of answers, lists them, so an agent can correct its request.
 
-export type ErrorCode =
+type ErrorCode =
   | "invalid_request"
   | "unauthorized"
   | "forbidden"
@@ -15,7 +15,7 @@ export type ErrorCode =
   | "not_configured"
   | "auth_unavailable";
 
-export type Issue = {
+type Issue = {
   /** Dotted field path, for example `outputs.0.format`. Empty for the whole request. */
   path: string;
   message: string;

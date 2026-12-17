@@ -30,11 +30,12 @@
     "@kiffcollective/metrics": "github:KIFFCollective/kiff-metrics#9679aae0bf060b17c50ab3d43032fcb25508d03c",
     "@modelcontextprotocol/server": "^2.5.0",
     "hono": "^4.13.23",
-    "jose": "^6.2.19",
     "uuid": "^14.0.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "drizzle-orm": "0.45.4",
+    "jose": "^6.2.19",
     "typescript": "^7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@^8.4.2000",
     "vite-plus": "^1.10.0",

@@ -9,7 +9,7 @@ import { RETENTION_DAYS, isPast, retainedUntil } from "./retention.ts";
 // Single byte ranges are supported so clients can resume big downloads.
 
 /** The answer for a result past its retention period (retention.ts). */
-export function resultExpiredError(jobId: string): ApiError {
+function resultExpiredError(jobId: string): ApiError {
   return new ApiError(
     "not_found",
     `The result of job ${jobId} has expired: results are kept for ` +

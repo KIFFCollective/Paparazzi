@@ -13,7 +13,7 @@ import { getOwnedUpload, refuseExpiredUpload } from "./uploads.ts";
 const WEB_KINDS: readonly string[] = ["png", "jpeg", "gif", "webp", "avif"];
 
 /** The binding accepts at most 20 MB. */
-export const MAX_INFO_BYTES = 20 * 1000 * 1000;
+const MAX_INFO_BYTES = 20 * 1000 * 1000;
 
 /**
  * How much of a PNG is read to find its frame count: an APNG says so in a chunk before the
@@ -32,7 +32,7 @@ type ImagesInfo = {
   info(stream: ReadableStream): Promise<{ width?: number; height?: number }>;
 };
 
-export type UploadInfo = {
+type UploadInfo = {
   uploadId: string;
   fileName: string;
   kind: string;
@@ -176,7 +176,7 @@ async function readDimensions(
  * Alpha and frame count where the first bytes settle them. `.info()` reports neither.
  * A palette or greyscale PNG may carry transparency in a later chunk, so it is left out.
  */
-export function headerFacts(
+function headerFacts(
   kind: string,
   head: Uint8Array,
   mayBeAnimated: boolean | null,

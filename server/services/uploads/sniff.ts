@@ -5,7 +5,7 @@
 //
 // Plain function with no I/O, unit tested in test/sniff.test.ts.
 
-export const INPUT_KINDS = [
+const INPUT_KINDS = [
   "png",
   "jpeg",
   "tiff",
@@ -24,7 +24,7 @@ export type InputKind = (typeof INPUT_KINDS)[number];
 
 export type DynamicRange = "sdr" | "hdr";
 
-export type SniffResult =
+type SniffResult =
   | {
       ok: true;
       kind: InputKind;
