@@ -10,7 +10,7 @@ import { type Step } from "./types.ts";
 // compressed texture; basisu decodes BC1 to BC5 and BC7 in DDS, and ASTC LDR in KTX2.
 
 /** Longest side of the preview, in pixels. It never enlarges. */
-export const PREVIEW_SIZE = 256;
+const PREVIEW_SIZE = 256;
 
 /** The most time a preview may take; the job goes on without one after that. */
 export const PREVIEW_TIMEOUT_MS = 60_000;
@@ -23,7 +23,7 @@ export const PREVIEW_FILE = "preview.webp";
  */
 const MAX_DECODE_SIDE = 2048;
 
-export const DECODABLE_DDS_FORMATS: readonly string[] = [
+const DECODABLE_DDS_FORMATS: readonly string[] = [
   "bc1",
   "bc2",
   "bc3",
@@ -33,12 +33,12 @@ export const DECODABLE_DDS_FORMATS: readonly string[] = [
   "rgba8unorm",
 ];
 
-export const EXTRACT_LEVEL_SCRIPT = "/opt/paparazzi/tools/extract-dds-level.ts";
+const EXTRACT_LEVEL_SCRIPT = "/opt/paparazzi/tools/extract-dds-level.ts";
 
 /** What the preview shows: the encoded texture, or the image that went into the encoder. */
 export type PreviewOf = "texture" | "source";
 
-export type PreviewAttempt = { of: PreviewOf; steps: Step[] };
+type PreviewAttempt = { of: PreviewOf; steps: Step[] };
 
 type PreviewedOutput = Pick<
   ResolvedOutput,

@@ -74,7 +74,7 @@ const LOST_WHILE_QUEUED =
   "No converter was free to run the job within an hour. Submit it again later.";
 
 /** What the sweeper needs of a job it failed: the ID, and the facts metrics record. */
-export type StuckJob = Pick<Job, "id" | "source" | "outputs" | "createdAt">;
+type StuckJob = Pick<Job, "id" | "source" | "outputs" | "createdAt">;
 
 const STUCK_JOB = {
   id: jobs.id,

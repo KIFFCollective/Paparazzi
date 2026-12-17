@@ -52,7 +52,7 @@ export function isPast(deadline: number, now: number = Date.now()): boolean {
 // --- R2 lifecycle rules ------------------------------------------------------------
 
 /** The body of Cloudflare's put-lifecycle API, as `wrangler r2 bucket lifecycle set` takes. */
-export type LifecycleFile = { rules: LifecycleRule[] };
+type LifecycleFile = { rules: LifecycleRule[] };
 
 type AgeCondition = { condition: { type: "Age"; maxAge: number } };
 

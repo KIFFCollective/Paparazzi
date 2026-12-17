@@ -89,7 +89,7 @@ async function storeJob(caller: Caller, body: unknown): Promise<Job> {
  * The WHERE is conditional: if the job has already been claimed (running) between the
  * send failure and this cleanup, we leave it alone — the consumer will finish it.
  */
-export async function failQueuedRow(id: string, error: string): Promise<void> {
+async function failQueuedRow(id: string, error: string): Promise<void> {
   await db
     .update(jobs)
     .set({ status: "failed", error, updatedAt: sql`(unixepoch())` })

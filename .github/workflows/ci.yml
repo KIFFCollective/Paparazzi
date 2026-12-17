@@ -27,3 +27,21 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+
+  # Ratchet: fails only on dead code, duplication or complexity that is not already in
+  # the committed baselines (fallow-baselines/). To accept a new finding on purpose, or
+  # after fixing old ones, regenerate them with the commands in docs/FALLOW.md.
+  fallow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          check-latest: true
+          cache: npm
+
+      # Scripts stay off: fallow only reads files, and it needs no native builds.
+      - run: npm ci --ignore-scripts
+      - run: npx --yes fallow@3.58.0 --quiet

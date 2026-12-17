@@ -24,9 +24,9 @@ import type { InputKind } from "../uploads/sniff.ts";
 // bc4s and bc5s use the same copy for another reason: an 8 bit source holds 0..1, and the
 // signed formats are read as -1..1, so the copy is remapped and always encoded from.
 
-export const SCAN_ALPHA_SCRIPT = "/opt/paparazzi/tools/scan-alpha.ts";
+const SCAN_ALPHA_SCRIPT = "/opt/paparazzi/tools/scan-alpha.ts";
 
-export type AlphaReport = {
+type AlphaReport = {
   hasTransparency: boolean;
   /** The output needed a scan, but the pixels are over MAX_SCAN_PIXELS. */
   unchecked: boolean;

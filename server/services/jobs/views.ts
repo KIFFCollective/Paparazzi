@@ -82,7 +82,7 @@ export function resultFileName(job: Job, index = 0): string {
   return `${job.id}${number}.${output.container}${wrapper}`;
 }
 
-export type ResultView = {
+type ResultView = {
   index: number;
   format: string;
   fileName: string;

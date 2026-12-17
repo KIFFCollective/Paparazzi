@@ -1,0 +1,164 @@
+{
+  "kind": "health",
+  "finding_counts": {
+    "env.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "queues/jobs.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "routes/api/m0/probe.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "scripts/bench-production.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "scripts/fetch-fixtures.ts": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "scripts/golden-bc7.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "scripts/golden-inputs.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "scripts/golden-transparent.ts": {
+      "crap_moderate": {
+        "count": 3
+      }
+    },
+    "scripts/golden.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 3
+      }
+    },
+    "scripts/local-bouncer.ts": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "scripts/mcp-client.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "scripts/quality-probes.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "scripts/smoke-convert.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "scripts/smoke-image.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "scripts/smoke-mcp-oauth.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "server/services/jobs/sandbox.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "server/services/plan/alpha.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "server/services/plan/presets.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "server/services/plan/resolve.ts": {
+      "complexity_critical": {
+        "count": 2
+      },
+      "crap_critical": {
+        "count": 2
+      }
+    },
+    "server/services/uploads/inspect.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "server/services/uploads/sniff.ts": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 2
+      }
+    },
+    "test/auth-routes.test.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    }
+  },
+  "runtime_coverage_findings": [],
+  "target_keys": [
+    "scripts/smoke-image.ts:complexity",
+    "server/services/plan/presets.ts:high impact",
+    "scripts/smoke-convert.ts:hidden coupling",
+    "server/services/plan/resolve.ts:complexity",
+    "routes/api/jobs/[id]/result.ts:hidden coupling",
+    "server/services/jobs/sandbox.ts:complexity",
+    "server/services/uploads/sniff.ts:complexity",
+    "routes/api/jobs/index.ts:hidden coupling",
+    "env.ts:hidden coupling"
+  ],
+  "file_lines_categories": true
+}

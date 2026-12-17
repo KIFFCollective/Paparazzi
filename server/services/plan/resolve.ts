@@ -94,7 +94,7 @@ const BASISU_SOURCES: readonly InputKind[] = ["exr", "radiance"];
 /** Existing textures may be re-encoded to any format ctt writes (SPEC 3.3). */
 const TEXTURE_SOURCES: readonly InputKind[] = ["dds", "ktx2"];
 
-export type Resolution = { output: ResolvedOutput; notes: string[] };
+type Resolution = { output: ResolvedOutput; notes: string[] };
 
 /**
  * Checks one requested output against the source and fills in the defaults. Throws an
@@ -272,7 +272,7 @@ export function resolveOutput(request: OutputSpec, source: SourceInfo, path: str
   return { output, notes };
 }
 
-export type JobResolution = { outputs: ResolvedOutput[]; notes: string[] };
+type JobResolution = { outputs: ResolvedOutput[]; notes: string[] };
 
 /**
  * Every file a job will write, in request order. A preset with a phone format adds its

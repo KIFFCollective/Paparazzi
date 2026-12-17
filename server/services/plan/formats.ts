@@ -12,7 +12,7 @@ export type Tool = "ctt" | "basisu";
  * What a format holds. `sdr` and `hdr` formats need a source of the same range (SPEC
  * 3.4); `uncompressed` formats accept either.
  */
-export type FormatRange = "sdr" | "hdr" | "uncompressed";
+type FormatRange = "sdr" | "hdr" | "uncompressed";
 
 export type FormatInfo = {
   id: string;

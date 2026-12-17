@@ -15,7 +15,7 @@ import { expireOldUploads } from "../uploads/uploads.ts";
 //
 // Called by crons/sweep-stuck-jobs.ts every five minutes.
 
-export type SweepResult = {
+type SweepResult = {
   failedRunning: string[];
   failedQueued: string[];
   expiredResults: string[];

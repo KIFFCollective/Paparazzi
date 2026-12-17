@@ -4,7 +4,7 @@
 export const USAGES = ["color", "normal", "mask", "hdr"] as const;
 export type Usage = (typeof USAGES)[number];
 
-export type StepTool =
+type StepTool =
   | "ctt"
   | "basisu"
   | "vips"

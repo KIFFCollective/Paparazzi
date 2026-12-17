@@ -1,0 +1,9 @@
+{
+  "kind": "dupes",
+  "clone_groups": [
+    "routes/api/uploads/[id]/complete.ts:13-22|routes/api/uploads/[id]/index.ts:24-33",
+    "server/services/uploads/uploads.ts:209-213|server/services/uploads/uploads.ts:229-232"
+  ],
+  "clone_fingerprints": ["dup:8a79b6d7:2", "dup:dfd576fd:2"],
+  "normalized_clone_fingerprints": ["dup:fad6532b:2", "dup:196e3314:2"]
+}

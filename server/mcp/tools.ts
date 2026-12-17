@@ -53,7 +53,7 @@ import {
 // 2026-11-07).
 
 /** What a tool call needs from the HTTP request it arrived in. */
-export type McpContext = {
+type McpContext = {
   /** Whose uploads and jobs the tools reach, and who they create them for. */
   caller: Caller;
   /**

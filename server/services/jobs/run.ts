@@ -22,7 +22,7 @@ export type JobMessage = {
   via?: Via;
 };
 
-export type RunJobResult =
+type RunJobResult =
   | { status: "skipped" }
   | { status: "succeeded"; results: StoredResult[]; totalMs: number }
   | { status: "failed"; error: string; totalMs: number };

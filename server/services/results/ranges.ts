@@ -1,7 +1,7 @@
 // Range header parsing for result downloads (docs/SPEC.md 7.1). Pure, unit tested.
 
 /** A byte range to send, or "unsatisfiable" for a range outside the file. */
-export type ByteRange = { offset: number; length: number } | "unsatisfiable";
+type ByteRange = { offset: number; length: number } | "unsatisfiable";
 
 /**
  * Parses a `Range` header for one range (`bytes=0-99`, `bytes=100-`, `bytes=-500`).
