@@ -29,7 +29,9 @@
     "@kiffcollective/bouncer-kit": "0.1.0",
     "@kiffcollective/metrics": "github:KIFFCollective/kiff-metrics#9679aae0bf060b17c50ab3d43032fcb25508d03c",
     "@modelcontextprotocol/server": "^2.5.0",
+    "@void/svelte": "1.14.0",
     "hono": "^4.13.23",
+    "svelte": "5.57.2",
     "uuid": "^14.0.3",
     "zod": "^4.6.7"
   },

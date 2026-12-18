@@ -10,6 +10,10 @@ ownership checks) is next. Until then every route but health, formats and preset
 signed with your `JWT_SECRET`, so keep it to yourself. See `docs/SPEC.md` for the
 design and `docs/roadmap/v1.md` for the plan.
 
+KIFF runs one deployment at <https://paparazzi.kiff.website>. Its root (`/`) is a public
+landing page (`pages/index.svelte`); the API and MCP endpoint are under `/api`. Health,
+formats and presets are open, everything else needs a key or token.
+
 ## Requirements
 
 - Node.js 24.21 or newer
@@ -54,6 +58,10 @@ npx void secret put JWT_SECRET
 node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))" | npx void secret put LINK_SIGNING_SECRET
 npx void deploy                                    # retry once if the image push fails
 ```
+
+Before the first deploy, change the `routes` pattern in `void.config.ts` from
+`paparazzi.kiff.website` to your own hostname (the zone must be on your Cloudflare
+account). If you use Bouncer, `BOUNCER_APP_URL` must be the same origin.
 
 Then apply the R2 lifecycle rules (`infra/r2/README.md`). Retention periods live in
 `server/services/results/retention.ts`.

@@ -3,6 +3,7 @@
   "minimumVersion": "3.58.0",
   "entry": [
     "routes/**/*.ts",
+    "pages/**/*.{ts,svelte}",
     "crons/**/*.ts",
     "queues/**/*.ts",
     "middleware/**/*.ts",

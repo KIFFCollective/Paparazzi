@@ -835,3 +835,11 @@ One short entry per non-obvious choice. Newest at the bottom.
   `.fallowrc.json`. Chosen over `fallow audit` (compares against a base ref and needs
   full history) because the baselines are visible in review. `dev-dependencies-in-production`
   is off: `void` is a framework dev dependency that `env.ts` imports. See `docs/FALLOW.md`.
+- 2026-12-17: The root route is a landing page, a Svelte page (`pages/index.svelte`)
+  rendered by the Worker on request, with no loader and no client state. It needed
+  `svelte` 5.57.2 and `@void/svelte` 1.14.0 (exact pins, matching the installed `void`),
+  already named in `docs/TECH_STACK.md`. It has its own plain CSS with the KIFF site's
+  neutral tokens and a light and dark scheme; there is no UI kit in this repo and
+  `docs/TECH_STACK.md` says to use none. Pages sit beside `routes/`, so `/api/*` and
+  `/.well-known/*` are unchanged and the sign-in gate (`requireCaller`) still applies only
+  inside the route handlers. There is no sign-in page: callers use keys or tokens.
