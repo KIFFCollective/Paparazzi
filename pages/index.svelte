@@ -399,7 +399,7 @@ npx void secret put LINK_SIGNING_SECRET</code></pre>
   }
   h2 {
     font-size: 1.5rem;
-    margin: 3rem 0 0.75rem;
+    margin: 1.5rem 0 0.75rem;
   }
   h3 {
     font-size: 1.05rem;
