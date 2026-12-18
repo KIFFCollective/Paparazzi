@@ -14,7 +14,7 @@ import { retentionSeconds } from "../results/retention.ts";
 /**
  * The job row for the queue consumer, which runs anyone's job. Routes and MCP tools
  * must not use this: they call getOwnedJob, so a foreign job looks missing (SPEC 9).
- * The name makes that boundary obvious — a caller that reaches for it should pause.
+ * The name makes that boundary obvious, a caller that reaches for it should pause.
  */
 export async function getJobForConsumer(id: string): Promise<Job> {
   const rows = await db.select().from(jobs).where(eq(jobs.id, id)).limit(1);
@@ -90,7 +90,7 @@ export async function failStuckJobs(): Promise<{ running: StuckJob[]; queued: St
     .set({
       status: "failed",
       error: LOST_WHILE_RUNNING,
-      // The sandbox was alive from the claim (updated_at) to now — the most expensive
+      // The sandbox was alive from the claim (updated_at) to now, the most expensive
       // jobs, so we record the billed window rather than leave NULL (PR #7 review #4).
       // max(0, ...) guards against clock drift making updated_at slightly in the future.
       sandboxSeconds: sql`max(0, (unixepoch()) - updated_at)`,

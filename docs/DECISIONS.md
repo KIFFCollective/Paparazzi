@@ -317,10 +317,8 @@ One short entry per non-obvious choice. Newest at the bottom.
   ws), clearing the six high findings. The five moderate ones are one esbuild advisory
   under `drizzle-kit`; npm's only offered fix downgrades void to 0.1.6.
 - 2026-12-10: Verified the retention branch locally in WSL on a rebuilt image: 25 image
-  cases, 25 HTTP smoke cases, MCP smoke, and expiry through the cron. Production still
-  runs the code of commit 9d8e099 (compared file by file); nothing newer was deployed.
-  Main was deployed later the same day, so the "decide when to deploy main" TODO is
-  closed.
+  cases, 25 HTTP smoke cases, MCP smoke, and expiry through the cron. Deployment dates
+  are in `CHANGELOG.md`.
 - 2026-12-10: M2 is split like M1 was: ownership checks, the concurrency cap and
   sandbox seconds first (no new dependency, still behind the HS256 JWT gate with
   `sub` as the owner); API keys, MCP OAuth and the golden corpus in later sessions.

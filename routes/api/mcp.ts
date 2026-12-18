@@ -9,7 +9,7 @@ import { buildMcpServer } from "../../server/mcp/tools.ts";
 // POST /api/mcp   the MCP endpoint (Streamable HTTP, stateless; docs/SPEC.md 7).
 //
 // The gate is the MCP face of server/edge/auth.ts (stage P2): the same authentication as
-// the HTTP API plus the OAuth signals MCP clients read — a Bearer challenge on every
+// the HTTP API plus the OAuth signals MCP clients read, a Bearer challenge on every
 // 401 pointing at /.well-known/oauth-protected-resource and naming the scopes, and a
 // 403 error="insufficient_scope" for a caller holding none of Paparazzi's permissions.
 // The tools still check their own permission, so a read-only key calls the read tools.

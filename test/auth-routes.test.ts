@@ -484,7 +484,7 @@ describe("the MCP route", () => {
     stubAuth();
 
     // Stage P2 (DECISIONS 2026-12-11): the MCP route requires one of the two permissions
-    // at the gate — such a caller can use no tool, so the refusal names both scopes in
+    // at the gate, such a caller can use no tool, so the refusal names both scopes in
     // one WWW-Authenticate challenge instead of failing once per tool. The read-only
     // case, whose route-level answer must stay 200, is pinned just below.
     const refused = await rpc(app, "Bearer bnc_mallory-key", "initialize", {
@@ -571,7 +571,7 @@ describe("the MCP route", () => {
 // resolves each argument to the string it means. A quoted literal or a name the module
 // does not export resolves to a "?" marker instead: it can never equal an expected
 // permission, so the scan fails rather than passing vacuously. (The module also exports
-// ALL_PERMISSIONS, the list the MCP challenges read — not a permission itself, and no
+// ALL_PERMISSIONS, the list the MCP challenges read, not a permission itself, and no
 // route could pass it anyway, since the gate's parameter type is one Permission.)
 function permissionValues(): Map<string, string> {
   const entries: Array<[string, string]> = [];

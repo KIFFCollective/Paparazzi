@@ -30,7 +30,7 @@
     </p>
     <p class="status">
       <strong>Status: early.</strong> It runs end to end and is deployed, but there is no tagged
-      release yet (<code>package.json</code> says 0.0.0, the MCP server reports 0.1.0). Expect
+      release yet, so the version is 0.0.0 (the MCP server reports the same). Expect
       changes. Free software under AGPL-3.0-or-later.
     </p>
     <p class="links">

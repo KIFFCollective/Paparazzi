@@ -18,6 +18,8 @@ import {
   uploadIdSchema,
 } from "../services/plan/schema.ts";
 import type { Caller } from "../services/data/ownership.ts";
+// One version for the package and the MCP server, until a release is tagged.
+import pkg from "../../package.json" with { type: "json" };
 import { MAX_OUTPUTS } from "../services/plan/limits.ts";
 import { listPresets } from "../services/plan/presets.ts";
 import { PREVIEW_OF_NOTES, readPreview } from "../services/results/preview.ts";
@@ -33,7 +35,7 @@ import {
 } from "../services/uploads/uploads.ts";
 
 // The MCP tools (docs/SPEC.md 7). Each tool wraps the same service function and zod
-// schema as its HTTP route, so the two interfaces cannot drift apart — including who
+// schema as its HTTP route, so the two interfaces cannot drift apart, including who
 // owns what: every tool that names an upload or job checks the caller against the row's
 // owner and organization, and a foreign row answers exactly like a missing one (services/data/ownership.ts).
 //
@@ -57,7 +59,7 @@ type McpContext = {
   /** Whose uploads and jobs the tools reach, and who they create them for. */
   caller: Caller;
   /**
-   * The mode that authenticated the caller, as the gate decided it — never inferred
+   * The mode that authenticated the caller, as the gate decided it, never inferred
    * from the principal. Token mode grants every permission; Bouncer mode without a
    * principal refuses.
    */
@@ -143,7 +145,7 @@ async function guard(body: () => Promise<ToolResult>): Promise<ToolResult> {
 export function buildMcpServer(context: McpContext): McpServer {
   const { caller, origin, uploads, linkSecret } = context;
   const server = new McpServer(
-    { name: "paparazzi", version: "0.1.0" },
+    { name: "paparazzi", version: pkg.version },
     linkSecret ? { instructions: INSTRUCTIONS } : undefined,
   );
 

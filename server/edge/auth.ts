@@ -75,7 +75,7 @@ type Checked = {
 };
 
 /**
- * The one gate. `permission` names what the route needs, as `resource:action` — the
+ * The one gate. `permission` names what the route needs, as `resource:action`, the
  * two Paparazzi permissions are `textures:read` (formats, own jobs and results) and
  * `textures:convert` (uploads and jobs); see `bouncer.permissions.json`. The MCP
  * route passes no permission because each of its tools checks its own, so a key that
@@ -154,7 +154,7 @@ export function requireCallerOrLink(permission: Permission, operation: LinkOpera
  * True when the caller may act with `permission`. `mode` must be the one that
  * authenticated the caller, not something inferred from the principal: token mode
  * grants everything (its M1 contract, and it has no principal); Bouncer mode asks the
- * principal's effective permissions, and a null principal is refused — in Bouncer mode
+ * principal's effective permissions, and a null principal is refused, in Bouncer mode
  * no principal means nobody was authenticated, never "grant". Both HTTP routes
  * (through `requireCaller`) and MCP tools (mcp/tools.ts) decide through this one
  * function, so the two interfaces cannot drift.
@@ -357,8 +357,8 @@ type ProtectedResourceMetadata = {
 /**
  * The RFC 9728 document served at `/.well-known/oauth-protected-resource`: what an MCP
  * client reads to find the authorization server and the scopes to ask for
- * (docs/research/auth-with-bouncer.md section 4). Only Bouncer mode has one — token
- * mode has no OAuth, so the route answers 404 instead — and a half-switched or
+ * (docs/research/auth-with-bouncer.md section 4). Only Bouncer mode has one (token
+ * mode has no OAuth, so the route answers 404 instead), and a half-switched or
  * malformed env answers the same 503 as the gate, never a document naming a server that cannot issue
  * tokens for this app.
  */
@@ -435,7 +435,7 @@ function missingEveryPermission(): ApiError {
 /**
  * True when the principal may do something on the MCP route at all: it holds at least
  * one of Paparazzi's permissions. The tools still check their own, so a read-only key
- * passes here and keeps its read tools — this check only refuses the caller for whom
+ * passes here and keeps its read tools, this check only refuses the caller for whom
  * every tool would refuse. A null principal cannot reach here (checkBouncer refuses
  * it first) and callerCan refuses one anyway: fail closed.
  */
