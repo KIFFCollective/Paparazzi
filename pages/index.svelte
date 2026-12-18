@@ -191,7 +191,7 @@
   <section id="self-host" aria-labelledby="self-host-h">
     <h2 id="self-host-h">Self-host</h2>
     <p>
-      You need Node.js 24.21 or newer, Docker (Void builds the converter image with it), and a
+      You need Node.js 24.22 or later 24.x (or 26.12 or later), Docker (Void builds the converter image with it), and a
       Cloudflare account on Workers Paid with Containers access. On Windows, local development
       also needs WSL.
     </p>
@@ -333,7 +333,8 @@ npx void secret put LINK_SIGNING_SECRET</code></pre>
   .wrap {
     max-width: 62rem;
     margin: 0 auto;
-    padding: 0 1rem;
+    /* Inline only, so that main keeps its own top padding below the header. */
+    padding-inline: 1rem;
   }
   .skip {
     position: absolute;

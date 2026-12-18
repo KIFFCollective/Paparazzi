@@ -1,6 +1,9 @@
 import { defineConfig } from "void/config";
 
 export default defineConfig({
+  // Screen readers pick their pronunciation from the page language.
+  head: { htmlAttrs: { lang: "en" } },
+
   worker: {
     compatibility_date: "2026-11-01",
     // No compatibility flags needed: Void adds nodejs_compat (which the Sandbox SDK

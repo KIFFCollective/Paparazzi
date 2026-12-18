@@ -20,7 +20,7 @@ formats and presets are open, everything else needs a key or token.
 
 ## Requirements
 
-- Node.js 24.21 or newer
+- Node.js 24.22 or later 24.x, or 26.12 or later (Void refuses Node 25)
 - Docker (Void builds the converter image for local development and deploys)
 - A Cloudflare account on Workers Paid with Containers access
 
@@ -38,7 +38,7 @@ Put `JWT_SECRET` (at least 32 random bytes) in `.env`; make a token with
 
 ### On Windows
 
-Void runs the sandbox locally only in WSL. Install Ubuntu in WSL with Node 24.21+ (nvm
+Void runs the sandbox locally only in WSL. Install Ubuntu in WSL with Node 24.22+ or 26.12+ (nvm
 works), `build-essential` and `rsync`, and turn on Docker Desktop's WSL integration.
 Only the dev server runs there; edit, use git, check and test on Windows. The helper
 keeps a WSL-native copy in `~/paparazzi` and `--watch` re-syncs it every 2 seconds:
