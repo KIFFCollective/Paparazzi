@@ -5,10 +5,14 @@ a GPU-compressed texture (BC1 to BC7, BC6H, ASTC, ETC, ASTC HDR) as DDS or KTX2.
 over an HTTP API and as an MCP server for AI clients. Free software under
 AGPL-3.0-or-later.
 
-**Status:** M1 done (it works end to end, deployed). M2 (safe to open: API keys,
-ownership checks) is next. Until then every route but health, formats and presets needs a JWT
-signed with your `JWT_SECRET`, so keep it to yourself. See `docs/SPEC.md` for the
-design and `docs/roadmap/v1.md` for the plan.
+**Status:** early, version 0.0.0 (no release tagged). M1 (end to end), M2 (ownership
+checks, per-owner job cap, API keys and MCP OAuth through Bouncer, golden-output tests),
+M4 (prepare step), M5 (presets, several outputs, LZMA) and M6 (inspect, preview, signed
+links) are built and deployed. Pricing (M3), Crunch and Basis Universal outputs are not.
+Every route but health, formats and presets needs a caller: either a Bouncer API key or
+OAuth sign-in, or, for self-hosting, a token signed with your `JWT_SECRET`. The root (`/`)
+is a public landing page. See `docs/SPEC.md` for the design and `docs/roadmap/v1.md` for
+the plan.
 
 KIFF runs one deployment at <https://paparazzi.kiff.website>. Its root (`/`) is a public
 landing page (`pages/index.svelte`); the API and MCP endpoint are under `/api`. Health,

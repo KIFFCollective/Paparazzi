@@ -87,7 +87,7 @@ async function storeJob(caller: Caller, body: unknown): Promise<Job> {
  * Marks a `queued` row `failed` when the queue send itself failed, so the cap
  * slot frees immediately instead of waiting for the sweeper's one-hour timeout.
  * The WHERE is conditional: if the job has already been claimed (running) between the
- * send failure and this cleanup, we leave it alone — the consumer will finish it.
+ * send failure and this cleanup, we leave it alone, the consumer will finish it.
  */
 async function failQueuedRow(id: string, error: string): Promise<void> {
   await db

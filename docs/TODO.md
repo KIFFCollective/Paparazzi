@@ -31,8 +31,6 @@ items need a person (accounts, money, legal, decisions).
   DDS has no sRGB version of them, so the job fails in ctt with "unsupported format:
   R8_SRGB is not supported in DDS". Choose: read the source as linear by default for
   these two, or reject at submit. `colorSpace: "linear"` and KTX2 avoid it today.
-- **[Operator] Deploy to ship the cubemap splitter fix** (2026-12-10): until then small
-  ASTC HDR cubemaps fail.
 
 - **[Operator] Turn metrics on for the KIFF deployment, if wanted** (README "Metrics"):
   enable Analytics Engine, add the two datasets to the deployed config without committing
