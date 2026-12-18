@@ -48,7 +48,7 @@
     "vite": "npm:@voidzero-dev/vite-plus-core@^8.4.2000"
   },
   "engines": {
-    "node": ">=24.21"
+    "node": "^24.22.0 || >=26.12.0"
   },
   "allowScripts": {
     "better-sqlite3@13.2.0": true,
