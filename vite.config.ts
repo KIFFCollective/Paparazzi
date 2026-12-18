@@ -1,5 +1,6 @@
 import { defineConfig } from "vite-plus";
 import { voidPlugin } from "void";
+import { voidSvelte } from "@void/svelte/plugin";
 
 // Unit tests exercise plain functions and do not need the Void app. Loading the Void
 // plugin under Vitest starts a second dev server and fails, so skip it there.
@@ -17,8 +18,8 @@ const noIO = {
 };
 
 export default defineConfig({
-  // No Svelte plugin yet: M0 has no pages. Add `voidSvelte()` when the dashboard starts.
-  plugins: isUnitTest ? [] : [voidPlugin()],
+  // The only page so far is the landing page (pages/index.svelte), prerendered at build time.
+  plugins: isUnitTest ? [] : [voidPlugin(), voidSvelte()],
   // Leave legal text and generated files exactly as they are.
   fmt: {
     ignorePatterns: ["LICENSE.md", "AGENTS.md", "db/migrations/**", "dist/**", "test/golden/**"],

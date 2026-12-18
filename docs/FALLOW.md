@@ -4,7 +4,7 @@ CI runs `npx fallow@3.58.0` as a ratchet. It fails only on findings that are not
 committed baselines in `fallow-baselines/`. Existing findings do not fail the build.
 
 Config: `.fallowrc.json`. Fallow has no Void plugin, so the Void entry points
-(`routes/`, `crons/`, `queues/`, `middleware/`, `env.ts`, `db/schema.ts`) and the Docker
+(`routes/`, `pages/`, `crons/`, `queues/`, `middleware/`, `env.ts`, `db/schema.ts`) and the Docker
 tools (`container/tools/`) are listed as `entry`, and `scripts/` as `supportEntry`.
 
 Run it locally (after `npm ci`):
