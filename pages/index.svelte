@@ -30,12 +30,14 @@
     </p>
     <p class="status">
       <strong>Status: early.</strong> It runs end to end and is deployed, but there is no tagged
-      release yet, so the version is 0.0.0 (the MCP server reports the same). Expect
-      changes. Free software under AGPL-3.0-or-later.
+      release yet, so the version is 0.0.0 (the MCP server reports the same). Expect changes. Free
+      software under AGPL-3.0-or-later.
     </p>
     <p class="links">
       <a class="button" href="#self-host">Self-host it</a>
-      <a class="button plain" href="https://github.com/KIFFCollective/Paparazzi">Source on GitHub</a>
+      <a class="button plain" href="https://github.com/KIFFCollective/Paparazzi">
+        Source on GitHub
+      </a>
       <a class="button plain" href="https://kiff.website/projects/paparazzi/">KIFF project page</a>
     </p>
   </section>
@@ -64,8 +66,9 @@
   <section id="today" aria-labelledby="today-h">
     <h2 id="today-h">What works today, and what does not</h2>
     <p>
-      Taken from the milestone checklists in <code>docs/roadmap/</code>, which record unit tests, smoke
-      cases run against a real deployment, and a golden-output corpus for the conversion lanes.
+      Taken from the milestone checklists in <code>docs/roadmap/</code>, which record unit tests,
+      smoke cases run against a real deployment, and a golden-output corpus for the conversion
+      lanes.
     </p>
     <div class="cols">
       <div class="panel">
@@ -84,14 +87,16 @@
             cubemaps from equirectangular panoramas. HDR sources cannot be resized.
           </li>
           <li>
-            Presets <code>unity</code>, <code>godot</code> and <code>web-ktx2</code>
-            (<a href="/api/presets">list</a>), up to four outputs from one upload, optional LZMA
-            wrapping.
+            Presets <code>unity</code>, <code>godot</code> and <code>web-ktx2</code> (<a
+              href="/api/presets"
+            >
+              list
+            </a>), up to four outputs from one upload, optional LZMA wrapping.
           </li>
           <li>Upload inspection and a small preview image of a result.</li>
           <li>
-            HTTP API and an MCP server, including signed links so an MCP client that
-            cannot set headers can still upload and download.
+            HTTP API and an MCP server, including signed links so an MCP client that cannot set
+            headers can still upload and download.
           </li>
           <li>
             Sign-in through <a href="https://kiff.website/projects/bouncer/">Bouncer</a> (API keys,
@@ -99,8 +104,8 @@
             uploads and jobs, with a per-owner cap on concurrent jobs.
           </li>
           <li>
-            Uploads are kept 2 days and results 7 days, then deleted. These periods are one
-            constant in the code.
+            Uploads are kept 2 days and results 7 days, then deleted. These periods are one constant
+            in the code.
           </li>
           <li>Metrics are off unless you turn them on. There is no analytics on this page.</li>
         </ul>
@@ -117,8 +122,8 @@
             DDS.
           </li>
           <li>
-            TGA and already-compressed DDS or KTX2 inputs. They are rejected until ctt can read
-            them (upstream issues drafted, not yet filed).
+            TGA and already-compressed DDS or KTX2 inputs. They are rejected until ctt can read them
+            (upstream issues drafted, not yet filed).
           </li>
           <li>A web interface. This page is the only page; everything else is the API.</li>
         </ul>
@@ -155,7 +160,9 @@
       </li>
       <li>
         <span class="node">Worker</span>
-        <span class="note">Checks the caller, takes the upload in parts, stores a job row in D1</span>
+        <span class="note">
+          Checks the caller, takes the upload in parts, stores a job row in D1
+        </span>
       </li>
       <li>
         <span class="node">R2 bucket: uploads</span>
@@ -177,9 +184,9 @@
     <p>
       A cron job fails stuck jobs and marks old files expired. R2 lifecycle rules delete the bytes.
       The design, routes and tool list are in
-      <a href="https://github.com/KIFFCollective/Paparazzi/blob/main/docs/SPEC.md"
-        ><code>docs/SPEC.md</code></a
-      >.
+      <a href="https://github.com/KIFFCollective/Paparazzi/blob/main/docs/SPEC.md">
+        <code>docs/SPEC.md</code>
+      </a>.
     </p>
     <p>
       Input files are treated as untrusted. Their type is read from the bytes, the sandbox has no
@@ -191,9 +198,9 @@
   <section id="self-host" aria-labelledby="self-host-h">
     <h2 id="self-host-h">Self-host</h2>
     <p>
-      You need Node.js 24.22 or later 24.x (or 26.12 or later), Docker (Void builds the converter image with it), and a
-      Cloudflare account on Workers Paid with Containers access. On Windows, local development
-      also needs WSL.
+      You need Node.js 24.22 or later 24.x (or 26.12 or later), Docker (Void builds the converter
+      image with it), and a Cloudflare account on Workers Paid with Containers access. On Windows,
+      local development also needs WSL.
     </p>
     <ol class="steps">
       <li>
@@ -205,8 +212,8 @@ npm test
 npm run dev</code></pre>
       </li>
       <li>
-        In <code>void.config.ts</code>, change the <code>routes</code> pattern from KIFF's
-        hostname to your own. It must match <code>BOUNCER_APP_URL</code> if you use Bouncer.
+        In <code>void.config.ts</code>, change the <code>routes</code> pattern from KIFF's hostname
+        to your own. It must match <code>BOUNCER_APP_URL</code> if you use Bouncer.
       </li>
       <li>
         Create the buckets (Void does not), then set secrets.
@@ -234,13 +241,14 @@ npx void secret put LINK_SIGNING_SECRET</code></pre>
   <section aria-labelledby="licence">
     <h2 id="licence">Licence and contact</h2>
     <p>
-      <a href="https://github.com/KIFFCollective/Paparazzi/blob/main/LICENSE.md"
-        >AGPL-3.0-or-later</a
-      >. If you run a modified copy as a network service, you must offer its source to your users.
-      Please open an issue before starting anything larger than a bug fix
-      (<a href="https://github.com/KIFFCollective/Paparazzi/blob/main/CONTRIBUTING.md"
-        >CONTRIBUTING</a
-      >). Report vulnerabilities privately, as
+      <a href="https://github.com/KIFFCollective/Paparazzi/blob/main/LICENSE.md">
+        AGPL-3.0-or-later
+      </a>. If you run a modified copy as a network service, you must offer its source to your
+      users. Please open an issue before starting anything larger than a bug fix (<a
+        href="https://github.com/KIFFCollective/Paparazzi/blob/main/CONTRIBUTING.md"
+      >
+        CONTRIBUTING
+      </a>). Report vulnerabilities privately, as
       <a href="https://github.com/KIFFCollective/Paparazzi/blob/main/SECURITY.md">SECURITY</a>
       describes.
     </p>

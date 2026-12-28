@@ -39,13 +39,13 @@
     "drizzle-orm": "0.45.4",
     "jose": "^6.2.19",
     "typescript": "^7.1.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@^8.4.2000",
-    "vite-plus": "^1.12.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
+    "vite-plus": "1.12.0",
     "void": "^1.12.2"
   },
   "overrides": {
     "@cloudflare/sandbox": "1.0.3",
-    "vite": "npm:@voidzero-dev/vite-plus-core@^8.4.2000"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000"
   },
   "engines": {
     "node": "^24.22.0 || >=26.12.0"
