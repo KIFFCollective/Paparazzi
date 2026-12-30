@@ -105,7 +105,7 @@ Version policy: caret ranges plus the lockfile; exact pins only for holds record
   "fix": "vp check --fix",
   "test": "vp test run",
   "db:generate": "void db generate",
-  "deploy": "void deploy",
+  "deploy": "void deploy --platform cloudflare",
   "postinstall": "void prepare"
 }
 ```

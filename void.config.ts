@@ -18,6 +18,11 @@ export default defineConfig({
   },
 
   cloudflare: {
+    // The account KIFF deploys to, the same value as resolved.account_id in void.lock.json.
+    // Pinned so a deploy from a new machine or CI cannot pick another account. Deploying
+    // to your own account: see README "Deploy".
+    account_id: "2410c4a296b515d5b4d9084926ecc4f2",
+
     // How the Worker is reached, pinned to the live values (2026-11-06). Void refuses to
     // deploy over routes or visibility it has no record of (docs/DECISIONS.md), so these
     // must match Cloudflare. Change them here, never in the dashboard.

@@ -841,3 +841,8 @@ One short entry per non-obvious choice. Newest at the bottom.
   `docs/TECH_STACK.md` says to use none. Pages sit beside `routes/`, so `/api/*` and
   `/.well-known/*` are unchanged and the sign-in gate (`requireCaller`) still applies only
   inside the route handlers. There is no sign-in page: callers use keys or tokens.
+- 2026-12-29: Deploys name their target: the `deploy` script passes `--platform cloudflare`
+  and `void.config.ts` pins `cloudflare.account_id` to the value in `void.lock.json`. A
+  fresh machine has no `.void/project.json`, and Void then defaults to a Void platform
+  and asks for a login. `void.lock.json` stays committed. Self-hosters replace the account
+  and delete the lock (README "Deploy").
