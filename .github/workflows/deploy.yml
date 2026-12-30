@@ -1,0 +1,71 @@
+# Deploys to Cloudflare when a commit lands on main, after the CI checks pass.
+# This repository is public: the only trigger is a push to main, so code from a pull
+# request never runs where the deploy credentials are. Do not add other triggers.
+# Setup: README, "Deploy on merge".
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One run at a time, checks included, so an older commit cannot deploy after a newer
+# one. A running deploy is never cancelled; of the waiting runs only the newest is kept.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  # A job's `if` cannot read secrets, so this job looks and tells the next one.
+  configured:
+    needs: checks
+    runs-on: ubuntu-latest
+    environment: production
+    outputs:
+      deploy: ${{ steps.look.outputs.deploy }}
+    steps:
+      - id: look
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          echo "deploy=$HAS_TOKEN" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "::notice::Deploy skipped: CLOUDFLARE_API_TOKEN is not set in the production environment."
+          fi
+
+  deploy:
+    needs: configured
+    if: needs.configured.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    # The deploy builds the converter image with the runner's Docker.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          check-latest: true
+          cache: npm
+
+      - run: npm ci
+      - run: npx void prepare
+
+      # The credentials are given to this step only, not to the dependency install.
+      - run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_WORKERS_SUBDOMAIN: ${{ vars.CLOUDFLARE_WORKERS_SUBDOMAIN }}
+
+      # CI does not commit. A changed lock file has to be committed by a person.
+      - name: Warn if the deploy changed void.lock.json
+        run: |
+          if ! git diff --exit-code void.lock.json; then
+            echo "::warning::The deploy changed void.lock.json. Commit the change shown above."
+          fi
