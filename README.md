@@ -88,6 +88,21 @@ these in the environment, then run `npm ci` and `npm run deploy`:
 `void secret put` stay on the Worker between deploys. If a deploy changes
 `void.lock.json`, commit the change.
 
+### Deploy on merge
+
+`.github/workflows/deploy.yml` runs on every push to `main`: the CI checks, then
+`npm run deploy`, which also applies pending database migrations. It reads from a GitHub
+Environment named `production`:
+
+| Name                           | Kind     |
+| ------------------------------ | -------- |
+| `CLOUDFLARE_API_TOKEN`         | Secret   |
+| `CLOUDFLARE_WORKERS_SUBDOMAIN` | Variable |
+
+Without the token the deploy job is skipped with a notice. Restrict the environment to
+the `main` branch. Required reviewers are optional; the workflow asks twice per run,
+once to look for the token and once to deploy.
+
 Then apply the R2 lifecycle rules (`infra/r2/README.md`). Retention periods live in
 `server/services/results/retention.ts`.
 

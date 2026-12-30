@@ -846,3 +846,8 @@ One short entry per non-obvious choice. Newest at the bottom.
   fresh machine has no `.void/project.json`, and Void then defaults to a Void platform
   and asks for a login. `void.lock.json` stays committed. Self-hosters replace the account
   and delete the lock (README "Deploy").
+- 2026-12-29: Merges to `main` deploy from GitHub Actions (`deploy.yml`). It calls
+  `ci.yml` as a reusable workflow, so the checks run once and gate the deploy, and the
+  only trigger is `push` to `main` because the repository is public. A separate
+  `configured` job reads the token, since a job condition cannot, so the deploy job shows
+  as skipped until the secret exists.
