@@ -60,12 +60,33 @@ npx wrangler r2 bucket create paparazzi-outputs
 npx void secret put JWT_SECRET
 # Signed links for MCP clients: a random value of its own, never shown on screen.
 node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))" | npx void secret put LINK_SIGNING_SECRET
-npx void deploy                                    # retry once if the image push fails
+npm run deploy                                     # retry once if the image push fails
 ```
 
-Before the first deploy, change the `routes` pattern in `void.config.ts` from
-`paparazzi.kiff.website` to your own hostname (the zone must be on your Cloudflare
-account). If you use Bouncer, `BOUNCER_APP_URL` must be the same origin.
+Before the first deploy, make the committed KIFF settings your own:
+
+- In `void.config.ts`, set `cloudflare.account_id` to your Cloudflare account ID, and
+  change the `routes` pattern from `paparazzi.kiff.website` to your own hostname (the
+  zone must be on your account). If you use Bouncer, `BOUNCER_APP_URL` must be the same
+  origin.
+- Delete `void.lock.json`. It records KIFF's account and database. Your first deploy
+  writes a new one; commit it to your copy.
+
+### Deploy from a new machine or CI
+
+`void.lock.json` and `void.config.ts` hold everything that identifies the deployment,
+so nothing is copied by hand and neither `void account login` nor `void cloudflare login`
+is needed. Docker must be running, because the deploy builds the converter image. Set
+these in the environment, then run `npm ci` and `npm run deploy`:
+
+| Variable                       | Value                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`         | A token for the pinned account that can edit what the app uses             |
+| `CLOUDFLARE_WORKERS_SUBDOMAIN` | The account's workers.dev subdomain (`my-team`), since `workers_dev` is on |
+
+`CLOUDFLARE_ACCOUNT_ID` is not needed: the account is pinned. Worker secrets set with
+`void secret put` stay on the Worker between deploys. If a deploy changes
+`void.lock.json`, commit the change.
 
 Then apply the R2 lifecycle rules (`infra/r2/README.md`). Retention periods live in
 `server/services/results/retention.ts`.

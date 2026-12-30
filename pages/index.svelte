@@ -213,7 +213,9 @@ npm run dev</code></pre>
       </li>
       <li>
         In <code>void.config.ts</code>, change the <code>routes</code> pattern from KIFF's hostname
-        to your own. It must match <code>BOUNCER_APP_URL</code> if you use Bouncer.
+        to your own. It must match <code>BOUNCER_APP_URL</code> if you use Bouncer. Set
+        <code>account_id</code> to your Cloudflare account and delete <code>void.lock.json</code>,
+        which records KIFF's resources.
       </li>
       <li>
         Create the buckets (Void does not), then set secrets.
@@ -224,7 +226,7 @@ npx void secret put LINK_SIGNING_SECRET</code></pre>
       </li>
       <li>
         Deploy. The README notes that the image push sometimes fails once and works on retry.
-        <pre><code>npx void deploy</code></pre>
+        <pre><code>npm run deploy</code></pre>
       </li>
       <li>
         Apply the R2 lifecycle rules from <code>infra/r2/</code>, then check
